@@ -134,6 +134,15 @@ const Vente = {
     if (this.noteActive) {
       bandeau.append(creer('div', { classe: 'actions-note' }, [
         creer('span', { classe: 'repere-note', texte: this.noteActive.numero + ' - ' + this.noteActive.libelle }),
+        creer('button', {
+          classe: 'mini-action' + (this.noteActive.aEnvoyer > 0 ? ' en-attente' : ''),
+          texte: this.noteActive.aEnvoyer > 0
+            ? 'Envoyer en cuisine (' + this.noteActive.aEnvoyer + ')'
+            : 'Tout est envoye',
+          attributs: { type: 'button', ...(this.noteActive.aEnvoyer > 0 ? {} : { disabled: 'disabled' }) },
+          sur: { click: () => this.envoyerEnPreparation() },
+        }),
+        creer('button', { classe: 'mini-action', texte: 'Imprimer l addition', attributs: { type: 'button' }, sur: { click: () => this.imprimerAddition() } }),
         creer('button', { classe: 'mini-action', texte: 'Changer de table', attributs: { type: 'button' }, sur: { click: () => this.deplacerNote() } }),
         creer('button', { classe: 'mini-action', texte: 'Separer l addition', attributs: { type: 'button' }, sur: { click: () => this.separerNote() } }),
         creer('button', { classe: 'mini-action danger', texte: 'Abandonner', attributs: { type: 'button' }, sur: { click: () => this.abandonnerNote() } }),
@@ -224,6 +233,30 @@ const Vente = {
     this.noteActive = await appeler(window.caisse.notes.lire({ id: this.noteActive.id }));
     this.chargerPanierDepuisNote();
     await this.chargerNotes();
+  },
+
+  /** Les plats partent en cuisine, les boissons au bar. Rien n'est encaisse. */
+  async envoyerEnPreparation() {
+    if (!this.noteActive) return;
+    try {
+      const resultat = await appeler(window.caisse.notes.envoyer({ id: this.noteActive.id }));
+      await this.rafraichirNote();
+      const postes = resultat.postes.map((p) => p.poste).join(' et ');
+      annoncer('Commande envoyee : ' + (postes || 'rien a envoyer') + '.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
+  },
+
+  /** Addition provisoire posee sur la table. Ce n'est pas un recu. */
+  async imprimerAddition() {
+    if (!this.noteActive) return;
+    try {
+      const resultat = await appeler(window.caisse.notes.addition({ id: this.noteActive.id }));
+      annoncer('Addition de ' + resultat.libelle + ' imprimee : ' + formater(resultat.total) + '.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
   },
 
   async deplacerNote() {

@@ -193,3 +193,24 @@ test('une table liberee peut etre rouverte', () => {
   assert.equal(suivante.statut, 'ouverte');
   assert.match(suivante.numero, /-0002$/);
 });
+
+test('les ventes se repartissent par caissier ou serveur', () => {
+  const { base, patron } = salle();
+  const serveuse = utilisateurs.creer(base, {
+    nom: 'Awa Kone', identifiant: 'awa', motDePasse: 'Service2026', role: 'caissier',
+  });
+  const table = notes.ouvrir(base, { libelle: 'Table 20', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, { reference: 'BIE', quantite: 2, utilisateurId: serveuse.id });
+  notes.encaisser(base, table.id, { paiement: { mode: 'especes', montantRecu: 2000 }, utilisateurId: serveuse.id });
+
+  const autre = notes.ouvrir(base, { libelle: 'Table 21', utilisateurId: patron.id });
+  notes.ajouterLigne(base, autre.id, { reference: 'POIS', quantite: 1, utilisateurId: patron.id });
+  notes.encaisser(base, autre.id, { paiement: { mode: 'especes', montantRecu: 2500 }, utilisateurId: patron.id });
+
+  const jour = new Date().toISOString().slice(0, 10);
+  const repartition = ventes.parServeur(base, jour);
+  assert.equal(repartition.length, 2);
+  assert.equal(repartition[0].total, 2500);
+  assert.equal(repartition.find((r) => r.nom === 'Awa Kone').total, 2000);
+  assert.equal(repartition.find((r) => r.nom === 'Awa Kone').nombre, 1);
+});

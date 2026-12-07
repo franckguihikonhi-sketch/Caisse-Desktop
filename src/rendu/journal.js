@@ -32,14 +32,15 @@ const Journal = {
   },
 
   async charger() {
-    const [ventes, cloture, etatCaisse] = await Promise.all([
+    const [ventes, cloture, etatCaisse, parServeur] = await Promise.all([
       appeler(window.caisse.ventes.journal({ jour: this.jour })),
       appeler(window.caisse.ventes.cloture({ jour: this.jour })),
       appeler(window.caisse.caisseJournee.etat()),
+      appeler(window.caisse.ventes.parServeur({ jour: this.jour })).catch(() => []),
     ]);
     this.afficherSession(etatCaisse);
     this.afficherVentes(ventes);
-    this.afficherCloture(cloture);
+    this.afficherCloture(cloture, parServeur ?? []);
   },
 
   afficherSession(etat) {
@@ -185,7 +186,7 @@ const Journal = {
     }
   },
 
-  afficherCloture(z) {
+  afficherCloture(z, parServeur = []) {
     const panneau = $('#panneau-cloture');
     vider(panneau);
 
@@ -207,6 +208,18 @@ const Journal = {
     if (z.totalCredit > 0) panneau.append(ligne('Ventes a credit', formater(z.totalCredit)));
     if (z.totalRetoursDeduitsCreances > 0) panneau.append(ligne('Retours deduits credits', '-' + formater(z.totalRetoursDeduitsCreances)));
     if (z.totalAvoirsClients > 0) panneau.append(ligne('Avoirs clients', formater(z.totalAvoirsClients)));
+
+    // Qui a encaisse quoi : controle de caisse en boutique, base de la
+    // commission dans un maquis.
+    if (parServeur.length > 0) {
+      panneau.append(creer('h3', { classe: 'espace-haut', texte: 'Par caissier / serveur' }));
+      for (const personne of parServeur) {
+        panneau.append(ligne(
+          personne.nom + '  (' + personne.nombre + ')',
+          formater(personne.total) + (personne.credit > 0 ? '  dont ' + formater(personne.credit) + ' a credit' : '')
+        ));
+      }
+    }
 
     if (z.remise > 0) panneau.append(ligne('Remises accordees', '-' + formater(z.remise)));
     if (z.ventesAnnulees > 0) panneau.append(ligne('Ventes annulees', String(z.ventesAnnulees)));

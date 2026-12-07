@@ -66,12 +66,19 @@ function ligneEnLigne(l) {
     remisePourcent: l.remise_pourcent,
     ajouteeLe: l.ajoutee_le,
     ajouteeParId: l.ajoutee_par_id,
+    envoyeeLe: l.envoyee_le ?? null,
+    quantiteEnvoyee: l.quantite_envoyee ?? 0,
+    categorie: l.categorie ?? null,
   };
 }
 
 function lignesDe(base, noteId) {
   return base
-    .prepare('SELECT * FROM lignes_note WHERE note_id = ? ORDER BY id')
+    .prepare(
+      'SELECT lignes_note.*, articles.categorie AS categorie FROM lignes_note ' +
+        'LEFT JOIN articles ON articles.id = lignes_note.article_id ' +
+        'WHERE note_id = ? ORDER BY lignes_note.id'
+    )
     .all(noteId)
     .map(ligneEnLigne);
 }
@@ -105,6 +112,8 @@ function lire(base, id) {
     note: l.note,
     lignes,
     nombreArticles: lignes.reduce((s, ligne) => s + ligne.quantite, 0),
+    // Ce qui n'est pas encore parti en cuisine ou au bar.
+    aEnvoyer: lignes.reduce((s, ligne) => s + Math.max(0, ligne.quantite - ligne.quantiteEnvoyee), 0),
     totalTtc: detail ? detail.totalTtc : 0,
     totalTva: detail ? detail.totalTva : 0,
   };
@@ -258,17 +267,25 @@ function scinder(base, id, { libelle, parts = [], utilisateurId = null } = {}) {
 
     const poser = base.prepare(
       'INSERT INTO lignes_note (note_id, article_id, reference, designation, prix_unitaire, ' +
-        'quantite, unite_vente, facteur_stock, taux_tva, remise_pourcent, ajoutee_le, ajoutee_par_id) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'quantite, unite_vente, facteur_stock, taux_tva, remise_pourcent, ajoutee_le, ajoutee_par_id, ' +
+        'quantite_envoyee, envoyee_le) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     for (const demande of demandes) {
       const ligne = parLigne.get(demande.ligneId);
+      // Ce qui est deja parti en cuisine suit l'assiette, pour ne jamais etre
+      // commande deux fois apres une separation d'addition.
+      const envoyeeTransferee = Math.min(demande.quantite, ligne.quantiteEnvoyee ?? 0);
       poser.run(creee.lastInsertRowid, ligne.articleId, ligne.reference, ligne.designation,
         ligne.prixUnitaire, demande.quantite, ligne.uniteVente, ligne.facteurStock,
-        ligne.tauxTva, ligne.remisePourcent, date, utilisateurId);
+        ligne.tauxTva, ligne.remisePourcent, date, utilisateurId,
+        envoyeeTransferee, envoyeeTransferee > 0 ? ligne.envoyeeLe : null);
       const reste = ligne.quantite - demande.quantite;
       if (reste === 0) base.prepare('DELETE FROM lignes_note WHERE id = ?').run(ligne.id);
-      else base.prepare('UPDATE lignes_note SET quantite = ? WHERE id = ?').run(reste, ligne.id);
+      else {
+        base.prepare('UPDATE lignes_note SET quantite = ?, quantite_envoyee = ? WHERE id = ?')
+          .run(reste, Math.min(reste, (ligne.quantiteEnvoyee ?? 0) - envoyeeTransferee), ligne.id);
+      }
     }
 
     return { source: lire(base, id), nouvelle: lire(base, creee.lastInsertRowid) };
@@ -321,6 +338,31 @@ function annuler(base, id, motif, utilisateurId = null) {
   })();
 }
 
+/**
+ * Ce qui reste a envoyer en preparation : une commande deja servie ne doit
+ * jamais repartir deux fois en cuisine.
+ */
+function lignesAEnvoyer(base, id) {
+  return lire(base, id).lignes
+    .map((l) => ({ ...l, quantite: l.quantite - l.quantiteEnvoyee }))
+    .filter((l) => l.quantite > 0);
+}
+
+/** Marque comme envoye ce qui vient de partir en cuisine ou au bar. */
+function marquerEnvoyees(base, id) {
+  return base.transaction(() => {
+    exigerNoteOuverte(base, id);
+    const date = horodater();
+    base
+      .prepare(
+        'UPDATE lignes_note SET quantite_envoyee = quantite, envoyee_le = ? ' +
+          'WHERE note_id = ? AND quantite_envoyee < quantite'
+      )
+      .run(date, id);
+    return lire(base, id);
+  })();
+}
+
 /** Ce que la salle doit encore encaisser, pour le tableau de bord. */
 function enCours(base) {
   const ouvertes = lister(base, { statut: 'ouverte' });
@@ -333,5 +375,6 @@ function enCours(base) {
 
 module.exports = {
   ouvrir, lister, lire, ajouterLigne, changerQuantite, retirerLigne,
-  renommer, scinder, encaisser, annuler, enCours, STATUTS,
+  renommer, scinder, encaisser, annuler, enCours,
+  lignesAEnvoyer, marquerEnvoyees, STATUTS,
 };

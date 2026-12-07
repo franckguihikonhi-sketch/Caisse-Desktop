@@ -137,6 +137,32 @@ async function imprimer(vente, boutique, parametres = {}) {
   }
 }
 
+/**
+ * Imprime un papier deja compose en lignes de texte : addition de table, bon
+ * de cuisine, bon de bar. Meme chemin que le ticket de caisse, donc memes
+ * reglages de largeur et de police.
+ */
+async function imprimerLignes(lignes, parametres = {}, { silencieuse = null } = {}) {
+  const reglages = reglagesImpression.normaliser(parametres);
+  const options = {
+    silent: silencieuse === null ? reglages.silencieuse : Boolean(silencieuse),
+    printBackground: true,
+    color: false,
+    margins: { marginType: 'none' },
+    copies: 1,
+  };
+  const taille = reglagesImpression.tailleFenetre(lignes.length, reglages);
+  const { fenetre, liberer } = await fenetreSurPage(pageTicket(lignes, reglages), taille);
+  try {
+    return {
+      ...(await envoyerAvecSecours(fenetre, options, reglagesImpression.formatImpression(lignes.length, reglages))),
+      mode: 'texte',
+    };
+  } finally {
+    liberer();
+  }
+}
+
 async function exporterPdf(vente, boutique, dossier, parametres = {}) {
   const reglages = reglagesImpression.normaliser(parametres);
   const lignes = construireTicket({ boutique, vente });
@@ -290,6 +316,7 @@ function compteRendu(planche) {
 
 module.exports = {
   imprimer,
+  imprimerLignes,
   pageImage,
   exporterPdf,
   exporterFactureVentePdf,

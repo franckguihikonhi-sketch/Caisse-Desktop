@@ -227,6 +227,7 @@ function enregistrerCanaux(bd, session) {
   repondre('ventes:lire', ({ id }) => ventes.lire(bd, id), droit(P.VENTE_LIRE));
   repondre('ventes:journal', ({ jour: j } = {}) => ventes.journal(bd, j ?? jour()), droit(P.CAISSE_JOURNAL));
   repondre('ventes:cloture', ({ jour: j } = {}) => ventes.cloture(bd, j ?? jour()), droit(P.CAISSE_JOURNAL));
+  repondre('ventes:parServeur', ({ jour: j } = {}) => ventes.parServeur(bd, j ?? jour()), droit(P.CAISSE_JOURNAL));
   repondre('ventes:annuler', ({ id, motif }) => ventes.annuler(bd, id, motif, session.utilisateur.id), droit(P.VENTE_ANNULER,
     (a, r) => ({ action: 'annulation', entite: 'vente', entiteId: a.id, resume: r.numero + ' annulee - ' + (a.motif || '') })));
   repondre('ventes:retourner', (donnees) =>

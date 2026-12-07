@@ -491,6 +491,38 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Bons de cuisine, bons de bar et addition
+
+Quand une table est ouverte, trois boutons s'ajoutent aux actions de la note.
+
+**Envoyer en cuisine (n)** imprime un bon par poste : les familles declarees
+comme servies au bar partent sur un *bon de bar*, tout le reste sur un *bon de
+cuisine*. Les bons ne portent aucun prix, ce n'est pas le sujet du cuisinier.
+Seul ce qui n'est pas encore parti est imprime : une deuxieme tournee n'envoie
+que la tournee, jamais toute la table. Les quantites deja servies suivent
+l'assiette quand on separe une addition.
+
+Les familles servies au bar se reglent dans Reglages > Identite de la boutique
+(`Bieres, Sucreries, Boissons, Eaux, Vins, Alcools` par defaut).
+
+**Imprimer l'addition** pose sur la table le detail et le total. Le papier
+porte en toutes lettres *Addition provisoire - ne fait pas office de recu* :
+rien n'est encaisse, et on ne le confond pas avec le ticket de caisse.
+
+## Qui a encaisse quoi
+
+L'ecran Caisse et journal affiche, sous la cloture du jour, la repartition
+**par caissier / serveur** : nombre de ventes, total encaisse et part vendue a
+credit. C'est le controle de caisse en boutique, et la base de la commission
+dans un maquis.
+
+## Sorties qui ne sont pas des ventes
+
+Le mouvement de stock propose des motifs tout prets : *Offert au client*,
+*Casse*, *Consommation personnel*, *Perte ou peremption*, *Transfert vers le
+bar*. Nommer ces sorties est le seul moyen de les compter : l'historique de
+l'article et le journal d'audit les gardent toutes.
+
 ## Photo des articles
 
 La fiche d'un article accepte une photo (PNG, JPEG ou WEBP). Elle est reduite a

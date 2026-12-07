@@ -757,6 +757,26 @@ function cloture(base, jour) {
   };
 }
 
+/**
+ * Ce que chaque caissier ou serveur a encaisse dans la journee. Dans un
+ * maquis, c'est la base de la commission ; en boutique, c'est le controle de
+ * caisse par personne.
+ */
+function parServeur(base, jour) {
+  return base
+    .prepare(
+      'SELECT utilisateurs.id AS id, utilisateurs.nom AS nom, ' +
+        'COUNT(*) AS nombre, COALESCE(SUM(ventes.total_ttc), 0) AS total, ' +
+        "COALESCE(SUM(CASE WHEN ventes.paiement_credit = 1 THEN ventes.total_ttc ELSE 0 END), 0) AS credit " +
+        'FROM ventes JOIN utilisateurs ON utilisateurs.id = ventes.utilisateur_id ' +
+        'WHERE date(ventes.date_vente) = ? AND ventes.annulee = 0 ' +
+        'GROUP BY utilisateurs.id, utilisateurs.nom ' +
+        'ORDER BY total DESC, nom COLLATE NOCASE'
+    )
+    .all(jour)
+    .map((l) => ({ id: l.id, nom: l.nom, nombre: l.nombre, total: l.total, credit: l.credit }));
+}
+
 /** Annule une vente et remet le stock en rayon. Reserve a l'administrateur. */
 function annuler(base, id, motif, utilisateurId = null) {
   return base.transaction(() => {
@@ -801,6 +821,7 @@ module.exports = {
   lire,
   journal,
   cloture,
+  parServeur,
   annuler,
   retourner,
   lireRetour,

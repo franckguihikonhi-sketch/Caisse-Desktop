@@ -420,7 +420,15 @@ const Articles = {
         })] : []),
       ]);
       const quantite = creer('input', { attributs: { type: 'number', step: '1', min: '1', required: 'required' } });
-      const motif = creer('input', { attributs: { type: 'text', placeholder: 'livraison, casse, inventaire...', required: 'required' } });
+      const motif = creer('input', {
+        attributs: { type: 'text', placeholder: 'livraison, casse, inventaire...', required: 'required', list: 'motifs-mouvement' },
+      });
+      // Les sorties qui ne sont pas des ventes sont la ou l'argent s'en va
+      // sans qu'on le voie : on les nomme, pour pouvoir les compter.
+      const motifsCourants = creer('datalist', { attributs: { id: 'motifs-mouvement' } }, [
+        'Offert au client', 'Casse', 'Consommation personnel', 'Perte ou peremption',
+        'Livraison fournisseur', 'Transfert vers le bar', 'Correction apres inventaire',
+      ].map((texte) => creer('option', { attributs: { value: texte } })));
       const reference = creer('input', { attributs: { type: 'text', placeholder: 'bon, facture...' } });
       const fournisseur = creer('select', {}, [
         creer('option', { texte: 'Aucun fournisseur', attributs: { value: '' } }),
@@ -458,7 +466,7 @@ const Articles = {
         creer('label', { texte: 'Operation' }, [type]),
         creer('label', { texte: 'Unite de saisie' }, [unite]),
         creer('label', { texte: 'Quantite / ecart' }, [quantite]),
-        creer('label', { texte: 'Motif' }, [motif]),
+        creer('label', { texte: 'Motif' }, [motif, motifsCourants]),
         creer('label', { texte: 'Reference document' }, [reference]),
         creer('label', { texte: 'Fournisseur' }, [fournisseur]),
         creer('div', { classe: 'actions' }, [

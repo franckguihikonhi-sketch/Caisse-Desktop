@@ -614,6 +614,14 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 18,
+    intitule: 'Suivi des envois en cuisine et au bar',
+    appliquer(base) {
+      ajouterColonneSiAbsente(base, 'lignes_note', 'envoyee_le', 'TEXT');
+      ajouterColonneSiAbsente(base, 'lignes_note', 'quantite_envoyee', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -622,6 +630,8 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'articles', colonne: 'image', definition: 'TEXT' },
   { table: 'articles', colonne: 'suivi_stock', definition: 'INTEGER NOT NULL DEFAULT 1' },
   { table: 'articles', colonne: 'categorie', definition: 'TEXT' },
+  { table: 'lignes_note', colonne: 'envoyee_le', definition: 'TEXT' },
+  { table: 'lignes_note', colonne: 'quantite_envoyee', definition: 'INTEGER NOT NULL DEFAULT 0' },
 ]);
 
 function tableExiste(base, table) {

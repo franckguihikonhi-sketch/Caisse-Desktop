@@ -16,6 +16,8 @@ const PARAMETRES_PAR_DEFAUT = {
   // Metier exerce : 'boutique' (revente) ou 'restaurant' (bar, maquis, cuisine).
   // Il ne change aucune donnee : il adapte l'interface et les valeurs par defaut.
   'activite.mode': 'boutique',
+  // Familles servies au bar : tout le reste part en cuisine.
+  'restaurant.familles_bar': 'Bieres, Sucreries, Boissons, Eaux, Vins, Alcools',
   // Impression du ticket : largeur du rouleau, taille du texte, mode de rendu.
   'impression.largeur_mm': '58',
   'impression.taille_police': '12',

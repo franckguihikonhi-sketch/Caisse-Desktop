@@ -67,6 +67,8 @@ contextBridge.exposeInMainWorld('caisse', {
     scinder: appeler('notes:scinder'),
     encaisser: appeler('notes:encaisser'),
     annuler: appeler('notes:annuler'),
+    addition: appeler('notes:addition'),
+    envoyer: appeler('notes:envoyer'),
   },
   stock: {
     mouvement: appeler('stock:mouvement'),
@@ -110,6 +112,7 @@ contextBridge.exposeInMainWorld('caisse', {
     lire: appeler('ventes:lire'),
     journal: appeler('ventes:journal'),
     cloture: appeler('ventes:cloture'),
+    parServeur: appeler('ventes:parServeur'),
     annuler: appeler('ventes:annuler'),
     retourner: appeler('ventes:retourner'),
     retours: appeler('ventes:retours'),

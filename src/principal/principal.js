@@ -15,6 +15,8 @@ const sauvegardes = require('./sauvegardes');
 const exportsRapports = require('./exports');
 const { exigerMotif } = require('../metier/motif-obligatoire');
 const ticketMetier = require('../metier/ticket');
+const notes = require('../donnees/notes');
+const serviceSalle = require('../metier/service-salle');
 
 // L'utilisateur connecte est tenu ici, dans le processus principal. Le rendu ne
 // fait que l'afficher : il ne peut ni le fabriquer ni s'attribuer un role.
@@ -136,6 +138,34 @@ function canauxImpression() {
     if (!vente) throw new Error('Vente introuvable.');
     return impression.imprimer(vente, boutique(bd), lireParametres(bd));
   }, P.VENTE_LIRE);
+
+  /* --- Papiers de la salle -------------------------------------------------
+     L'addition se pose sur la table avant paiement ; les bons partent en
+     cuisine et au bar. Ni l'un ni l'autre n'encaisse quoi que ce soit. */
+  repondre('notes:addition', async ({ id }) => {
+    const note = notes.lire(bd, id);
+    if (!note) throw new Error('Note introuvable.');
+    if (note.lignes.length === 0) throw new Error('Cette note est vide.');
+    const lignes = serviceSalle.construireAddition({ boutique: boutique(bd), note });
+    await impression.imprimerLignes(lignes, lireParametres(bd));
+    return { numero: note.numero, libelle: note.libelle, total: note.totalTtc, lignes: lignes.length };
+  }, P.VENTE_ENCAISSER);
+
+  repondre('notes:envoyer', async ({ id }) => {
+    const note = notes.lire(bd, id);
+    if (!note) throw new Error('Note introuvable.');
+    const aEnvoyer = notes.lignesAEnvoyer(bd, id);
+    if (aEnvoyer.length === 0) throw new Error('Tout est deja parti en preparation.');
+
+    const parametres = lireParametres(bd);
+    const bons = serviceSalle.construireBons({
+      note, lignes: aEnvoyer, famillesBar: parametres['restaurant.familles_bar'],
+    });
+    for (const bon of bons) await impression.imprimerLignes(bon.lignes, parametres);
+    // On ne marque qu'apres impression reussie : un bon perdu doit pouvoir repartir.
+    notes.marquerEnvoyees(bd, id);
+    return { postes: bons.map((b) => ({ poste: b.poste, articles: b.articles })) };
+  }, P.VENTE_ENCAISSER);
 
   // Permet de regler l'imprimante sans devoir encaisser une vraie vente.
   repondre('ticket:test', async () =>
