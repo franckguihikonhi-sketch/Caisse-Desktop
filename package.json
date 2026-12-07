@@ -17,7 +17,8 @@
     "dist:windows:dir": "electron-builder --win --dir --publish never",
     "electron:install": "node node_modules/electron/install.js",
     "audit": "npm audit --omit=dev --audit-level=high",
-    "scenario": "node scripts/scenario-metier.js"
+    "scenario": "node scripts/scenario-metier.js",
+    "scenario:maj": "node scripts/scenario-mise-a-jour.js"
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",

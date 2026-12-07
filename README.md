@@ -383,6 +383,24 @@ La chaine de construction verifie aussi ce qui entre :
   absence de `require` et de `eval` dans le rendu, politique de securite de
   contenu sans `unsafe-inline`, aucune ressource distante, fuses declares.
 
+## Mise a jour sans perte de donnees
+
+Une mise a jour s'installe par-dessus l'installation existante. Les donnees ne
+sont jamais touchees par l'installateur : elles vivent dans
+`%APPDATA%\caisse-desktop\donnees\caisse.db`, un dossier technique dont le nom
+reste stable meme si le nom commercial du logiciel evolue. La desinstallation ne
+supprime pas ce dossier non plus.
+
+A chaque ouverture, si la base est sur un palier de schema plus ancien, une copie
+coherente est deposee dans `donnees\sauvegardes-auto` avant toute migration, puis
+les colonnes manquantes sont restaurees. Un mot de passe deja personnalise n'est
+jamais redemande.
+
+Le scenario `npm run scenario:maj` rejoue ce parcours complet : boutique en
+service sur un ancien palier, installation de la nouvelle version, puis controle
+que le mot de passe, l'identite de la boutique, le stock, l'historique des ventes
+et la session de caisse sont intacts.
+
 ## Reparation automatique du schema
 
 Une base peut arriver d'un autre poste, d'une sauvegarde, ou d'une variante du
