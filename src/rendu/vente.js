@@ -172,18 +172,10 @@ const Vente = {
         classe: 'article' + (epuise ? ' epuise' : '') + (article.venteCarton ? ' conditionne' : ''),
         sur: { click: () => (epuise ? null : this.choisirQuantites(article)) },
       }, [
-        creer('div', { classe: 'article-vignette', texte: this.initialesArticle(article) }),
+        this.vignetteArticle(article),
         creer('div', { classe: 'article-infos' }, [
           creer('div', { classe: 'designation', texte: article.designation }),
-          creer('div', { classe: 'article-tags' }, [
-            creer('span', {
-              classe: 'conditionnement-vente',
-              texte: article.conditionnement ?? (article.venteCarton ? 'carton / piece' : 'piece'),
-            }),
-            article.venteCarton && piecesParCarton(article) > 1
-              ? creer('span', { classe: 'conditionnement-vente ratio', texte: '1 carton = ' + piecesParCarton(article) + ' pieces' })
-              : creer('span', { classe: 'conditionnement-vente ratio', texte: 'Vente a la piece' }),
-          ]),
+          creer('div', { classe: 'article-tags' }, this.etiquettesArticle(article)),
         ]),
         creer('div', { classe: 'article-droite' }, [
           creer('div', { classe: 'prix montant prix-principal' }, [
@@ -204,6 +196,28 @@ const Vente = {
         ]),
       ]));
     }
+  },
+
+  /** Photo de l'article si la boutique en a mis une, initiales sinon. */
+  vignetteArticle(article) {
+    if (article.image) {
+      return creer('div', { classe: 'article-vignette avec-photo' }, [
+        creer('img', {
+          classe: 'photo-article',
+          attributs: { src: article.image, alt: article.designation, loading: 'lazy', draggable: 'false' },
+        }),
+      ]);
+    }
+    return creer('div', { classe: 'article-vignette', texte: this.initialesArticle(article) });
+  },
+
+  /** Une seule etiquette de conditionnement : deux libelles identiques ne
+      disent rien de plus et font grossir la carte pour rien. */
+  etiquettesArticle(article) {
+    const parCarton = piecesParCarton(article);
+    const vendCarton = article.venteCarton && parCarton > 1;
+    const libelle = vendCarton ? '1 carton = ' + parCarton + ' pieces' : 'Vente a la piece';
+    return [creer('span', { classe: 'conditionnement-vente' + (vendCarton ? ' ratio' : ''), texte: libelle })];
   },
 
   initialesArticle(article) {

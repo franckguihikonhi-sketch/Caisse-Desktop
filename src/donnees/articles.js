@@ -24,6 +24,28 @@ function montantOuNull(valeur, libelle) {
   return n;
 }
 
+/**
+ * Photo de l'article. Elle est rangee dans la base sous forme de donnee inline
+ * (data:image/...) : aucun fichier externe a perdre, la sauvegarde de la base
+ * emporte les images avec elle. La taille est bornee pour que la base reste
+ * legere meme avec un millier d'articles.
+ */
+const TAILLE_MAX_IMAGE = 400000;
+const PREFIXES_IMAGE = ['data:image/png;base64,', 'data:image/jpeg;base64,', 'data:image/webp;base64,'];
+
+function imageOuNull(valeur) {
+  if (valeur === undefined) return undefined; // champ absent : on ne touche a rien
+  if (valeur === null || valeur === '') return null;
+  const image = String(valeur).trim();
+  if (!PREFIXES_IMAGE.some((prefixe) => image.startsWith(prefixe))) {
+    throw new RangeError('Image invalide : seules les photos PNG, JPEG ou WEBP sont acceptees.');
+  }
+  if (image.length > TAILLE_MAX_IMAGE) {
+    throw new RangeError('Image trop lourde : reduisez la photo avant de l enregistrer.');
+  }
+  return image;
+}
+
 function normaliser(article) {
   const reference = String(article.reference ?? '').trim().toUpperCase();
   const designation = String(article.designation ?? '').trim();
@@ -94,6 +116,7 @@ function normaliser(article) {
     codeCarton,
     ventePiece,
     venteCarton,
+    image: imageOuNull(article.image),
   };
 }
 
@@ -134,6 +157,7 @@ function enLigne(l, supplement = {}) {
     ventePiece: l.vente_piece === undefined ? true : Boolean(l.vente_piece),
     venteCarton: l.vente_carton === undefined ? false : Boolean(l.vente_carton),
     actif: Boolean(l.actif),
+    image: l.image ?? null,
   };
   article.stockLibelle = conditionnement.decrireStock(article.stock, article);
   article.conditionnement = conditionnement.libelleConditionnement(article);
@@ -148,13 +172,13 @@ function creer(base, article) {
         .prepare(
           'INSERT INTO articles (reference, designation, prix_unitaire, taux_tva, stock, seuil_alerte, ' +
             'code_barres, pieces_par_carton, prix_carton, prix_achat_piece, prix_achat_carton, ' +
-            'code_barres_carton, vente_piece, vente_carton) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'code_barres_carton, vente_piece, vente_carton, image) ' +
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         // Le stock initial passe par le journal de stock pour garder la trace.
         .run(a.reference, a.designation, a.prix, a.taux, 0, a.seuil, a.codePiece,
           a.piecesParCarton, a.prixCarton, a.prixAchatPiece, a.prixAchatCarton,
-          a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0);
+          a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0, a.image ?? null);
       if (a.stock > 0) {
         stocks.mouvement(base, {
           articleId: r.lastInsertRowid,
@@ -193,11 +217,15 @@ function modifier(base, id, article) {
           'UPDATE articles SET reference = ?, designation = ?, prix_unitaire = ?, taux_tva = ?, ' +
             'seuil_alerte = ?, code_barres = ?, pieces_par_carton = ?, prix_carton = ?, ' +
             'prix_achat_piece = ?, prix_achat_carton = ?, code_barres_carton = ?, ' +
-            'vente_piece = ?, vente_carton = ? WHERE id = ?'
+            'vente_piece = ?, vente_carton = ?' +
+            // Une modification qui n'envoie pas de photo laisse la photo en place.
+            (a.image === undefined ? '' : ', image = ?') +
+            ' WHERE id = ?'
         )
         .run(a.reference, a.designation, a.prix, a.taux, a.seuil, a.codePiece,
           a.piecesParCarton, a.prixCarton, a.prixAchatPiece, a.prixAchatCarton,
-          a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0, id);
+          a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0,
+          ...(a.image === undefined ? [] : [a.image]), id);
       stocks.fixerStock(base, {
         articleId: id,
         nouveauStock: a.stock,

@@ -5111,3 +5111,212 @@ table td.nombre,
 .jauge-mot-de-passe.faible span { width: 33%; background: var(--alerte); }
 .jauge-mot-de-passe.moyen span { width: 66%; background: var(--avertissement); }
 .jauge-mot-de-passe.fort span { width: 100%; background: #0b7f4d; }
+
+/* ---------------------------------------------------------------------------
+   Menu principal repliable
+   Sur un ecran de caisse, la largeur sert a vendre. Le menu se reduit a une
+   colonne d'icones, et le choix est retenu d'une session a l'autre.
+   --------------------------------------------------------------------------- */
+
+.barre-laterale { position: relative; transition: width 140ms ease, flex-basis 140ms ease; }
+
+.bascule-menu {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.10);
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 120ms ease, background 120ms ease;
+}
+
+.bascule-menu:hover { opacity: 1; background: rgba(255, 255, 255, 0.2); }
+.bascule-menu .icone-bascule { width: 17px; height: 17px; }
+
+body.menu-reduit .barre-laterale { width: 66px; flex: 0 0 66px; }
+body.menu-reduit .bascule-menu { top: 12px; right: 50%; transform: translateX(50%); }
+
+body.menu-reduit .marque {
+  padding: 54px 0 10px;
+  font-size: 0;
+  text-align: center;
+}
+body.menu-reduit .marque small { display: none; }
+body.menu-reduit .marque::before { margin: 0 auto; }
+body.menu-reduit .marque::after { display: none; }
+
+body.menu-reduit .navigation { padding: 6px 8px; }
+body.menu-reduit .navigation button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 11px 0;
+  text-align: center;
+}
+body.menu-reduit .libelle-menu { display: none; }
+body.menu-reduit .navigation button::after { display: none; }
+body.menu-reduit .navigation button .icone-menu { margin: 0; }
+
+body.menu-reduit .pied-laterale { padding: 10px 8px; text-align: center; }
+body.menu-reduit .pied-laterale .nom,
+body.menu-reduit .pied-laterale .role { display: none; }
+body.menu-reduit .pied-laterale button {
+  overflow: hidden;
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------------------
+   Poste de caisse : palettes d'articles compactes
+   Objectif : voir trois fois plus d'articles sans scroller, tout en gardant le
+   prix de vente immediatement lisible.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .article {
+  grid-template-columns: 38px minmax(0, 1fr) minmax(118px, auto);
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(21, 56, 39, 0.06);
+}
+
+#vue-vente .article::before { width: 4px; }
+#vue-vente .article::after { display: none; }
+
+#vue-vente .article-vignette {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 12px;
+  box-shadow: 0 4px 10px rgba(11, 127, 77, 0.14);
+}
+
+#vue-vente .article-vignette.avec-photo {
+  padding: 0;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #d7e7de;
+}
+
+.photo-article,
+#vue-vente .article-vignette.avec-photo .photo-article {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#vue-vente .article .designation {
+  margin: 0 0 3px;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+
+#vue-vente .article-tags { gap: 4px; }
+
+#vue-vente .article .conditionnement-vente {
+  min-height: 19px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+#vue-vente .article-droite {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+#vue-vente .article .prix-principal {
+  grid-auto-flow: column;
+  align-items: baseline;
+  justify-items: end;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 9px;
+  border-radius: 10px;
+}
+
+#vue-vente .article .prix-principal span { display: none; }
+#vue-vente .article .prix-principal strong { font-size: 16px; }
+#vue-vente .article .prix-principal em { font-size: 10px; }
+
+#vue-vente .article .prix-carton,
+#vue-vente .article .stock,
+#vue-vente .article .prix-achat {
+  padding: 2px 7px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+#vue-vente .article .prix-achats { flex-direction: row; gap: 4px; }
+
+#vue-vente .mini-action {
+  min-height: 0;
+  padding: 3px 9px;
+  border-radius: 9px;
+  font-size: 11px;
+  box-shadow: none;
+}
+
+@media (max-width: 1180px) {
+  #vue-vente .article { grid-template-columns: 38px minmax(0, 1fr); }
+}
+
+/* --- Photo de l'article dans la fiche et la liste ------------------------- */
+
+.bloc-photo { display: block; margin: 10px 0 4px; }
+.etiquette-photo { display: block; margin-bottom: 6px; font-size: 13px; }
+.ligne-photo { display: flex; align-items: center; gap: 12px; }
+.actions-photo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.actions-photo input[type="file"] { max-width: 100%; font-size: 12px; }
+
+.apercu-photo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border: 1px dashed var(--bord);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.apercu-photo img { width: 100%; height: 100%; object-fit: cover; }
+.apercu-vide { font-size: 11px; color: var(--texte-doux); text-align: center; }
+
+.cellule-designation { display: flex; align-items: center; gap: 8px; }
+
+.miniature-article {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid var(--bord);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.miniature-article.vide { border-style: dashed; opacity: 0.4; }

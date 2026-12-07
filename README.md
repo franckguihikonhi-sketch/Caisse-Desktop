@@ -436,6 +436,21 @@ defilement.
 Pendant la saisie, une jauge indique si le mot de passe est faible, moyen ou
 fort, et le motif exact du refus s'affiche sous le champ.
 
+## Menu principal repliable
+
+Le bouton en haut de la colonne de gauche, ou `Ctrl+M`, reduit le menu a une
+colonne d'icones : la liste des articles et le panier gagnent toute la largeur
+liberee. Le choix est retenu d'une session a l'autre sur le poste.
+
+## Photo des articles
+
+La fiche d'un article accepte une photo (PNG, JPEG ou WEBP). Elle est reduite a
+240 pixels et reencodee en JPEG par l'application avant d'etre rangee dans la
+base : une photo de telephone de plusieurs mega-octets devient une vignette de
+quelques kilo-octets. Rien n'est stocke a cote de la base, donc une sauvegarde
+emporte aussi les photos. Le poste de caisse affiche la photo a la place des
+initiales, et la liste des articles en montre une miniature.
+
 ## Habillage visuel
 
 L'interface n'utilise aucune ressource en ligne : tout est embarque dans
@@ -511,6 +526,7 @@ TOTAL                      850 F
 | `Entree` | Ajouter le premier article trouve |
 | `F2` | Encaisser |
 | `Echap` | Fermer la boite ouverte |
+| `Ctrl+M` | Masquer ou afficher le menu principal |
 
 ## Origine
 

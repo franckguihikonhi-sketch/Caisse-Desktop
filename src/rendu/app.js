@@ -213,6 +213,50 @@ $('#bouton-deconnexion').addEventListener('click', async () => {
 
 for (const bouton of $$('.navigation button')) {
   bouton.addEventListener('click', () => ouvrirVue(bouton.dataset.vue));
+  // Menu reduit : le libelle disparait, l'infobulle prend le relais.
+  const libelle = bouton.querySelector('.libelle-menu');
+  if (libelle && !bouton.title) bouton.title = libelle.textContent;
+}
+
+/* --- Menu principal repliable -----------------------------------------------
+   Sur un petit ecran de caisse, la liste des ecrans mange la largeur utile.
+   Le menu se reduit a ses icones et le choix est retenu d'une session a
+   l'autre. */
+const CLE_MENU_REDUIT = 'ivoire-gestion.menu-reduit';
+
+function appliquerMenuReduit(reduit) {
+  document.body.classList.toggle('menu-reduit', reduit);
+  const bascule = $('#bouton-reduire-menu');
+  if (!bascule) return;
+  bascule.setAttribute('aria-expanded', reduit ? 'false' : 'true');
+  bascule.title = reduit ? 'Afficher le menu' : 'Masquer le menu';
+  bascule.setAttribute('aria-label', bascule.title);
+}
+
+function basculerMenu() {
+  const reduit = !document.body.classList.contains('menu-reduit');
+  appliquerMenuReduit(reduit);
+  try {
+    localStorage.setItem(CLE_MENU_REDUIT, reduit ? '1' : '0');
+  } catch (_erreur) {
+    // Un stockage indisponible ne doit pas empecher de replier le menu.
+  }
+}
+
+$('#bouton-reduire-menu')?.addEventListener('click', basculerMenu);
+
+// Ctrl+M : la main reste sur le clavier pendant l'encaissement.
+document.addEventListener('keydown', (evenement) => {
+  if (evenement.ctrlKey && !evenement.shiftKey && !evenement.altKey && evenement.key.toLowerCase() === 'm') {
+    evenement.preventDefault();
+    basculerMenu();
+  }
+});
+
+try {
+  appliquerMenuReduit(localStorage.getItem(CLE_MENU_REDUIT) === '1');
+} catch (_erreur) {
+  appliquerMenuReduit(false);
 }
 
 $('#formulaire-boutique').addEventListener('submit', (e) => Reglages.enregistrerBoutique(e));

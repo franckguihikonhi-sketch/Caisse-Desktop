@@ -559,11 +559,19 @@ const MIGRATIONS = [
       marquerAccesStandardAChanger(base);
     },
   },
+  {
+    version: 15,
+    intitule: 'Photo de l article pour le poste de caisse',
+    appliquer(base) {
+      ajouterColonneSiAbsente(base, 'articles', 'image', 'TEXT');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
 const COLONNES_ATTENDUES = Object.freeze([
   { table: 'utilisateurs', colonne: 'doit_changer_mot_de_passe', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'articles', colonne: 'image', definition: 'TEXT' },
 ]);
 
 function tableExiste(base, table) {

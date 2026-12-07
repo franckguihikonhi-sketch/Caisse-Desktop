@@ -91,7 +91,15 @@ const Articles = {
           article.codeBarres ? 'P: ' + article.codeBarres : 'P: -',
           article.codeBarresCarton ? 'C: ' + article.codeBarresCarton : null,
         ].filter(Boolean).join(' / ') }),
-        creer('td', { texte: article.designation }),
+        creer('td', { classe: 'cellule-designation' }, [
+          article.image
+            ? creer('img', {
+              classe: 'miniature-article',
+              attributs: { src: article.image, alt: '', loading: 'lazy', draggable: 'false' },
+            })
+            : creer('span', { classe: 'miniature-article vide', texte: '' }),
+          creer('span', { texte: article.designation }),
+        ]),
         creer('td', { texte: article.conditionnement ?? ('1 carton = ' + piecesParCarton(article) + ' pieces') }),
         this.cellulePrixAchat(article),
         creer('td', { classe: 'nombre montant', texte: formater(article.prixUnitaire) }),
@@ -139,6 +147,86 @@ const Articles = {
       return creer('td', { classe: 'nombre prix-achat-article vide-prix', texte: '-' });
     }
     return creer('td', { classe: 'nombre montant prix-achat-article' }, lignes);
+  },
+
+  /**
+   * Choix d'une photo d'article. L'image est reduite a 240 pixels et
+   * reencodee en JPEG avant d'etre rangee dans la base : une photo de
+   * telephone de 4 Mo devient une vignette de quelques kilo-octets, et la
+   * base reste legere a sauvegarder.
+   */
+  champPhoto(imageInitiale, zoneErreur) {
+    let image = imageInitiale;
+
+    const apercu = creer('div', { classe: 'apercu-photo' });
+    const entree = creer('input', {
+      attributs: { type: 'file', accept: 'image/png,image/jpeg,image/webp', name: 'image' },
+    });
+    const retirer = creer('button', {
+      classe: 'bouton discret', texte: 'Retirer la photo', attributs: { type: 'button' },
+    });
+
+    const redessiner = () => {
+      vider(apercu);
+      if (image) {
+        apercu.append(creer('img', { attributs: { src: image, alt: 'Photo de l article' } }));
+      } else {
+        apercu.append(creer('span', { classe: 'apercu-vide', texte: 'Aucune photo' }));
+      }
+      retirer.hidden = !image;
+    };
+
+    retirer.addEventListener('click', () => {
+      image = null;
+      entree.value = '';
+      redessiner();
+    });
+
+    entree.addEventListener('change', async () => {
+      const fichier = entree.files?.[0];
+      if (!fichier) return;
+      try {
+        image = await this.reduireImage(fichier);
+        redessiner();
+      } catch (probleme) {
+        entree.value = '';
+        afficherMessage(zoneErreur, probleme.message);
+      }
+    });
+
+    redessiner();
+    const bloc = creer('div', { classe: 'bloc-photo' }, [
+      creer('span', { classe: 'etiquette-photo', texte: 'Photo de l article (facultative)' }),
+      creer('div', { classe: 'ligne-photo' }, [apercu, creer('div', { classe: 'actions-photo' }, [entree, retirer])]),
+    ]);
+
+    return { bloc, valeur: () => image };
+  },
+
+  reduireImage(fichier, cote = 240) {
+    return new Promise((resoudre, rejeter) => {
+      const lecteur = new FileReader();
+      lecteur.onerror = () => rejeter(new Error('Photo illisible.'));
+      lecteur.onload = () => {
+        const img = new Image();
+        img.onerror = () => rejeter(new Error("Ce fichier n'est pas une image exploitable."));
+        img.onload = () => {
+          const facteur = Math.min(1, cote / Math.max(img.width, img.height));
+          const largeur = Math.max(1, Math.round(img.width * facteur));
+          const hauteur = Math.max(1, Math.round(img.height * facteur));
+          const toile = document.createElement('canvas');
+          toile.width = largeur;
+          toile.height = hauteur;
+          const pinceau = toile.getContext('2d');
+          pinceau.fillStyle = '#ffffff';
+          pinceau.fillRect(0, 0, largeur, hauteur);
+          pinceau.drawImage(img, 0, 0, largeur, hauteur);
+          resoudre(toile.toDataURL('image/jpeg', 0.78));
+        };
+        img.src = String(lecteur.result);
+      };
+      lecteur.readAsDataURL(fichier);
+    });
   },
 
   /**
@@ -209,6 +297,7 @@ const Articles = {
         },
       });
       const designation = champ('designation', 'Designation', { type: 'text', required: 'required', value: article?.designation ?? '' });
+      const photo = this.champPhoto(article?.image ?? null, erreur);
       const pieces = champ('piecesParCarton', 'Pieces par carton (1 si vente piece seule)', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
       const codeCarton = champ('codeBarresCarton', 'Code-barres carton (facultatif)', {
         type: 'text', inputmode: 'numeric', autocomplete: 'off',
@@ -238,6 +327,7 @@ const Articles = {
             tauxTva: Number(taux.entree.value),
             stock: Number(stock.entree.value),
             seuilAlerte: Number(seuil.entree.value),
+            image: photo.valeur(),
           };
           const enregistre = article
             ? await appeler(window.caisse.articles.modifier({ id: article.id, article: saisie }))
@@ -251,7 +341,7 @@ const Articles = {
       const formulaire = creer('form', { sur: { submit: (e) => { e.preventDefault(); enregistrer(); } } }, [
         creer('h3', { texte: article ? 'Modifier ' + article.designation : 'Nouvel article' }),
         erreur,
-        reference.bloc, code.bloc, attribuer, verdictCode, designation.bloc,
+        reference.bloc, code.bloc, attribuer, verdictCode, designation.bloc, photo.bloc,
         pieces.bloc, codeCarton.bloc, prixAchatPiece.bloc, prixAchatCarton.bloc,
         prix.bloc, prixCarton.bloc, taux.bloc, stock.bloc, seuil.bloc,
         creer('div', { classe: 'actions' }, [
