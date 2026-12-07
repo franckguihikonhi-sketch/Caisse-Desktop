@@ -178,8 +178,13 @@ async function demarrer() {
   App.roles = etat.roles ?? [];
   if (etat.logiciel) App.logiciel = etat.logiciel;
   for (const signature of $$('.signature-concepteur')) {
-    signature.textContent = App.logiciel.nom + ' ' + App.logiciel.version +
-      '  -  concu et developpe par ' + App.logiciel.concepteur;
+    vider(signature);
+    signature.append(
+      document.createTextNode('Concu et developpe par '),
+      creer('b', { texte: App.logiciel.concepteur }),
+      creer('span', { texte: App.logiciel.titreConcepteur }),
+      creer('small', { texte: App.logiciel.nom + ' ' + App.logiciel.version })
+    );
   }
 
   if (etat.premiereOuverture) {

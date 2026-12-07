@@ -25,7 +25,8 @@ const P = utilisateurs.PERMISSIONS;
 const LOGICIEL = Object.freeze({
   nom: 'Ivoire-Gestion',
   version: require('../../package.json').version,
-  concepteur: 'Franck Guihi Konhi',
+  concepteur: 'Franck KONHI',
+  titreConcepteur: 'Specialiste systeme de gestion, consultant SAGE',
 });
 
 /**

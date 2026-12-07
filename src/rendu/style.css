@@ -5605,3 +5605,8 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 .a-propos p { margin: 0 0 6px; font-size: 13.5px; }
 .a-propos .concepteur strong { color: var(--accent-clair); }
 .a-propos .version-logiciel { color: var(--texte-doux); font-size: 12px; }
+
+/* Signature : nom en evidence, qualite en dessous, version en pied. */
+.signature-concepteur b { display: block; color: var(--texte); font-size: 12.5px; }
+.signature-concepteur span { display: block; margin-top: 2px; }
+.signature-concepteur small { display: block; margin-top: 6px; opacity: 0.65; font-size: 10.5px; }

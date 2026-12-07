@@ -64,7 +64,7 @@ const Aide = {
       creer('p', { classe: 'concepteur' }, [
         creer('span', { texte: 'Ivoire-Gestion est concu et developpe par ' }),
         creer('strong', { texte: App.logiciel.concepteur }),
-        creer('span', { texte: '.' }),
+        creer('span', { texte: ', ' + App.logiciel.titreConcepteur + '.' }),
       ]),
       creer('p', {
         texte: 'Logiciel de caisse pour boutique, restaurant et bar. Il fonctionne entierement '

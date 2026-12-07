@@ -10,17 +10,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const RACINE = path.join(__dirname, '..');
-const CONCEPTEUR = 'Franck Guihi Konhi';
+const CONCEPTEUR = 'Franck KONHI';
+const TITRE = 'Specialiste systeme de gestion, consultant SAGE';
 const lire = (relatif) => fs.readFileSync(path.join(RACINE, relatif), 'utf8');
 
 test('le concepteur est declare dans package.json', () => {
   const paquet = JSON.parse(lire('package.json'));
-  assert.equal(paquet.author, CONCEPTEUR);
+  assert.ok(paquet.author.includes(CONCEPTEUR));
+  assert.ok(paquet.author.includes(TITRE));
 });
 
 test('l ecran de connexion porte la signature du concepteur', () => {
   const html = lire('src/rendu/index.html');
   const signatures = html.match(/signature-concepteur/g) ?? [];
+  assert.ok(html.includes(TITRE), 'le titre professionnel doit figurer a l accueil');
   assert.ok(signatures.length >= 2, 'connexion et premiere ouverture doivent etre signees');
   assert.ok(html.includes(CONCEPTEUR));
 });
@@ -28,12 +31,14 @@ test('l ecran de connexion porte la signature du concepteur', () => {
 test('le processus principal expose le nom du concepteur a l interface', () => {
   const canaux = lire('src/principal/canaux.js');
   assert.ok(canaux.includes("concepteur: '" + CONCEPTEUR + "'"));
+  assert.ok(canaux.includes("titreConcepteur: '" + TITRE + "'"));
   assert.ok(canaux.includes('logiciel: LOGICIEL'));
 });
 
 test('la rubrique A propos cite le concepteur et la version', () => {
   const aide = lire('src/rendu/aide.js');
   assert.ok(aide.includes('App.logiciel.concepteur'));
+  assert.ok(aide.includes('App.logiciel.titreConcepteur'));
   assert.ok(aide.includes('App.logiciel.version'));
 });
 

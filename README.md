@@ -1,7 +1,7 @@
 # Ivoire-Gestion
 
 Logiciel de caisse hors ligne pour boutique, restaurant et bar.
-**Concu et developpe par Franck Guihi Konhi.**
+**Concu et developpe par Franck KONHI** - Specialiste systeme de gestion, consultant SAGE.
 
 Logiciel de caisse de boutique, pour poste de vente. Application de bureau
 Electron : **tout fonctionne sans Internet**. Par defaut les donnees vivent dans
@@ -614,7 +614,8 @@ TOTAL                      850 F
 
 ## Concepteur
 
-Ivoire-Gestion est **concu et developpe par Franck Guihi Konhi**.
+Ivoire-Gestion est **concu et developpe par Franck KONHI**, specialiste systeme
+de gestion et consultant SAGE.
 
 La mention apparait a l'ecran de connexion et dans la rubrique *A propos* du
 guide integre, avec le numero de version.
