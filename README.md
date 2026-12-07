@@ -355,6 +355,30 @@ pas** : aucune norme ne dit comment la tracer. Un tel article est ecarte de la
 planche et signale, plutot que d'imprimer une etiquette illisible. La fiche
 propose alors d'attribuer un code interne.
 
+## Habillage visuel
+
+L'interface n'utilise aucune ressource en ligne : tout est embarque dans
+l'application, pour un rendu identique sur chaque poste meme sans Internet.
+
+| Element | Origine | Poids |
+| --- | --- | --- |
+| Police **Inter** (400 / 600 / 700) | `assets/polices/`, licence SIL Open Font | 72 Ko |
+| Icones **Lucide** du menu | SVG recopies directement dans `index.html`, licence ISC | 0 |
+| Graphiques du tableau de bord | `src/metier/graphiques.js`, SVG dessine par l'application | 0 |
+
+La regle `font-src 'self'` a ete ajoutee a la politique de securite de contenu :
+la police embarquee est autorisee, un chargement depuis un site exterieur reste
+interdit.
+
+Les graphiques sont calcules par une fonction pure qui rend des coordonnees, pas
+du HTML : les echelles, les bornes et les cas limites (aucune vente, une seule
+journee, que des zeros) sont verifies par les tests, sans ouvrir de fenetre. Le
+tableau de bord affiche la courbe des ventes des 14 derniers jours, journees
+creuses comprises, et le palmares des articles du jour en barres.
+
+Tous les montants utilisent des chiffres a largeur fixe : les colonnes de
+totaux ne bougent plus d'une ligne a l'autre.
+
 ## Le ticket
 
 Format 58 mm, 32 caracteres, texte a chasse fixe. L'apercu affiche a l'ecran

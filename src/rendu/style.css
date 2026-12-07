@@ -1,3 +1,27 @@
+/* Police Inter embarquee dans l'application : aucun acces Internet, meme rendu
+   sur tous les postes Windows, chiffres bien alignes dans les tableaux. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../assets/polices/inter-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../assets/polices/inter-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../assets/polices/inter-latin-700-normal.woff2") format("woff2");
+}
+
 /* Interface de caisse : dense, contrastee, lisible de loin et au clavier.
    Une seule fenetre, quatre ecrans, aucune dependance externe. */
 
@@ -13,6 +37,7 @@
   --alerte: #e5484d;
   --avertissement: #f5a524;
   --rayon: 8px;
+  --police: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -25,7 +50,9 @@ body {
     radial-gradient(circle at top left, rgba(23, 195, 178, 0.18), transparent 34rem),
     linear-gradient(145deg, #08111d 0%, var(--fond) 55%, #091421 100%);
   color: var(--texte);
-  font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 14px/1.5 var(--police);
+  font-feature-settings: "tnum" 1, "cv05" 1;
+  -webkit-font-smoothing: antialiased;
 }
 
 button, input, select { font: inherit; }
@@ -4965,4 +4992,101 @@ dialog {
     margin-bottom: 12px;
     box-shadow: none;
   }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Lot « beaute » : icones du menu, chiffres alignes, graphiques du tableau de
+   bord. Tout est local : police embarquee, icones dessinees en SVG.
+   --------------------------------------------------------------------------- */
+
+.navigation button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icone-menu {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  opacity: 0.78;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.navigation button:hover .icone-menu { opacity: 1; }
+.navigation button.actif .icone-menu { opacity: 1; transform: scale(1.06); }
+.libelle-menu { flex: 1; text-align: left; }
+
+/* Les montants gardent des chiffres de meme largeur : les colonnes ne dansent plus. */
+.montant,
+.nombre,
+.carte-indicateur strong,
+table td.nombre,
+#total-ttc,
+#monnaie-rendue {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.graphiques-tableau-bord {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.panneau-graphique h3 { margin: 0 0 4px; }
+.panneau-graphique .aide { margin: 0 0 12px; }
+
+.graphique {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.graphique .grille-fond {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+
+.graphique .aire-courbe { fill: url(#degrade-courbe); }
+
+.graphique .trace-courbe {
+  fill: none;
+  stroke: var(--accent-clair);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.graphique .point-courbe {
+  fill: var(--accent-clair);
+  stroke: var(--fond-panneau);
+  stroke-width: 2;
+}
+
+.graphique .barre {
+  fill: #f58220;
+  rx: 4;
+}
+
+.graphique .barre.pair { fill: #0b7f4d; }
+
+.graphique text {
+  fill: var(--texte-doux);
+  font: 10px/1 var(--police);
+  font-variant-numeric: tabular-nums;
+}
+
+.graphique text.valeur-graphique {
+  fill: var(--texte);
+  font-weight: 600;
+}
+
+.graphique-vide {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--texte-doux);
 }

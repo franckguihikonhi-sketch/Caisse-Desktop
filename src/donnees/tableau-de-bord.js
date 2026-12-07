@@ -22,6 +22,33 @@ function ventesDuJour(base, date = jour()) {
   return { ...totaux, parMode };
 }
 
+/**
+ * Serie des ventes des derniers jours, trous compris : un jour sans vente doit
+ * apparaitre a zero, sinon la courbe ment sur l'activite.
+ */
+function ventesParJour(base, { date = jour(), jours = 14 } = {}) {
+  const nombre = Math.min(60, Math.max(2, Number(jours) || 14));
+  const fin = new Date(String(date).slice(0, 10) + 'T12:00:00Z');
+  const serie = [];
+  const dates = [];
+  for (let i = nombre - 1; i >= 0; i -= 1) {
+    const d = new Date(fin.getTime() - i * 86400000);
+    dates.push(d.toISOString().slice(0, 10));
+  }
+
+  const lignes = base.prepare(
+    'SELECT date(date_vente) AS jour, COALESCE(SUM(total_ttc), 0) AS total, COUNT(*) AS tickets ' +
+      'FROM ventes WHERE annulee = 0 AND date(date_vente) BETWEEN ? AND ? GROUP BY jour'
+  ).all(dates[0], dates[dates.length - 1]);
+  const parJour = new Map(lignes.map((l) => [l.jour, l]));
+
+  for (const d of dates) {
+    const trouve = parJour.get(d);
+    serie.push({ date: d, total: trouve ? trouve.total : 0, tickets: trouve ? trouve.tickets : 0 });
+  }
+  return serie;
+}
+
 function bornesMois(date) {
   const jourTexte = String(date || jour()).slice(0, 10);
   return { debut: jourTexte.slice(0, 7) + '-01', fin: jourTexte };
@@ -174,7 +201,8 @@ function lire(base, { date = jour() } = {}) {
       netCredits: clientsResume.solde - fournisseursResume.solde,
     },
     topArticles,
+    serieVentes: ventesParJour(base, { date }),
   };
 }
 
-module.exports = { lire, bornesMois, ventesPeriode, rentabilitePeriode, valorisationStock };
+module.exports = { lire, ventesParJour, bornesMois, ventesPeriode, rentabilitePeriode, valorisationStock };

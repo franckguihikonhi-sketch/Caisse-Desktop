@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const panier = require('../metier/panier');
 const monnaie = require('../metier/monnaie');
 const ticket = require('../metier/ticket');
+const graphiques = require('../metier/graphiques');
 const codeBarres = require('../metier/code-barres');
 const codeBarresImage = require('../metier/code-barres-image');
 const etiquettes = require('../metier/etiquettes');
@@ -143,5 +144,8 @@ contextBridge.exposeInMainWorld('caisse', {
     codeBarresEnSvg: (code, options) => codeBarresImage.enSvg(code, options),
     codeBarresDessinable: (code) => codeBarresImage.estDessinable(code),
     codeBarresUsageInterne: (code) => codeBarres.estUsageInterne(code),
+    courbe: (points, options) => graphiques.courbe(points, options),
+    barres: (points, options) => graphiques.barres(points, options),
+    jourCourt: (date) => graphiques.jourCourt(date),
   },
 });

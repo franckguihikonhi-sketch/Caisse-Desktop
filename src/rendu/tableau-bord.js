@@ -16,6 +16,119 @@ const TableauBord = {
     this.afficher(donnees);
   },
 
+  /** Petit atelier SVG : on construit les noeuds, jamais de HTML injecte. */
+  svg(balise, attributs = {}) {
+    const noeud = document.createElementNS('http://www.w3.org/2000/svg', balise);
+    for (const [cle, valeur] of Object.entries(attributs)) noeud.setAttribute(cle, String(valeur));
+    return noeud;
+  },
+
+  graphiques(d) {
+    const zone = creer('div', { classe: 'graphiques-tableau-bord' });
+    zone.append(this.panneauCourbe(d), this.panneauBarres(d));
+    return zone;
+  },
+
+  panneauCourbe(d) {
+    const serie = (d.serieVentes ?? []).map((point) => ({
+      etiquette: window.caisse.calcul.jourCourt(point.date),
+      valeur: point.total,
+    }));
+    const panneau = creer('div', { classe: 'panneau panneau-dashboard panneau-graphique' }, [
+      creer('h3', { texte: 'Ventes des 14 derniers jours' }),
+      creer('p', { classe: 'aide', texte: 'Chiffre d affaires encaisse et a credit, par journee.' }),
+    ]);
+
+    const trace = window.caisse.calcul.courbe(serie);
+    if (trace.vide || trace.sommet <= 1) {
+      panneau.append(creer('p', { classe: 'graphique-vide', texte: 'Pas encore assez de ventes pour tracer la courbe.' }));
+      return panneau;
+    }
+
+    const c = trace.cadre;
+    const dessin = this.svg('svg', {
+      class: 'graphique', viewBox: '0 0 ' + c.largeur + ' ' + c.hauteur,
+      preserveAspectRatio: 'none', role: 'img',
+      'aria-label': 'Courbe des ventes des 14 derniers jours',
+    });
+
+    const defs = this.svg('defs');
+    const degrade = this.svg('linearGradient', { id: 'degrade-courbe', x1: 0, y1: 0, x2: 0, y2: 1 });
+    degrade.append(
+      this.svg('stop', { offset: '0%', 'stop-color': '#17c3b2', 'stop-opacity': '0.45' }),
+      this.svg('stop', { offset: '100%', 'stop-color': '#17c3b2', 'stop-opacity': '0' })
+    );
+    defs.append(degrade);
+    dessin.append(defs);
+
+    for (let i = 0; i <= 3; i += 1) {
+      const y = c.haut + ((c.hauteur - c.haut - c.bas) / 3) * i;
+      dessin.append(this.svg('line', { class: 'grille-fond', x1: c.gauche, y1: y, x2: c.largeur - c.droite, y2: y }));
+    }
+
+    dessin.append(this.svg('path', { class: 'aire-courbe', d: trace.aire }));
+    dessin.append(this.svg('path', { class: 'trace-courbe', d: trace.trace }));
+
+    trace.points.forEach((point, index) => {
+      if (index === trace.points.length - 1 || index % 3 === 0) {
+        dessin.append(this.svg('circle', { class: 'point-courbe', cx: point.x, cy: point.y, r: 3.5 }));
+        const etiquette = this.svg('text', {
+          x: point.x, y: c.hauteur - 8, 'text-anchor': 'middle',
+        });
+        etiquette.textContent = point.etiquette;
+        dessin.append(etiquette);
+      }
+    });
+
+    const sommet = this.svg('text', { x: c.gauche, y: 11, class: 'valeur-graphique' });
+    sommet.textContent = 'max ' + formater(trace.sommet);
+    dessin.append(sommet);
+
+    panneau.append(dessin);
+    return panneau;
+  },
+
+  panneauBarres(d) {
+    const serie = (d.topArticles ?? []).map((article) => ({
+      etiquette: article.designation,
+      valeur: article.total,
+    }));
+    const panneau = creer('div', { classe: 'panneau panneau-dashboard panneau-graphique' }, [
+      creer('h3', { texte: 'Palmares du jour' }),
+      creer('p', { classe: 'aide', texte: 'Les cinq articles qui ont rapporte le plus aujourd hui.' }),
+    ]);
+
+    const trace = window.caisse.calcul.barres(serie);
+    if (trace.vide) {
+      panneau.append(creer('p', { classe: 'graphique-vide', texte: 'Aucune vente enregistree aujourd hui.' }));
+      return panneau;
+    }
+
+    const c = trace.cadre;
+    const dessin = this.svg('svg', {
+      class: 'graphique', viewBox: '0 0 ' + c.largeur + ' ' + c.hauteur, role: 'img',
+      'aria-label': 'Palmares des articles du jour',
+    });
+
+    for (const barre of trace.barres) {
+      const nom = this.svg('text', { x: c.gauche, y: barre.y - 4 });
+      nom.textContent = barre.etiquette.slice(0, 34);
+      const valeur = this.svg('text', { x: c.largeur - c.droite, y: barre.y - 4, 'text-anchor': 'end', class: 'valeur-graphique' });
+      valeur.textContent = formater(barre.valeur);
+      dessin.append(
+        nom,
+        valeur,
+        this.svg('rect', {
+          class: 'barre' + (barre.pair ? ' pair' : ''),
+          x: c.gauche, y: barre.y, width: barre.largeur, height: barre.hauteur,
+        })
+      );
+    }
+
+    panneau.append(dessin);
+    return panneau;
+  },
+
   afficher(d) {
     const zone = $('#contenu-tableau-bord');
     vider(zone);
@@ -108,6 +221,6 @@ const TableauBord = {
     }
 
     panneaux.append(syntheseProprietaire, ventes, stock, top);
-    zone.append(panneaux);
+    zone.append(this.graphiques(d), panneaux);
   },
 };
