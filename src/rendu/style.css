@@ -5784,3 +5784,41 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   #vue-vente .article { grid-template-columns: 72px minmax(0, 1fr); }
   #vue-vente .article-vignette { width: 72px; height: 72px; font-size: 19px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Le nom en entete de la carte
+   Plutot que de se partager la largeur avec la photo et les prix, le nom
+   occupe sa propre ligne, tout en haut, sur toute la largeur du rectangle.
+   Il s'ecrit en entier, quelle que soit sa longueur.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .article-entete {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-bottom: 2px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(11, 127, 77, 0.12);
+}
+
+#vue-vente .article-entete .designation {
+  display: block;
+  margin: 0;
+  overflow: visible;
+  color: var(--ui-texte, inherit);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+
+#vue-vente .article {
+  align-items: center;
+  row-gap: 8px;
+}
+
+#vue-vente .article-infos { align-self: center; }

@@ -497,9 +497,13 @@ const Vente = {
         classe: 'article' + (epuise ? ' epuise' : '') + (article.venteCarton ? ' conditionne' : ''),
         sur: { click: () => (epuise ? null : this.choisirQuantites(article)) },
       }, [
+        // Le nom tient l'entete de la carte, sur toute la largeur : c'est la
+        // premiere chose qu'on lit, et il s'ecrit en entier.
+        creer('div', { classe: 'article-entete' }, [
+          creer('div', { classe: 'designation', texte: article.designation, attributs: { title: article.designation } }),
+        ]),
         this.vignetteArticle(article),
         creer('div', { classe: 'article-infos' }, [
-          creer('div', { classe: 'designation', texte: article.designation }),
           creer('div', { classe: 'article-tags' }, this.etiquettesArticle(article)),
         ]),
         creer('div', { classe: 'article-droite' }, [
