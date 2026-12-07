@@ -5701,3 +5701,60 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   #vue-vente .article .prix-principal { width: auto; }
   #vue-vente .article .mini-action { width: auto; }
 }
+
+/* ---------------------------------------------------------------------------
+   Le nom de l'article s'ecrit en entier
+   Un nom tronque ("ALISSA TOM...") oblige a deviner, et deux produits de la
+   meme marque deviennent impossibles a distinguer d'un coup d'oeil. La carte
+   prend donc la hauteur qu'il faut : c'est le nom qui commande, pas la grille.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .article .designation {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+  hyphens: none;
+}
+
+/* Les etiquettes aussi : courtes, elles tiennent sur deux lignes plutot que
+   de se terminer par des points de suspension. */
+#vue-vente .article .conditionnement-vente,
+#vue-vente .article-tags > * {
+  max-width: 100%;
+  overflow: visible;
+  line-height: 1.25;
+  text-align: left;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+#vue-vente .article {
+  align-items: start;
+  min-height: 74px;
+}
+
+#vue-vente .article-vignette { align-self: center; }
+
+/* Palette tres etroite : les prix passent sous le nom plutot que de lui
+   disputer la place. */
+@media (max-width: 860px) {
+  #vue-vente .article {
+    grid-template-columns: 52px minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  #vue-vente .article-vignette { width: 52px; height: 52px; }
+  #vue-vente .article-droite {
+    grid-column: 2 / -1;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  #vue-vente .article-droite > *,
+  #vue-vente .article .prix-principal,
+  #vue-vente .article .mini-action { width: auto; max-width: none; }
+}
