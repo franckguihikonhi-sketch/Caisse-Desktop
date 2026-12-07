@@ -5758,3 +5758,29 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   #vue-vente .article .prix-principal,
   #vue-vente .article .mini-action { width: auto; max-width: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Photo d'article encore plus grande
+   Sur un rayon ou dix bouteilles se ressemblent, c'est l'image qui fait
+   gagner la seconde, pas le texte. On passe la vignette a 80 px.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .article { grid-template-columns: 80px minmax(0, 1fr) minmax(168px, 240px); }
+
+#vue-vente .article-vignette {
+  width: 80px;
+  height: 80px;
+  border-radius: 16px;
+  font-size: 21px;
+}
+
+#vue-vente .article-vignette.avec-photo .photo-article { padding: 4px; }
+
+@media (max-width: 1180px) {
+  #vue-vente .article { grid-template-columns: 80px minmax(0, 1fr); }
+}
+
+@media (max-width: 860px) {
+  #vue-vente .article { grid-template-columns: 72px minmax(0, 1fr); }
+  #vue-vente .article-vignette { width: 72px; height: 72px; font-size: 19px; }
+}
