@@ -25,9 +25,11 @@ app.setPath('userData', dossier);
 
 const { ouvrir } = require('../src/donnees/base');
 const articles = require('../src/donnees/articles');
+const utilisateurs = require('../src/donnees/utilisateurs');
 const { enregistrerCanaux } = require('../src/principal/canaux');
 const impression = require('../src/principal/impression');
 
+const MOT_DE_PASSE_VERIFICATION = 'Verification2026';
 const problemes = [];
 const etapes = [];
 const session = { utilisateur: null };
@@ -56,6 +58,17 @@ async function verifier() {
     reference: 'nut-400', designation: 'Pate a tartiner 400 g', prixUnitaire: 3500,
     stock: 12, seuilAlerte: 4, codeBarres: '3017620422003',
   });
+  // Depuis le durcissement des comptes, le mot de passe livre doit etre change
+  // avant toute operation. La verification joue donc une caisse deja en service :
+  // on remplace CIV/CIV par un mot de passe conforme avant de se connecter.
+  const compteStandard = utilisateurs.authentifier(bd, 'CIV', 'CIV');
+  if (!compteStandard) throw new Error("L'acces standard CIV est introuvable.");
+  utilisateurs.changerMotDePasse(bd, compteStandard.id, MOT_DE_PASSE_VERIFICATION);
+  if (utilisateurs.doitChangerMotDePasse(bd, compteStandard.id)) {
+    throw new Error("Le changement de mot de passe n'a pas leve l'obligation.");
+  }
+  noter('mot de passe standard remplace', 'politique a ' + utilisateurs.LONGUEUR_MIN_MOT_DE_PASSE + ' caracteres');
+
   enregistrerCanaux(bd, session);
   noter('base ouverte et catalogue seme', '4 articles, dont un a code-barres');
 
@@ -103,7 +116,7 @@ async function verifier() {
 
   await executer(`
     document.querySelector('#formulaire-connexion [name=identifiant]').value = 'CIV';
-    document.querySelector('#formulaire-connexion [name=motDePasse]').value = 'CIV';
+    document.querySelector('#formulaire-connexion [name=motDePasse]').value = '${MOT_DE_PASSE_VERIFICATION}';
     document.querySelector('#formulaire-connexion').requestSubmit();
   `);
   await patienter(600);
