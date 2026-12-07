@@ -383,6 +383,20 @@ La chaine de construction verifie aussi ce qui entre :
   absence de `require` et de `eval` dans le rendu, politique de securite de
   contenu sans `unsafe-inline`, aucune ressource distante, fuses declares.
 
+## Reparation automatique du schema
+
+Une base peut arriver d'un autre poste, d'une sauvegarde, ou d'une variante du
+logiciel dont le numero de palier est plus avance que celui attendu ici. Dans ce
+cas aucune migration ne rejoue, et une colonne attendue par le code peut
+manquer : la connexion echouait alors sur un message technique
+(`no such column: ...`).
+
+A chaque ouverture, apres les migrations, `reparerSchema()` verifie les colonnes
+indispensables et remet en place celles qui manquent, sans toucher aux donnees.
+Le mot de passe deja choisi par l'entreprise reste valable : le changement
+obligatoire n'est reclame que si le compte `CIV` porte encore le mot de passe
+livre, ce qui est verifie en recalculant son empreinte.
+
 ## Comptes et securite des sessions
 
 Le logiciel est livre avec l'acces standard `CIV` / `CIV`, mais ce mot de passe

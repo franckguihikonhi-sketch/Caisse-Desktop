@@ -5,7 +5,7 @@ const path = require('node:path');
 const { BaseSqlite } = require('./sqlite');
 
 const utilisateurs = require('./utilisateurs');
-const { migrer, DERNIERE_VERSION } = require('./migrations');
+const { migrer, reparerSchema, DERNIERE_VERSION } = require('./migrations');
 
 const PARAMETRES_PAR_DEFAUT = {
   'boutique.nom': 'Ma boutique',
@@ -80,6 +80,9 @@ function ouvrir(chemin, options = {}) {
     sauvegarderAvantMigration(base, chemin, versionAvant);
   }
   migrer(base);
+  // Une base copiee depuis un autre poste, ou dont le palier a ete avance par
+  // une variante du logiciel, peut manquer d'une colonne attendue ici.
+  reparerSchema(base);
   verifierIntegrite(base);
 
   const poser = base.prepare(

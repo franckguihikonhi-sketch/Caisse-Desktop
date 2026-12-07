@@ -79,3 +79,57 @@ test('le verrouillage automatique est regle a dix minutes par defaut', () => {
   assert.equal(lireParametres(bd)['securite.verrouillage_minutes'], '10');
   bd.close();
 });
+
+test('une base privee de la colonne de securite se repare a l ouverture', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'caisse-reparation-'));
+  const chemin = path.join(dossier, 'caisse.db');
+
+  let bd = ouvrir(chemin);
+  const compte = utilisateurs.authentifier(bd, 'CIV', 'CIV');
+  utilisateurs.changerMotDePasse(bd, compte.id, 'KsMarket2026');
+
+  // On rejoue la panne vue chez un utilisateur : colonne absente alors que le
+  // palier de la base est deja plus avance, donc aucune migration ne rejoue.
+  bd.exec('ALTER TABLE utilisateurs DROP COLUMN doit_changer_mot_de_passe');
+  bd.pragma('user_version = 99');
+  assert.throws(() => utilisateurs.authentifier(bd, 'CIV', 'KsMarket2026'),
+    /doit_changer_mot_de_passe/);
+  bd.close();
+
+  bd = ouvrir(chemin);
+  const apres = utilisateurs.authentifier(bd, 'CIV', 'KsMarket2026');
+  assert.ok(apres, 'le mot de passe de l entreprise doit refonctionner');
+  assert.equal(apres.doitChangerMotDePasse, false,
+    'un mot de passe deja personnalise ne doit pas etre redemande');
+  bd.close();
+  fs.rmSync(dossier, { recursive: true, force: true });
+});
+
+test('la migration ne redemande pas un mot de passe deja personnalise', () => {
+  const bd = ouvrir(':memory:');
+  const compte = utilisateurs.authentifier(bd, 'CIV', 'CIV');
+  utilisateurs.changerMotDePasse(bd, compte.id, 'KsMarket2026');
+
+  // Palier remis en arriere : la migration 14 rejoue entierement.
+  bd.exec('ALTER TABLE utilisateurs DROP COLUMN doit_changer_mot_de_passe');
+  bd.pragma('user_version = 13');
+  require('../src/donnees/migrations').migrer(bd);
+
+  assert.equal(utilisateurs.doitChangerMotDePasse(bd, compte.id), false);
+  bd.close();
+});
+
+test('un compte reste en CIV est bien marque a changer par la migration', () => {
+  const bd = ouvrir(':memory:');
+  const compte = utilisateurs.authentifier(bd, 'CIV', 'CIV');
+
+  bd.exec('ALTER TABLE utilisateurs DROP COLUMN doit_changer_mot_de_passe');
+  bd.pragma('user_version = 13');
+  require('../src/donnees/migrations').migrer(bd);
+
+  assert.equal(utilisateurs.doitChangerMotDePasse(bd, compte.id), true);
+  bd.close();
+});

@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 /**
  * Evolutions du schema, dans l'ordre. La base retient celle qu'elle a atteinte
@@ -552,17 +553,70 @@ const MIGRATIONS = [
     version: 14,
     intitule: 'Changement obligatoire du mot de passe standard',
     appliquer(base) {
-      base.exec(`
-        ALTER TABLE utilisateurs ADD COLUMN doit_changer_mot_de_passe INTEGER NOT NULL DEFAULT 0;
-      `);
-      // Le compte livre CIV/CIV doit changer son mot de passe des la premiere
-      // connexion. On ne touche pas aux comptes que l'entreprise a deja crees.
-      base.prepare(
-        "UPDATE utilisateurs SET doit_changer_mot_de_passe = 1 WHERE identifiant = 'civ'"
-      ).run();
+      ajouterColonneSiAbsente(
+        base, 'utilisateurs', 'doit_changer_mot_de_passe', 'INTEGER NOT NULL DEFAULT 0'
+      );
+      marquerAccesStandardAChanger(base);
     },
   },
 ];
+
+/** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
+const COLONNES_ATTENDUES = Object.freeze([
+  { table: 'utilisateurs', colonne: 'doit_changer_mot_de_passe', definition: 'INTEGER NOT NULL DEFAULT 0' },
+]);
+
+function tableExiste(base, table) {
+  return Boolean(
+    base.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
+  );
+}
+
+function colonneExiste(base, table, colonne) {
+  if (!tableExiste(base, table)) return false;
+  return base.prepare('PRAGMA table_info(' + table + ')').all()
+    .some((ligne) => ligne.name === colonne);
+}
+
+function ajouterColonneSiAbsente(base, table, colonne, definition) {
+  if (!tableExiste(base, table) || colonneExiste(base, table, colonne)) return false;
+  base.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + colonne + ' ' + definition + ';');
+  return true;
+}
+
+/**
+ * N'impose le changement que si le compte livre a encore le mot de passe CIV.
+ * Une entreprise qui l'a deja remplace ne doit pas etre derangee.
+ */
+function marquerAccesStandardAChanger(base) {
+  const compte = base
+    .prepare("SELECT id, empreinte, sel FROM utilisateurs WHERE identifiant = 'civ'")
+    .get();
+  if (!compte) return false;
+
+  const empreinteLivree = crypto.scryptSync('CIV', compte.sel, 64).toString('hex');
+  if (empreinteLivree !== compte.empreinte) return false;
+
+  base.prepare('UPDATE utilisateurs SET doit_changer_mot_de_passe = 1 WHERE id = ?').run(compte.id);
+  return true;
+}
+
+/**
+ * Filet de securite : une base venue d'une autre installation, ou d'une version
+ * dont le numero de palier est plus avance, peut ne pas avoir recu une colonne
+ * que le code attend. Plutot que de refuser la connexion avec un message
+ * technique, on remet la colonne manquante en place au demarrage.
+ */
+function reparerSchema(base) {
+  const reparees = [];
+  for (const attendue of COLONNES_ATTENDUES) {
+    if (ajouterColonneSiAbsente(base, attendue.table, attendue.colonne, attendue.definition)) {
+      reparees.push(attendue.table + '.' + attendue.colonne);
+      if (attendue.colonne === 'doit_changer_mot_de_passe') marquerAccesStandardAChanger(base);
+    }
+  }
+  return reparees;
+}
 
 /** Amene la base au dernier palier et rend le nombre d'etapes appliquees. */
 function migrer(base) {
@@ -582,4 +636,4 @@ function migrer(base) {
   return { depart, arrivee: base.pragma('user_version', { simple: true }), appliquees };
 }
 
-module.exports = { MIGRATIONS, migrer, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };
+module.exports = { MIGRATIONS, migrer, reparerSchema, colonneExiste, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };
