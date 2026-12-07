@@ -5090,3 +5090,24 @@ table td.nombre,
   text-align: center;
   color: var(--texte-doux);
 }
+
+/* Jauge de force du mot de passe : trois etats lisibles d'un coup d'oeil. */
+.jauge-mot-de-passe {
+  height: 6px;
+  margin: 8px 0 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.jauge-mot-de-passe span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.jauge-mot-de-passe.faible span { width: 33%; background: var(--alerte); }
+.jauge-mot-de-passe.moyen span { width: 66%; background: var(--avertissement); }
+.jauge-mot-de-passe.fort span { width: 100%; background: #0b7f4d; }

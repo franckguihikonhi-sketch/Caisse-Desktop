@@ -17,6 +17,7 @@ const Reglages = {
     }
 
     this.chargerImpression();
+    this.chargerSecurite();
 
     const panneauComptes = $('#corps-utilisateurs').closest('.panneau');
     panneauComptes.hidden = !App.peut('utilisateurs:gerer');
@@ -41,6 +42,34 @@ const Reglages = {
     };
     for (const champ of formulaire.querySelectorAll('[name]')) {
       champ.value = App.parametres[champ.name] ?? defauts[champ.name] ?? '';
+    }
+  },
+
+  chargerSecurite() {
+    const formulaire = $('#formulaire-securite');
+    formulaire.hidden = !App.peut('parametres:gerer');
+    if (formulaire.hidden) return;
+    const champ = formulaire.querySelector('[name="securite.verrouillage_minutes"]');
+    champ.value = App.parametres['securite.verrouillage_minutes'] ?? '10';
+    if (!champ.value) champ.value = '10';
+  },
+
+  async enregistrerSecurite(evenement) {
+    evenement.preventDefault();
+    const valeurs = {};
+    for (const champ of evenement.target.querySelectorAll('[name]')) valeurs[champ.name] = champ.value;
+    try {
+      App.parametres = await appeler(window.caisse.parametres.ecrire(valeurs));
+      const minutes = Number(valeurs['securite.verrouillage_minutes']) || 0;
+      Verrouillage.minutes = minutes;
+      Verrouillage.relancer();
+      afficherMessage(
+        $('#message-securite'),
+        minutes ? 'Verrouillage automatique apres ' + minutes + ' minutes.' : 'Verrouillage automatique desactive.',
+        'succes'
+      );
+    } catch (erreur) {
+      afficherMessage($('#message-securite'), erreur.message, 'erreur');
     }
   },
 
@@ -323,7 +352,7 @@ const Reglages = {
     const cree = await ouvrirBoite((fermer) => {
       const nom = creer('input', { attributs: { type: 'text', required: 'required' } });
       const identifiant = creer('input', { attributs: { type: 'text', required: 'required', autocomplete: 'off' } });
-      const motDePasse = creer('input', { attributs: { type: 'password', required: 'required', minlength: '3' } });
+      const motDePasse = creer('input', { attributs: { type: 'password', required: 'required', autocomplete: 'new-password' } });
       const role = creer('select', {}, this.roles.map((r) =>
         creer('option', { texte: r.libelle, attributs: { value: r.code } })
       ));
@@ -363,15 +392,54 @@ const Reglages = {
     if (cree) await this.chargerComptes();
   },
 
-  async changerMotDePasse(compte) {
-    await ouvrirBoite((fermer) => {
-      const motDePasse = creer('input', { attributs: { type: 'password', required: 'required', minlength: '3' } });
+  /** Barre de force : le compte voit tout de suite si son mot de passe tient. */
+  jaugeMotDePasse(champ, contexte, aide, jauge) {
+    const mettreAJour = () => {
+      const valeur = champ.value;
+      if (!valeur) {
+        aide.textContent = 'Au moins ' + window.caisse.motDePasse.longueurMin + ' caracteres, avec une lettre et un chiffre.';
+        jauge.className = 'jauge-mot-de-passe';
+        return;
+      }
+      const soucis = window.caisse.motDePasse.problemes(valeur, contexte);
+      if (soucis.length > 0) {
+        aide.textContent = soucis[0];
+        jauge.className = 'jauge-mot-de-passe faible';
+        return;
+      }
+      const force = window.caisse.motDePasse.force(valeur, contexte);
+      aide.textContent = 'Mot de passe ' + force.niveau + '.';
+      jauge.className = 'jauge-mot-de-passe ' + force.niveau;
+    };
+    champ.addEventListener('input', mettreAJour);
+    mettreAJour();
+  },
+
+  async changerMotDePasse(compte, { obligatoire = false } = {}) {
+    return ouvrirBoite((fermer) => {
+      const motDePasse = creer('input', { attributs: { type: 'password', required: 'required', autocomplete: 'new-password' } });
+      const confirmation = creer('input', { attributs: { type: 'password', required: 'required', autocomplete: 'new-password' } });
       const erreur = creer('p', { classe: 'message erreur' });
+      const aide = creer('small', { classe: 'aide' });
+      const jauge = creer('div', { classe: 'jauge-mot-de-passe' }, [creer('span')]);
+      this.jaugeMotDePasse(motDePasse, { identifiant: compte.identifiant, nom: compte.nom }, aide, jauge);
+
+      const actions = [];
+      if (!obligatoire) {
+        actions.push(creer('button', {
+          classe: 'bouton discret', texte: 'Annuler',
+          attributs: { type: 'button' }, sur: { click: () => fermer(null) },
+        }));
+      }
+      actions.push(creer('button', { classe: 'bouton', texte: 'Changer', attributs: { type: 'submit' } }));
 
       return creer('form', {
         sur: {
           submit: async (e) => {
             e.preventDefault();
+            if (motDePasse.value !== confirmation.value) {
+              return afficherMessage(erreur, 'Les deux mots de passe ne sont pas identiques.');
+            }
             try {
               await appeler(window.caisse.utilisateurs.motDePasse({
                 id: compte.id, motDePasse: motDePasse.value,
@@ -383,18 +451,18 @@ const Reglages = {
           },
         },
       }, [
-        creer('h3', { texte: 'Mot de passe de ' + compte.nom }),
+        creer('h3', { texte: obligatoire ? 'Changement obligatoire du mot de passe' : 'Mot de passe de ' + compte.nom }),
+        obligatoire
+          ? creer('p', { classe: 'aide', texte: 'Ce compte utilise encore le mot de passe livre avec le logiciel. Choisissez-en un nouveau pour ouvrir la caisse.' })
+          : creer('span'),
         erreur,
         creer('label', { texte: 'Nouveau mot de passe' }, [motDePasse]),
-        creer('div', { classe: 'actions' }, [
-          creer('button', {
-            classe: 'bouton discret', texte: 'Annuler',
-            attributs: { type: 'button' }, sur: { click: () => fermer(null) },
-          }),
-          creer('button', { classe: 'bouton', texte: 'Changer', attributs: { type: 'submit' } }),
-        ]),
+        jauge,
+        aide,
+        creer('label', { texte: 'Confirmer le mot de passe' }, [confirmation]),
+        creer('div', { classe: 'actions' }, actions),
       ]);
-    });
+    }, { fermeturePossible: !obligatoire });
   },
 
   async activerCompte(compte) {

@@ -7,7 +7,8 @@ const crypto = require('node:crypto');
  * scrypt correspondante, et on compare en temps constant.
  */
 const LONGUEUR_EMPREINTE = 64;
-const LONGUEUR_MIN_MOT_DE_PASSE = 3;
+const politiqueMotDePasse = require('../metier/mot-de-passe');
+const LONGUEUR_MIN_MOT_DE_PASSE = politiqueMotDePasse.LONGUEUR_MIN;
 
 const PERMISSIONS = Object.freeze({
   DASHBOARD_LIRE: 'dashboard:lire',
@@ -181,6 +182,7 @@ function decorerUtilisateur(ligne) {
     roleLibelle: libelleRole(role),
     permissions: permissionsDuRole(role),
     actif: ligne.actif === undefined ? undefined : Boolean(ligne.actif),
+    doitChangerMotDePasse: Boolean(ligne.doit_changer_mot_de_passe),
   };
 }
 
@@ -209,20 +211,23 @@ function aucunCompte(base) {
   return base.prepare('SELECT COUNT(*) AS n FROM utilisateurs').get().n === 0;
 }
 
-function creer(base, { identifiant, nom, role, motDePasse }) {
+function creer(base, { identifiant, nom, role, motDePasse, doitChanger = false, politiqueAllegee = false }) {
   const id = String(identifiant ?? '').trim().toLowerCase();
   const profil = normaliserRole(role);
   if (id.length < 3) throw new RangeError("L'identifiant doit faire au moins 3 caracteres.");
   if (!nom || !String(nom).trim()) throw new RangeError('Le nom est obligatoire.');
-  if (typeof motDePasse !== 'string' || motDePasse.length < LONGUEUR_MIN_MOT_DE_PASSE) {
-    throw new RangeError('Le mot de passe doit faire au moins ' + LONGUEUR_MIN_MOT_DE_PASSE + ' caracteres.');
+  // Le compte livre CIV/CIV echappe a la politique : il est cree faible, mais
+  // marque comme devant etre change des la premiere connexion.
+  if (!politiqueAllegee) politiqueMotDePasse.exiger(motDePasse, { identifiant: id, nom });
+  else if (typeof motDePasse !== 'string' || motDePasse.length === 0) {
+    throw new RangeError('Le mot de passe est obligatoire.');
   }
   const sel = crypto.randomBytes(16).toString('hex');
   try {
     const r = base
       .prepare(
-        'INSERT INTO utilisateurs (identifiant, nom, role, profil, empreinte, sel, cree_le) ' +
-          'VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO utilisateurs (identifiant, nom, role, profil, empreinte, sel, cree_le, doit_changer_mot_de_passe) ' +
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
       )
       .run(
         id,
@@ -231,9 +236,13 @@ function creer(base, { identifiant, nom, role, motDePasse }) {
         profil,
         empreinter(motDePasse, sel),
         sel,
-        new Date().toISOString()
+        new Date().toISOString(),
+        doitChanger ? 1 : 0
       );
-    return decorerUtilisateur({ id: r.lastInsertRowid, identifiant: id, nom: String(nom).trim(), role: roleStocke(profil), profil });
+    return decorerUtilisateur({
+      id: r.lastInsertRowid, identifiant: id, nom: String(nom).trim(),
+      role: roleStocke(profil), profil, doit_changer_mot_de_passe: doitChanger ? 1 : 0,
+    });
   } catch (erreur) {
     if (String(erreur.message).includes('UNIQUE')) {
       throw new RangeError('Cet identifiant est deja pris.');
@@ -244,7 +253,7 @@ function creer(base, { identifiant, nom, role, motDePasse }) {
 
 function authentifier(base, identifiant, motDePasse) {
   const ligne = base
-    .prepare('SELECT id, identifiant, nom, role, profil, empreinte, sel FROM utilisateurs WHERE identifiant = ? AND actif = 1')
+    .prepare('SELECT id, identifiant, nom, role, profil, empreinte, sel, doit_changer_mot_de_passe FROM utilisateurs WHERE identifiant = ? AND actif = 1')
     .get(String(identifiant ?? '').trim().toLowerCase());
   if (!ligne) return null;
   if (!comparer(ligne.empreinte, empreinter(motDePasse ?? '', ligne.sel))) return null;
@@ -262,24 +271,36 @@ function assurerAccesStandard(base) {
   // jamais son mot de passe a CIV : cela respecte le changement fait par
   // l'entreprise apres la premiere connexion.
   if (accesStandardExiste(base)) return null;
-  return creer(base, ACCES_STANDARD);
+  return creer(base, { ...ACCES_STANDARD, doitChanger: true, politiqueAllegee: true });
 }
 
 function lister(base) {
   return base
-    .prepare('SELECT id, identifiant, nom, role, profil, actif FROM utilisateurs ORDER BY nom')
+    .prepare('SELECT id, identifiant, nom, role, profil, actif, doit_changer_mot_de_passe FROM utilisateurs ORDER BY nom')
     .all()
     .map(decorerUtilisateur);
 }
 
 function changerMotDePasse(base, id, motDePasse) {
-  if (typeof motDePasse !== 'string' || motDePasse.length < LONGUEUR_MIN_MOT_DE_PASSE) {
-    throw new RangeError('Le mot de passe doit faire au moins ' + LONGUEUR_MIN_MOT_DE_PASSE + ' caracteres.');
-  }
+  const compte = base
+    .prepare('SELECT identifiant, nom FROM utilisateurs WHERE id = ?')
+    .get(id);
+  if (!compte) throw new RangeError('Compte introuvable.');
+  politiqueMotDePasse.exiger(motDePasse, { identifiant: compte.identifiant, nom: compte.nom });
+
   const sel = crypto.randomBytes(16).toString('hex');
   base
-    .prepare('UPDATE utilisateurs SET empreinte = ?, sel = ? WHERE id = ?')
+    .prepare(
+      'UPDATE utilisateurs SET empreinte = ?, sel = ?, doit_changer_mot_de_passe = 0 WHERE id = ?'
+    )
     .run(empreinter(motDePasse, sel), sel, id);
+  return { id, doitChangerMotDePasse: false };
+}
+
+/** Un compte peut-il encore travailler, ou doit-il d'abord changer son mot de passe ? */
+function doitChangerMotDePasse(base, id) {
+  const ligne = base.prepare('SELECT doit_changer_mot_de_passe FROM utilisateurs WHERE id = ?').get(id);
+  return Boolean(ligne && ligne.doit_changer_mot_de_passe);
 }
 
 function activer(base, id, actif) {
@@ -288,6 +309,8 @@ function activer(base, id, actif) {
 
 module.exports = {
   ACCES_STANDARD,
+  doitChangerMotDePasse,
+  politiqueMotDePasse,
   LONGUEUR_MIN_MOT_DE_PASSE,
   PERMISSIONS,
   TOUTES_PERMISSIONS,

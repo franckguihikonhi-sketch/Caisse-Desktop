@@ -548,6 +548,20 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 14,
+    intitule: 'Changement obligatoire du mot de passe standard',
+    appliquer(base) {
+      base.exec(`
+        ALTER TABLE utilisateurs ADD COLUMN doit_changer_mot_de_passe INTEGER NOT NULL DEFAULT 0;
+      `);
+      // Le compte livre CIV/CIV doit changer son mot de passe des la premiere
+      // connexion. On ne touche pas aux comptes que l'entreprise a deja crees.
+      base.prepare(
+        "UPDATE utilisateurs SET doit_changer_mot_de_passe = 1 WHERE identifiant = 'civ'"
+      ).run();
+    },
+  },
 ];
 
 /** Amene la base au dernier palier et rend le nombre d'etapes appliquees. */

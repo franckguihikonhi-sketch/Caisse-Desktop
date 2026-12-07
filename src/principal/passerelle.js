@@ -6,6 +6,7 @@ const panier = require('../metier/panier');
 const monnaie = require('../metier/monnaie');
 const ticket = require('../metier/ticket');
 const graphiques = require('../metier/graphiques');
+const politiqueMotDePasse = require('../metier/mot-de-passe');
 const codeBarres = require('../metier/code-barres');
 const codeBarresImage = require('../metier/code-barres-image');
 const etiquettes = require('../metier/etiquettes');
@@ -26,6 +27,8 @@ contextBridge.exposeInMainWorld('caisse', {
     creerAdministrateur: appeler('session:creerAdministrateur'),
     connexion: appeler('session:connexion'),
     deconnexion: appeler('session:deconnexion'),
+    verrouillage: appeler('session:verrouillage'),
+    verrouiller: appeler('session:verrouiller'),
   },
   tableauDeBord: {
     lire: appeler('tableauDeBord:lire'),
@@ -133,6 +136,11 @@ contextBridge.exposeInMainWorld('caisse', {
   },
   exports: {
     csv: appeler('exports:csv'),
+  },
+  motDePasse: {
+    problemes: (valeur, contexte) => politiqueMotDePasse.problemes(valeur, contexte),
+    force: (valeur, contexte) => politiqueMotDePasse.force(valeur, contexte),
+    longueurMin: politiqueMotDePasse.LONGUEUR_MIN,
   },
   calcul: {
     panier: (lignes, options) => panier.calculer(lignes, options),

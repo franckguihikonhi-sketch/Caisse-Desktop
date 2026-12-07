@@ -338,6 +338,23 @@
             <button type="submit" class="bouton">Enregistrer</button>
           </form>
 
+          <form class="panneau" id="formulaire-securite">
+            <h3>Securite des sessions</h3>
+            <p class="aide">Une caisse laissee sans surveillance se verrouille d'elle-meme : il faut alors ressaisir le mot de passe pour continuer.</p>
+            <p class="message succes" id="message-securite"></p>
+            <label>Verrouillage automatique apres inactivite
+              <select name="securite.verrouillage_minutes">
+                <option value="0">Jamais</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">1 heure</option>
+              </select>
+            </label>
+            <button type="submit" class="bouton">Enregistrer</button>
+          </form>
+
           <form class="panneau" id="formulaire-impression">
             <h3>Impression du ticket</h3>
             <p class="aide">Si le ticket sort blanc, essayez le mode <strong>Image</strong> : le ticket est alors envoye a l'imprimante sous forme d'image, ce que tous les pilotes thermiques savent imprimer.</p>

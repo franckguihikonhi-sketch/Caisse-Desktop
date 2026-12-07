@@ -355,6 +355,27 @@ pas** : aucune norme ne dit comment la tracer. Un tel article est ecarte de la
 planche et signale, plutot que d'imprimer une etiquette illisible. La fiche
 propose alors d'attribuer un code interne.
 
+## Comptes et securite des sessions
+
+Le logiciel est livre avec l'acces standard `CIV` / `CIV`, mais ce mot de passe
+ne survit pas a la premiere connexion.
+
+| Regle | Comportement |
+| --- | --- |
+| Longueur minimale | 8 caracteres, avec au moins une lettre et un chiffre |
+| Mots de passe refuses | `CIV`, `password`, `motdepasse`, `12345678`, suites et repetitions |
+| Lien avec le compte | Le mot de passe ne peut contenir ni l'identifiant ni le nom du compte |
+| Compte livre | Marque « a changer » : a la premiere connexion, une boite impossible a fermer impose un nouveau mot de passe |
+| Blocage reel | Tant que le changement n'est pas fait, le processus principal refuse toutes les operations sauf le changement lui-meme : on ne peut pas encaisser avec `CIV`/`CIV` |
+| Verrouillage automatique | Apres le delai regle (10 minutes par defaut), la session se ferme et le mot de passe est redemande ; l'evenement part au journal d'audit |
+
+Le delai se regle dans `Reglages > Securite des sessions`, de 5 minutes a
+1 heure, ou `Jamais`. Le compte a rebours repart au moindre clic, frappe ou
+defilement.
+
+Pendant la saisie, une jauge indique si le mot de passe est faible, moyen ou
+fort, et le motif exact du refus s'affiche sous le champ.
+
 ## Habillage visuel
 
 L'interface n'utilise aucune ressource en ligne : tout est embarque dans

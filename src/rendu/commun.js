@@ -89,7 +89,7 @@ function vider(element) {
 }
 
 /** Boite modale. Rend une promesse resolue a la fermeture. */
-function ouvrirBoite(construire) {
+function ouvrirBoite(construire, { fermeturePossible = true } = {}) {
   const voile = $('#voile');
   const boite = $('#boite');
   vider(boite);
@@ -101,7 +101,7 @@ function ouvrirBoite(construire) {
       resoudre(valeur);
     };
     const surEchappement = (evenement) => {
-      if (evenement.key === 'Escape') fermer(null);
+      if (evenement.key === 'Escape' && fermeturePossible) fermer(null);
     };
 
     boite.append(construire(fermer));

@@ -28,11 +28,21 @@ const P = utilisateurs.PERMISSIONS;
  * se declarer administrateur.
  */
 function enregistrerCanaux(bd, session) {
+  // Tant que le mot de passe livre n'est pas remplace, seules ces operations
+  // repondent : on ne peut pas encaisser avec un compte reste en CIV/CIV.
+  const CANAUX_AVANT_CHANGEMENT = new Set([
+    'session:etat', 'session:connexion', 'session:deconnexion',
+    'session:creerAdministrateur', 'utilisateurs:motDePasse', 'parametres:lire',
+  ]);
+
   const repondre = (nom, traitement, { exigeSession = true, permission = null, auditer = null } = {}) => {
     ipcMain.handle(nom, async (_evenement, argument) => {
       try {
         if (exigeSession && !session.utilisateur) {
           throw new Error('Aucune session ouverte.');
+        }
+        if (session.utilisateur?.doitChangerMotDePasse && !CANAUX_AVANT_CHANGEMENT.has(nom)) {
+          throw new Error('Changez d abord le mot de passe de ce compte.');
         }
         if (permission) utilisateurs.exigerPermission(session.utilisateur, permission);
         const valeur = await traitement(argument);
@@ -81,6 +91,25 @@ function enregistrerCanaux(bd, session) {
     session.utilisateur = utilisateur;
     return utilisateur;
   }, { ...libre, auditer: (_a, u) => ({ action: 'connexion', entite: 'session', entiteId: u.id, resume: u.nom + ' connecte' }) });
+
+  repondre('session:verrouillage', () => {
+    const parametres = base.lireParametres(bd);
+    const minutes = Number(parametres['securite.verrouillage_minutes']);
+    return { minutes: Number.isFinite(minutes) ? Math.min(240, Math.max(0, Math.round(minutes))) : 10 };
+  }, libre);
+
+  repondre('session:verrouiller', () => {
+    const utilisateur = session.utilisateur;
+    audit.enregistrer(bd, {
+      utilisateur,
+      action: 'verrouillage',
+      entite: 'session',
+      entiteId: utilisateur?.id,
+      resume: (utilisateur?.nom ?? 'Utilisateur') + ' verrouille pour inactivite',
+    });
+    session.utilisateur = null;
+    return true;
+  });
 
   repondre('session:deconnexion', () => {
     const utilisateur = session.utilisateur;
@@ -214,6 +243,7 @@ function enregistrerCanaux(bd, session) {
     // Chacun peut changer le sien ; changer celui d'autrui demande la permission comptes.
     if (id !== session.utilisateur.id) utilisateurs.exigerPermission(session.utilisateur, P.UTILISATEURS_GERER);
     utilisateurs.changerMotDePasse(bd, id, motDePasse);
+    if (id === session.utilisateur.id) session.utilisateur = { ...session.utilisateur, doitChangerMotDePasse: false };
     audit.enregistrer(bd, {
       utilisateur: session.utilisateur,
       action: 'mot_de_passe',

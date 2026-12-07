@@ -85,9 +85,64 @@ async function entrerDansApplication(utilisateur) {
 
   montrerEcran('application');
   Vente.reinitialiser();
+  await Verrouillage.preparer();
   const premiere = $$('.navigation button:not([hidden])')[0]?.dataset.vue || 'tableauBord';
   await ouvrirVue(premiere);
 }
+
+/* --- Verrouillage automatique -----------------------------------------------
+   Une caisse laissee sans surveillance est une caisse ouverte a tous. Apres le
+   delai regle, la session se ferme d'elle-meme et il faut ressaisir le mot de
+   passe. Le compte a rebours repart au moindre geste. */
+const Verrouillage = {
+  minutes: 0,
+  minuterie: null,
+
+  async preparer() {
+    try {
+      const reglage = await appeler(window.caisse.session.verrouillage());
+      this.minutes = Number(reglage.minutes) || 0;
+    } catch (_erreur) {
+      this.minutes = 0;
+    }
+    this.brancher();
+    this.relancer();
+  },
+
+  brancher() {
+    if (this.branche) return;
+    this.branche = true;
+    for (const evenement of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+      document.addEventListener(evenement, () => this.relancer(), { passive: true });
+    }
+  },
+
+  relancer() {
+    clearTimeout(this.minuterie);
+    if (!this.minutes || !App.utilisateur) return;
+    this.minuterie = setTimeout(() => this.verrouiller(), this.minutes * 60000);
+  },
+
+  arreter() {
+    clearTimeout(this.minuterie);
+    this.minuterie = null;
+  },
+
+  async verrouiller() {
+    if (!App.utilisateur) return;
+    this.arreter();
+    try {
+      await appeler(window.caisse.session.verrouiller());
+    } catch (_erreur) {
+      // Une session deja fermee n'a pas besoin d'etre verrouillee.
+    }
+    App.utilisateur = null;
+    Vente.reinitialiser();
+    montrerEcran('connexion');
+    afficherMessage($('#erreur-connexion'), 'Session verrouillee apres ' + this.minutes + ' minutes sans activite.');
+    $('#formulaire-connexion').querySelector('input').focus();
+  },
+};
 
 async function demarrer() {
   const etat = await appeler(window.caisse.session.etat());
@@ -126,9 +181,17 @@ $('#formulaire-connexion').addEventListener('submit', async (evenement) => {
   evenement.preventDefault();
   const donnees = Object.fromEntries(new FormData(evenement.target));
   try {
-    const utilisateur = await appeler(window.caisse.session.connexion(donnees));
+    let utilisateur = await appeler(window.caisse.session.connexion(donnees));
     afficherMessage($('#erreur-connexion'), '');
     evenement.target.reset();
+
+    // Mot de passe livre avec le logiciel : on ne laisse pas entrer avant qu'il
+    // soit remplace. La boite ne peut pas etre fermee sans changer.
+    while (utilisateur.doitChangerMotDePasse) {
+      const change = await Reglages.changerMotDePasse(utilisateur, { obligatoire: true });
+      if (change) utilisateur = { ...utilisateur, doitChangerMotDePasse: false };
+    }
+
     await entrerDansApplication(utilisateur);
   } catch (probleme) {
     afficherMessage($('#erreur-connexion'), probleme.message);
@@ -140,6 +203,7 @@ $('#bouton-changer-mot-de-passe').addEventListener('click', () => {
 });
 
 $('#bouton-deconnexion').addEventListener('click', async () => {
+  Verrouillage.arreter();
   await appeler(window.caisse.session.deconnexion());
   App.utilisateur = null;
   Vente.reinitialiser();
@@ -153,6 +217,7 @@ for (const bouton of $$('.navigation button')) {
 
 $('#formulaire-boutique').addEventListener('submit', (e) => Reglages.enregistrerBoutique(e));
 $('#formulaire-impression').addEventListener('submit', (e) => Reglages.enregistrerImpression(e));
+$('#formulaire-securite').addEventListener('submit', (e) => Reglages.enregistrerSecurite(e));
 $('#bouton-tester-impression').addEventListener('click', () => Reglages.testerImpression());
 $('#bouton-nouvel-utilisateur').addEventListener('click', () => Reglages.nouveauCompte());
 $('#bouton-tester-base-reseau').addEventListener('click', () => Reglages.testerBaseReseau());
