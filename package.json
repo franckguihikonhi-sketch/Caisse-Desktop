@@ -16,7 +16,8 @@
     "dist:windows": "electron-builder --win nsis portable --publish never",
     "dist:windows:dir": "electron-builder --win --dir --publish never",
     "electron:install": "node node_modules/electron/install.js",
-    "audit": "npm audit --omit=dev --audit-level=high"
+    "audit": "npm audit --omit=dev --audit-level=high",
+    "scenario": "node scripts/scenario-metier.js"
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
