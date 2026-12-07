@@ -40,6 +40,9 @@ jobs:
       - name: Installer le binaire Electron
         run: npm run electron:install
 
+      - name: Audit des dependances livrees
+        run: npm run audit
+
       - name: Tests
         run: npm test
 

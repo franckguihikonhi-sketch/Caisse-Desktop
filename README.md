@@ -355,6 +355,34 @@ pas** : aucune norme ne dit comment la tracer. Un tel article est ecarte de la
 planche et signale, plutot que d'imprimer une etiquette illisible. La fiche
 propose alors d'attribuer un code interne.
 
+## Durcissement technique
+
+L'application est verrouillee a la construction, pas seulement a l'usage.
+
+| Mesure | Ce qu'elle empeche |
+| --- | --- |
+| `RunAsNode` eteint | Relancer `Ivoire-Gestion.exe` comme un interpreteur Node sur le poste du client |
+| `EnableNodeOptionsEnvironmentVariable` eteint | Injecter du code au demarrage via `NODE_OPTIONS` |
+| `EnableNodeCliInspectArguments` eteint | Attacher un debogueur avec `--inspect` pour lire la memoire |
+| `OnlyLoadAppFromAsar` allume | Faire charger un code remplace a cote de l'archive `app.asar` |
+| `EnableCookieEncryption` allume | Lire en clair les cookies du moteur de rendu |
+
+Ces interrupteurs, les « fuses » Electron, sont graves dans le binaire par
+`scripts/apres-empaquetage.js` apres chaque empaquetage : ils ne se rallument
+pas en ligne de commande.
+
+La chaine de construction verifie aussi ce qui entre :
+
+- `npm run audit` echoue des qu'une faille de niveau eleve touche une
+  dependance **livree** ; l'application n'en a aucune, l'audit doit donc
+  toujours rester vide.
+- **Dependabot** surveille npm chaque lundi et les actions GitHub chaque mois.
+- **CodeQL** analyse le code a chaque poussee et chaque semaine, avec le jeu de
+  regles `security-and-quality`.
+- `tests/securite-electron.test.js` fige les invariants : isolation du contexte,
+  absence de `require` et de `eval` dans le rendu, politique de securite de
+  contenu sans `unsafe-inline`, aucune ressource distante, fuses declares.
+
 ## Comptes et securite des sessions
 
 Le logiciel est livre avec l'acces standard `CIV` / `CIV`, mais ce mot de passe

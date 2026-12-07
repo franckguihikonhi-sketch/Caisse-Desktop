@@ -1,0 +1,25 @@
+# Surveillance automatique des dependances. Electron est le coeur de
+# l'application : une faille corrigee en amont doit remonter ici sans attendre
+# qu'on y pense.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+    groups:
+      outils-build:
+        patterns:
+          - electron-builder
+          - "@electron/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
