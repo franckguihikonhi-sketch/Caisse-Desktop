@@ -1,5 +1,8 @@
 # Ivoire-Gestion
 
+Logiciel de caisse hors ligne pour boutique, restaurant et bar.
+**Concu et developpe par Franck Guihi Konhi.**
+
 Logiciel de caisse de boutique, pour poste de vente. Application de bureau
 Electron : **tout fonctionne sans Internet**. Par defaut les donnees vivent dans
 un fichier SQLite local, la ou Windows range les donnees d'application de
@@ -608,6 +611,13 @@ TOTAL                      850 F
 | `F2` | Encaisser |
 | `Echap` | Fermer la boite ouverte |
 | `Ctrl+M` | Masquer ou afficher le menu principal |
+
+## Concepteur
+
+Ivoire-Gestion est **concu et developpe par Franck Guihi Konhi**.
+
+La mention apparait a l'ecran de connexion et dans la rubrique *A propos* du
+guide integre, avec le numero de version.
 
 ## Origine
 

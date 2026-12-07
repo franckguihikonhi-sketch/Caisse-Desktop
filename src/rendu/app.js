@@ -176,6 +176,11 @@ async function demarrer() {
   const etat = await appeler(window.caisse.session.etat());
   App.boutique = etat.boutique;
   App.roles = etat.roles ?? [];
+  if (etat.logiciel) App.logiciel = etat.logiciel;
+  for (const signature of $$('.signature-concepteur')) {
+    signature.textContent = App.logiciel.nom + ' ' + App.logiciel.version +
+      '  -  concu et developpe par ' + App.logiciel.concepteur;
+  }
 
   if (etat.premiereOuverture) {
     montrerEcran('accueil');

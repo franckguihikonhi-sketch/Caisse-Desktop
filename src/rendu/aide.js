@@ -50,10 +50,28 @@ const Aide = {
         this.raccourci('3', 'Stock parfait', 'Pieces et cartons sont convertis en pieces avec historique.'),
         this.raccourci('4', 'Audit', 'Chaque action sensible garde utilisateur, date et motif.'),
       ]),
-      resultats
+      resultats,
+      this.aPropos()
     );
 
     this.afficherSections(resultats);
+  },
+
+  /** Qui a concu ce logiciel, et sur quelles regles il a ete bati. */
+  aPropos() {
+    return creer('section', { classe: 'a-propos' }, [
+      creer('h3', { texte: 'A propos' }),
+      creer('p', { classe: 'concepteur' }, [
+        creer('span', { texte: 'Ivoire-Gestion est concu et developpe par ' }),
+        creer('strong', { texte: App.logiciel.concepteur }),
+        creer('span', { texte: '.' }),
+      ]),
+      creer('p', {
+        texte: 'Logiciel de caisse pour boutique, restaurant et bar. Il fonctionne entierement '
+          + 'hors ligne : vos donnees restent sur votre poste, rien ne part sur Internet.',
+      }),
+      creer('p', { classe: 'version-logiciel', texte: App.logiciel.nom + ' version ' + App.logiciel.version }),
+    ]);
   },
 
   raccourci(numero, titre, texte) {

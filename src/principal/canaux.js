@@ -21,6 +21,13 @@ const { jour } = require('../metier/horodatage');
 
 const P = utilisateurs.PERMISSIONS;
 
+/** Identite du logiciel, affichee a la connexion et dans la rubrique A propos. */
+const LOGICIEL = Object.freeze({
+  nom: 'Ivoire-Gestion',
+  version: require('../../package.json').version,
+  concepteur: 'Franck Guihi Konhi',
+});
+
 /**
  * Le processus de rendu n'a pas acces a la base : il passe par ces canaux.
  * Chacun rend {ok: true, valeur} ou {ok: false, erreur}, de sorte qu'une erreur
@@ -67,6 +74,7 @@ function enregistrerCanaux(bd, session) {
     utilisateur: session.utilisateur,
     boutique: base.boutique(bd),
     roles: utilisateurs.rolesDisponibles(),
+    logiciel: LOGICIEL,
   }), libre);
 
   repondre('session:creerAdministrateur', (donnees) => {

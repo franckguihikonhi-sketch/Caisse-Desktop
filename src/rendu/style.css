@@ -5582,3 +5582,26 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 @media (max-width: 960px) {
   #vue-vente .pos-afficheur-total strong { font-size: clamp(28px, 7vw, 44px); text-align: center; }
 }
+
+/* --- Signature du concepteur ---------------------------------------------- */
+
+.signature-concepteur {
+  margin: 16px 0 0;
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.a-propos {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--bord);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.a-propos h3 { margin: 0 0 8px; }
+.a-propos p { margin: 0 0 6px; font-size: 13.5px; }
+.a-propos .concepteur strong { color: var(--accent-clair); }
+.a-propos .version-logiciel { color: var(--texte-doux); font-size: 12px; }

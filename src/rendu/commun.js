@@ -5,6 +5,7 @@
 
 const App = {
   utilisateur: null,
+  logiciel: { nom: 'Ivoire-Gestion', version: '0.1.0', concepteur: 'Franck Guihi Konhi' },
   boutique: null,
   parametres: {},
   roles: [],
