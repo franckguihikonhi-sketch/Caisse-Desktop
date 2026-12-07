@@ -17,6 +17,33 @@ const VUES = {
   aide: { titre: 'Guide utilisateur', module: () => Aide },
 };
 
+/* --- Type d'activite ---------------------------------------------------------
+   Un maquis et une boutique ne tiennent pas la meme caisse. Le mode choisi
+   dans les reglages adapte le vocabulaire et les ecrans, sans jamais toucher
+   aux donnees : revenir en arriere remet tout comme avant. */
+function modeActivite() {
+  return App.parametres['activite.mode'] === 'restaurant' ? 'restaurant' : 'boutique';
+}
+
+function appliquerActivite() {
+  const mode = modeActivite();
+  document.body.dataset.activite = mode;
+  const restaurant = mode === 'restaurant';
+  const titre = $('.navigation button[data-vue="articles"] .libelle-menu');
+  if (titre) titre.textContent = restaurant ? 'Carte' : 'Articles';
+  VUES.articles.titre = restaurant ? 'Carte et produits' : 'Articles';
+  VUES.vente.titre = restaurant ? 'Prise de commande' : 'Vente';
+  const recherche = $('#champ-recherche');
+  if (recherche) {
+    recherche.placeholder = restaurant
+      ? 'Chercher un plat, une boisson, une famille'
+      : 'Scanner un code-barres ou taper une reference';
+  }
+  const enTete = $('#titre-vue');
+  const actif = $('.navigation button.actif');
+  if (enTete && actif && VUES[actif.dataset.vue]) enTete.textContent = VUES[actif.dataset.vue].titre;
+}
+
 function montrerEcran(nom) {
   for (const ecran of $$('.ecran')) ecran.classList.toggle('actif', ecran.id === 'ecran-' + nom);
 }
@@ -75,6 +102,7 @@ async function entrerDansApplication(utilisateur) {
 
   App.roles = App.roles.length ? App.roles : [];
 
+  appliquerActivite();
   $('#nom-boutique').textContent = App.boutique.nom;
   $('#nom-utilisateur').textContent = utilisateur.nom;
   $('#role-utilisateur').textContent = utilisateur.roleLibelle || utilisateur.role;

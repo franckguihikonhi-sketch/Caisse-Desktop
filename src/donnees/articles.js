@@ -117,6 +117,8 @@ function normaliser(article) {
     ventePiece,
     venteCarton,
     image: imageOuNull(article.image),
+    suiviStock: article.suiviStock === undefined ? true : Boolean(article.suiviStock),
+    categorie: String(article.categorie ?? '').trim() || null,
   };
 }
 
@@ -158,6 +160,9 @@ function enLigne(l, supplement = {}) {
     venteCarton: l.vente_carton === undefined ? false : Boolean(l.vente_carton),
     actif: Boolean(l.actif),
     image: l.image ?? null,
+    // Un plat prepare n'a pas de stock a decompter : il se vend a la demande.
+    suiviStock: l.suivi_stock === undefined ? true : Boolean(l.suivi_stock),
+    categorie: l.categorie ?? null,
   };
   article.stockLibelle = conditionnement.decrireStock(article.stock, article);
   article.conditionnement = conditionnement.libelleConditionnement(article);
@@ -172,14 +177,15 @@ function creer(base, article) {
         .prepare(
           'INSERT INTO articles (reference, designation, prix_unitaire, taux_tva, stock, seuil_alerte, ' +
             'code_barres, pieces_par_carton, prix_carton, prix_achat_piece, prix_achat_carton, ' +
-            'code_barres_carton, vente_piece, vente_carton, image) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'code_barres_carton, vente_piece, vente_carton, image, suivi_stock, categorie) ' +
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         // Le stock initial passe par le journal de stock pour garder la trace.
         .run(a.reference, a.designation, a.prix, a.taux, 0, a.seuil, a.codePiece,
           a.piecesParCarton, a.prixCarton, a.prixAchatPiece, a.prixAchatCarton,
-          a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0, a.image ?? null);
-      if (a.stock > 0) {
+          a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0, a.image ?? null,
+          a.suiviStock ? 1 : 0, a.categorie);
+      if (a.stock > 0 && a.suiviStock) {
         stocks.mouvement(base, {
           articleId: r.lastInsertRowid,
           type: 'entree',
@@ -217,7 +223,7 @@ function modifier(base, id, article) {
           'UPDATE articles SET reference = ?, designation = ?, prix_unitaire = ?, taux_tva = ?, ' +
             'seuil_alerte = ?, code_barres = ?, pieces_par_carton = ?, prix_carton = ?, ' +
             'prix_achat_piece = ?, prix_achat_carton = ?, code_barres_carton = ?, ' +
-            'vente_piece = ?, vente_carton = ?' +
+            'vente_piece = ?, vente_carton = ?, suivi_stock = ?, categorie = ?' +
             // Une modification qui n'envoie pas de photo laisse la photo en place.
             (a.image === undefined ? '' : ', image = ?') +
             ' WHERE id = ?'
@@ -225,6 +231,7 @@ function modifier(base, id, article) {
         .run(a.reference, a.designation, a.prix, a.taux, a.seuil, a.codePiece,
           a.piecesParCarton, a.prixCarton, a.prixAchatPiece, a.prixAchatCarton,
           a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0,
+          a.suiviStock ? 1 : 0, a.categorie,
           ...(a.image === undefined ? [] : [a.image]), id);
       stocks.fixerStock(base, {
         articleId: id,
@@ -325,7 +332,18 @@ function sousLeSeuil(base) {
     .map(enLigne);
 }
 
+/** Familles de la carte deja utilisees, pour les onglets du poste de vente. */
+function categories(base) {
+  return base
+    .prepare(
+      "SELECT DISTINCT categorie FROM articles WHERE actif = 1 AND categorie IS NOT NULL " +
+        "AND TRIM(categorie) <> '' ORDER BY categorie COLLATE NOCASE"
+    )
+    .all()
+    .map((l) => l.categorie);
+}
+
 module.exports = {
   creer, modifier, retirer, lireParId, lireParReference, lireParCodeBarres,
-  chercher, lister, sousLeSeuil, attribuerCodeInterne,
+  chercher, lister, sousLeSeuil, attribuerCodeInterne, categories,
 };

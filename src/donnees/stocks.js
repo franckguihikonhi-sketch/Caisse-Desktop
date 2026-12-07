@@ -17,7 +17,7 @@ function entier(nom, valeur, { strictementPositif = false, negatifAutorise = fal
 function lireArticle(base, articleId) {
   const article = base.prepare(
     'SELECT id, reference, designation, stock, pieces_par_carton, prix_unitaire, prix_carton, ' +
-      'vente_piece, vente_carton FROM articles WHERE id = ? AND actif = 1'
+      'vente_piece, vente_carton, suivi_stock FROM articles WHERE id = ? AND actif = 1'
   ).get(articleId);
   if (!article) throw new RangeError('Article introuvable.');
   return {
@@ -64,6 +64,9 @@ function mouvement(base, demande) {
   return base.transaction(() => {
     const type = String(demande.type ?? '').trim();
     const article = lireArticle(base, demande.articleId);
+    // Un article sans suivi de stock (plat prepare, service) n'a pas de rayon :
+    // il n'entre ni ne sort, et aucune ligne de mouvement n'est ecrite.
+    if (article.suivi_stock === 0) return null;
     const q = quantiteBase(article, { ...demande, type });
     const quantite = signer(type, q.quantitePieces);
     const stockAvant = article.stock;

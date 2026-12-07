@@ -12,9 +12,10 @@ const Reglages = {
 
     const formulaire = $('#formulaire-boutique');
     formulaire.hidden = !App.peut('parametres:gerer');
-    for (const champ of formulaire.querySelectorAll('input[name]')) {
+    for (const champ of formulaire.querySelectorAll('input[name], select[name]')) {
       champ.value = App.parametres[champ.name] ?? '';
     }
+    this.brancherActivite();
 
     this.chargerImpression();
     this.chargerSecurite();
@@ -297,11 +298,32 @@ const Reglages = {
     await appeler(window.caisse.base.redemarrer());
   },
 
+  /* Le type d'activite ne transforme aucune donnee : il adapte le vocabulaire,
+     les ecrans visibles et les valeurs par defaut. On peut revenir en arriere
+     a tout moment, rien n'est perdu. */
+  brancherActivite() {
+    const choix = $('#choix-activite');
+    if (!choix) return;
+    const decrire = () => {
+      const aide = $('#aide-activite');
+      if (!aide) return;
+      aide.textContent = choix.value === 'restaurant'
+        ? 'Restaurant : la carte s affiche en familles avec photos, les plats peuvent se vendre sans stock, '
+          + 'la douchette et les etiquettes code-barres sont masquees.'
+        : 'Boutique : tout article a un stock, la douchette et les etiquettes code-barres sont disponibles.';
+    };
+    if (!choix.dataset.branche) {
+      choix.dataset.branche = '1';
+      choix.addEventListener('change', decrire);
+    }
+    decrire();
+  },
+
   async enregistrerBoutique(evenement) {
     evenement.preventDefault();
     const formulaire = evenement.target;
     const valeurs = {};
-    for (const champ of formulaire.querySelectorAll('input[name]')) valeurs[champ.name] = champ.value;
+    for (const champ of formulaire.querySelectorAll('input[name], select[name]')) valeurs[champ.name] = champ.value;
 
     try {
       App.parametres = await appeler(window.caisse.parametres.ecrire(valeurs));
@@ -312,6 +334,7 @@ const Reglages = {
         numeroContribuable: App.parametres['boutique.numeroContribuable'],
       };
       $('#nom-boutique').textContent = App.boutique.nom;
+      appliquerActivite();
       afficherMessage($('#message-boutique'), 'Enregistre.', 'succes');
     } catch (erreur) {
       afficherMessage($('#message-boutique'), erreur.message, 'erreur');

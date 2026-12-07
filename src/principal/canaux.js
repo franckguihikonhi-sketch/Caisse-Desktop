@@ -150,6 +150,7 @@ function enregistrerCanaux(bd, session) {
     (a) => ({ action: 'retrait', entite: 'article', entiteId: a.id, resume: 'Article retire du catalogue' })));
   repondre('articles:attribuerCodeInterne', () => articles.attribuerCodeInterne(bd), droit(P.ARTICLES_GERER));
   repondre('articles:sousLeSeuil', () => articles.sousLeSeuil(bd), droit(P.STOCK_LIRE));
+  repondre('articles:categories', () => articles.categories(bd), droit(P.ARTICLES_LIRE));
   repondre('stock:mouvement', (demande) => {
     const motif = exigerMotif(demande?.motif, 'Le mouvement de stock manuel');
     return stocks.mouvement(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });

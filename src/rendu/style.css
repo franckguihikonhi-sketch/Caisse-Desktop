@@ -5320,3 +5320,60 @@ body.menu-reduit .pied-laterale button {
 }
 
 .miniature-article.vide { border-style: dashed; opacity: 0.4; }
+
+/* ---------------------------------------------------------------------------
+   Type d'activite : boutique ou restaurant
+   Le mode n'enleve aucune donnee, il adapte l'ecran de travail.
+   --------------------------------------------------------------------------- */
+
+.familles-vente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 2px;
+}
+
+.onglet-famille {
+  padding: 5px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.onglet-famille:hover { border-color: var(--accent); }
+
+.onglet-famille.actif {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0b7f4d, #20b878);
+  color: #ffffff;
+}
+
+#vue-vente .familles-vente { background: transparent; }
+#vue-vente .onglet-famille { border-color: #d7e7de; background: #ffffff; color: #0d4f36; }
+#vue-vente .onglet-famille.actif { color: #ffffff; }
+
+#vue-vente .article .stock.sans-stock {
+  border-color: #ddd6fe;
+  background: #f3f0ff;
+  color: #5b3fb0;
+}
+
+.case-a-cocher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.case-a-cocher input { width: auto; margin: 0; }
+.case-a-cocher span { font-size: 13px; }
+
+/* Restaurant : la douchette et les codes-barres ne servent a rien. */
+body[data-activite="restaurant"] #champ-recherche::placeholder { color: var(--texte-doux); }
+body[data-activite="restaurant"] .colonne-articles th.code-barres,
+body[data-activite="restaurant"] .code-barres { display: none; }

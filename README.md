@@ -442,6 +442,29 @@ Le bouton en haut de la colonne de gauche, ou `Ctrl+M`, reduit le menu a une
 colonne d'icones : la liste des articles et le panier gagnent toute la largeur
 liberee. Le choix est retenu d'une session a l'autre sur le poste.
 
+## Type d'activite : boutique ou restaurant
+
+Reglages > Identite de la boutique > **Type d'activite**. Ce choix est un simple
+parametre range dans la base : il ne transforme, ne supprime et ne deplace
+aucune donnee, et revenir en arriere remet l'ecran comme avant.
+
+| | Boutique | Restaurant, bar ou maquis |
+| --- | --- | --- |
+| Vocabulaire | Articles, Vente | Carte, Prise de commande |
+| Nouveau produit | stock suivi par defaut | sans stock par defaut |
+| Douchette, codes-barres, etiquettes | disponibles | masques |
+| Familles de la carte | facultatives | onglets au poste de vente |
+
+**Article suivi ou non.** La fiche porte une case *Suivre le stock*. Une biere
+la garde cochee : son rayon se decompte et une rupture bloque la vente. Un
+attieke-poisson la decoche : il se vend a la demande, sans stock, sans jamais
+etre epuise, et le prix d'achat saisi sert de cout de revient pour la marge.
+Aucun mouvement de stock n'est ecrit pour ces articles.
+
+**Familles.** Chaque article peut porter une famille (Bieres, Sucreries,
+Grillades, Plats du jour). Le poste de vente affiche alors des onglets pour
+retrouver un produit sans rien scanner.
+
 ## Photo des articles
 
 La fiche d'un article accepte une photo (PNG, JPEG ou WEBP). Elle est reduite a

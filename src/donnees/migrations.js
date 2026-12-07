@@ -566,12 +566,23 @@ const MIGRATIONS = [
       ajouterColonneSiAbsente(base, 'articles', 'image', 'TEXT');
     },
   },
+  {
+    version: 16,
+    intitule: 'Articles non stockables et familles de carte',
+    appliquer(base) {
+      // Un plat prepare se vend sans stock a decompter ; une biere, non.
+      ajouterColonneSiAbsente(base, 'articles', 'suivi_stock', 'INTEGER NOT NULL DEFAULT 1');
+      ajouterColonneSiAbsente(base, 'articles', 'categorie', 'TEXT');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
 const COLONNES_ATTENDUES = Object.freeze([
   { table: 'utilisateurs', colonne: 'doit_changer_mot_de_passe', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'articles', colonne: 'image', definition: 'TEXT' },
+  { table: 'articles', colonne: 'suivi_stock', definition: 'INTEGER NOT NULL DEFAULT 1' },
+  { table: 'articles', colonne: 'categorie', definition: 'TEXT' },
 ]);
 
 function tableExiste(base, table) {

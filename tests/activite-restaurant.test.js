@@ -1,0 +1,110 @@
+'use strict';
+
+/* Mode restaurant : un plat prepare se vend sans rayon a decompter, et la
+   carte se range en familles. Le mode lui-meme n'est qu'un parametre : il ne
+   transforme aucune donnee et reste reversible. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { ouvrir, lireParametres, ecrireParametres } = require('../src/donnees/base');
+const articles = require('../src/donnees/articles');
+const caisse = require('../src/donnees/caisse');
+const ventes = require('../src/donnees/ventes');
+const stocks = require('../src/donnees/stocks');
+const utilisateurs = require('../src/donnees/utilisateurs');
+
+function preparer() {
+  const base = ouvrir(':memory:');
+  const patron = utilisateurs.authentifier(base, 'CIV', 'CIV');
+  caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: patron.id });
+  return { base, patron };
+}
+
+function plat(extra = {}) {
+  return {
+    reference: 'PLAT-1', designation: 'Attieke poisson', prixUnitaire: 2000,
+    prixAchatPiece: 1200, stock: 0, seuilAlerte: 0, tauxTva: 18,
+    suiviStock: false, categorie: 'Grillades', ...extra,
+  };
+}
+
+test('le mode d activite par defaut est la boutique', () => {
+  const base = ouvrir(':memory:');
+  assert.equal(lireParametres(base)['activite.mode'], 'boutique');
+});
+
+test('le mode restaurant est un simple parametre, donc reversible', () => {
+  const base = ouvrir(':memory:');
+  ecrireParametres(base, { 'activite.mode': 'restaurant' });
+  assert.equal(lireParametres(base)['activite.mode'], 'restaurant');
+  ecrireParametres(base, { 'activite.mode': 'boutique' });
+  assert.equal(lireParametres(base)['activite.mode'], 'boutique');
+});
+
+test('un article suit son stock par defaut', () => {
+  const base = ouvrir(':memory:');
+  const biere = articles.creer(base, { reference: 'BIE-1', designation: 'Biere 66', prixUnitaire: 1000, stock: 10, seuilAlerte: 2, tauxTva: 18 });
+  assert.equal(biere.suiviStock, true);
+});
+
+test('un plat se vend sans stock et sans jamais etre epuise', () => {
+  const { base, patron } = preparer();
+  const article = articles.creer(base, plat());
+  assert.equal(article.suiviStock, false);
+  assert.equal(article.stock, 0);
+
+  const vente = ventes.enregistrer(base, {
+    lignes: [{ reference: 'PLAT-1', uniteVente: 'piece', quantite: 3 }],
+    paiement: { mode: 'especes', montantRecu: 6000 },
+    utilisateurId: patron.id,
+  });
+  assert.equal(vente.panier.totalTtc, 6000);
+  assert.equal(articles.lireParId(base, article.id).stock, 0);
+});
+
+test('la marge d un plat vient du cout de revient saisi', () => {
+  const { base, patron } = preparer();
+  articles.creer(base, plat({ reference: 'PLAT-2' }));
+  const vente = ventes.enregistrer(base, {
+    lignes: [{ reference: 'PLAT-2', uniteVente: 'piece', quantite: 1 }],
+    paiement: { mode: 'especes', montantRecu: 2000 },
+    utilisateurId: patron.id,
+  });
+  const relue = ventes.lire(base, vente.id);
+  assert.equal(relue.panier.lignes[0].margeTotale, 800);
+});
+
+test('une biere reste controlee par son stock, meme en restaurant', () => {
+  const { base, patron } = preparer();
+  articles.creer(base, { reference: 'BIE-2', designation: 'Biere 33', prixUnitaire: 1000, prixAchatPiece: 700, stock: 2, seuilAlerte: 0, tauxTva: 18, categorie: 'Bieres' });
+  assert.throws(() => ventes.enregistrer(base, {
+    lignes: [{ reference: 'BIE-2', uniteVente: 'piece', quantite: 5 }],
+    paiement: { mode: 'especes', montantRecu: 5000 },
+    utilisateurId: patron.id,
+  }), /Stock insuffisant/);
+});
+
+test('aucun mouvement de stock n est ecrit pour un article a la demande', () => {
+  const { base } = preparer();
+  const article = articles.creer(base, plat({ reference: 'PLAT-3' }));
+  assert.equal(stocks.mouvement(base, { articleId: article.id, type: 'entree', unite: 'piece', quantite: 5, motif: 'Essai' }), null);
+  assert.equal(articles.lireParId(base, article.id).stock, 0);
+});
+
+test('les familles de la carte se listent sans doublon et triees', () => {
+  const base = ouvrir(':memory:');
+  articles.creer(base, plat({ reference: 'P-A', categorie: 'Grillades' }));
+  articles.creer(base, plat({ reference: 'P-B', categorie: 'Bieres' }));
+  articles.creer(base, plat({ reference: 'P-C', categorie: 'Grillades' }));
+  articles.creer(base, plat({ reference: 'P-D', categorie: '' }));
+  assert.deepEqual(articles.categories(base), ['Bieres', 'Grillades']);
+});
+
+test('une base ancienne retrouve seule les colonnes du mode restaurant', () => {
+  const base = ouvrir(':memory:');
+  assert.equal(articles.creer(base, plat({ reference: 'P-E' })).categorie, 'Grillades');
+  const colonnes = base.prepare('PRAGMA table_info(articles)').all().map((c) => c.name);
+  assert.ok(colonnes.includes('suivi_stock'));
+  assert.ok(colonnes.includes('categorie'));
+});

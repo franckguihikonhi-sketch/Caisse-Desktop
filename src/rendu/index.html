@@ -95,6 +95,7 @@
           <input type="search" id="champ-recherche" placeholder="Scanner un code-barres ou taper une reference"
                  autocomplete="off" spellcheck="false">
         </div>
+        <div class="familles-vente" id="familles-vente" hidden></div>
         <div class="resultats" id="resultats-articles"></div>
       </div>
 
@@ -189,7 +190,7 @@
           <thead>
             <tr>
               <th class="choix"></th>
-              <th>Reference</th><th>Codes</th><th>Designation</th><th>Cond.</th>
+              <th>Reference</th><th class="code-barres">Codes</th><th>Designation</th><th>Cond.</th>
               <th class="nombre">Prix achat</th><th class="nombre">Prix piece</th><th class="nombre">Prix carton</th><th class="nombre">TVA</th>
               <th class="nombre">Stock</th><th class="nombre">Seuil</th><th></th>
             </tr>
@@ -335,6 +336,13 @@
           <form class="panneau" id="formulaire-boutique">
             <h3>Identite de la boutique</h3>
             <p class="message succes" id="message-boutique"></p>
+            <label>Type d'activite
+              <select name="activite.mode" id="choix-activite">
+                <option value="boutique">Boutique / commerce de revente</option>
+                <option value="restaurant">Restaurant, bar ou maquis</option>
+              </select>
+            </label>
+            <p class="aide" id="aide-activite"></p>
             <label>Nom<input type="text" name="boutique.nom" required></label>
             <label>Adresse<input type="text" name="boutique.adresse"></label>
             <label>Telephone<input type="text" name="boutique.telephone"></label>

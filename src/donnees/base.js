@@ -13,6 +13,9 @@ const PARAMETRES_PAR_DEFAUT = {
   'boutique.telephone': '',
   'boutique.numeroContribuable': '',
   'tva.taux_par_defaut': '18',
+  // Metier exerce : 'boutique' (revente) ou 'restaurant' (bar, maquis, cuisine).
+  // Il ne change aucune donnee : il adapte l'interface et les valeurs par defaut.
+  'activite.mode': 'boutique',
   // Impression du ticket : largeur du rouleau, taille du texte, mode de rendu.
   'impression.largeur_mm': '58',
   'impression.taille_police': '12',

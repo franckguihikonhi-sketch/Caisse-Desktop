@@ -16,11 +16,14 @@ const Articles = {
       classe: 'bouton discret',
       sur: { click: () => this.imprimerEtiquettes() },
     });
+    // En restaurant, les etiquettes code-barres n'ont pas d'usage.
+    this.boutonEtiquettes.hidden = document.body.dataset.activite === 'restaurant';
     actions.append(this.boutonEtiquettes);
 
     if (App.peut('articles:gerer')) {
       actions.append(creer('button', {
-        classe: 'bouton espace-gauche', texte: 'Nouvel article',
+        classe: 'bouton espace-gauche',
+        texte: document.body.dataset.activite === 'restaurant' ? 'Nouveau produit' : 'Nouvel article',
         sur: { click: () => this.editer(null) },
       }));
     }
@@ -43,6 +46,11 @@ const Articles = {
 
   async charger() {
     this.liste = await appeler(window.caisse.articles.lister());
+    try {
+      this.categoriesConnues = await appeler(window.caisse.articles.categories());
+    } catch (_erreur) {
+      this.categoriesConnues = [];
+    }
     // Un article retire du catalogue ne doit pas rester coche.
     const presents = new Set(this.liste.map((a) => a.id));
     for (const id of [...this.selection]) if (!presents.has(id)) this.selection.delete(id);
@@ -298,6 +306,36 @@ const Articles = {
       });
       const designation = champ('designation', 'Designation', { type: 'text', required: 'required', value: article?.designation ?? '' });
       const photo = this.champPhoto(article?.image ?? null, erreur);
+      const restaurant = document.body.dataset.activite === 'restaurant';
+
+      // Famille de la carte : Bieres, Sucreries, Grillades, Plats du jour...
+      const listeFamilles = creer('datalist', { attributs: { id: 'familles-articles' } },
+        (this.categoriesConnues ?? []).map((nom) => creer('option', { attributs: { value: nom } })));
+      const categorie = champ('categorie', restaurant ? 'Famille de la carte' : 'Famille (facultative)', {
+        type: 'text', list: 'familles-articles', autocomplete: 'off',
+        placeholder: restaurant ? 'Bieres, Grillades, Plats...' : 'Rayon ou famille',
+        value: article?.categorie ?? '',
+      });
+      categorie.bloc.append(listeFamilles);
+
+      // Un plat prepare se vend sans rayon a decompter.
+      const suivi = creer('input', { attributs: { type: 'checkbox', name: 'suiviStock' } });
+      suivi.checked = article ? article.suiviStock !== false : !restaurant;
+      const suiviBloc = creer('label', { classe: 'case-a-cocher' }, [
+        suivi,
+        creer('span', { texte: 'Suivre le stock de cet article' }),
+      ]);
+      const aideSuivi = creer('p', {
+        classe: 'aide',
+        texte: 'Decochez pour un plat prepare ou un service : il se vend sans controle de stock, '
+          + 'et le prix d achat saisi sert de cout de revient pour la marge.',
+      });
+      const refletSuivi = () => {
+        const suit = suivi.checked;
+        stock.bloc.hidden = !suit;
+        seuil.bloc.hidden = !suit;
+      };
+      suivi.addEventListener('change', refletSuivi);
       const pieces = champ('piecesParCarton', 'Pieces par carton (1 si vente piece seule)', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
       const codeCarton = champ('codeBarresCarton', 'Code-barres carton (facultatif)', {
         type: 'text', inputmode: 'numeric', autocomplete: 'off',
@@ -311,6 +349,7 @@ const Articles = {
       const taux = champ('tauxTva', 'Taux de TVA (%)', { type: 'number', min: '0', step: '0.5', required: 'required', value: article?.tauxTva ?? App.parametres['tva.taux_par_defaut'] ?? '18' });
       const stock = champ('stock', 'Stock courant total en pieces (correction journalisee)', { type: 'number', min: '0', step: '1', required: 'required', value: article?.stock ?? '0' });
       const seuil = champ('seuilAlerte', "Seuil d'alerte en pieces (0 = aucun)", { type: 'number', min: '0', step: '1', required: 'required', value: article?.seuilAlerte ?? '0' });
+      refletSuivi();
 
       const enregistrer = async () => {
         try {
@@ -328,6 +367,8 @@ const Articles = {
             stock: Number(stock.entree.value),
             seuilAlerte: Number(seuil.entree.value),
             image: photo.valeur(),
+            categorie: categorie.entree.value,
+            suiviStock: suivi.checked,
           };
           const enregistre = article
             ? await appeler(window.caisse.articles.modifier({ id: article.id, article: saisie }))
@@ -341,9 +382,14 @@ const Articles = {
       const formulaire = creer('form', { sur: { submit: (e) => { e.preventDefault(); enregistrer(); } } }, [
         creer('h3', { texte: article ? 'Modifier ' + article.designation : 'Nouvel article' }),
         erreur,
-        reference.bloc, code.bloc, attribuer, verdictCode, designation.bloc, photo.bloc,
-        pieces.bloc, codeCarton.bloc, prixAchatPiece.bloc, prixAchatCarton.bloc,
-        prix.bloc, prixCarton.bloc, taux.bloc, stock.bloc, seuil.bloc,
+        reference.bloc,
+        ...(restaurant ? [] : [code.bloc, attribuer, verdictCode]),
+        designation.bloc, categorie.bloc, photo.bloc,
+        pieces.bloc,
+        ...(restaurant ? [] : [codeCarton.bloc]),
+        prixAchatPiece.bloc, prixAchatCarton.bloc,
+        prix.bloc, prixCarton.bloc, taux.bloc,
+        suiviBloc, aideSuivi, stock.bloc, seuil.bloc,
         creer('div', { classe: 'actions' }, [
           creer('button', {
             classe: 'bouton discret', texte: 'Annuler',

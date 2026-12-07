@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('caisse', {
     retirer: appeler('articles:retirer'),
     attribuerCodeInterne: appeler('articles:attribuerCodeInterne'),
     sousLeSeuil: appeler('articles:sousLeSeuil'),
+    categories: appeler('articles:categories'),
   },
   stock: {
     mouvement: appeler('stock:mouvement'),

@@ -85,7 +85,8 @@ function enregistrer(base, {
       conditionnement.verifierVendable(article, uniteVente);
       const facteurStock = conditionnement.facteurStock(article, uniteVente);
       const quantiteStock = l.quantite * facteurStock;
-      if (article.stock < quantiteStock) {
+      // Un plat prepare se vend sans rayon a decompter : pas de controle de stock.
+      if (article.suiviStock && article.stock < quantiteStock) {
         throw new RangeError(
           'Stock insuffisant pour ' + article.designation +
             ' : ' + conditionnement.decrireStock(article.stock, article) +
@@ -103,6 +104,7 @@ function enregistrer(base, {
         uniteVente,
         facteurStock,
         quantiteStock,
+        suiviStock: article.suiviStock,
         stockDisponible: article.stock,
         piecesParCarton: article.piecesParCarton,
         remisePourcent: l.remisePourcent ?? 0,
@@ -111,6 +113,7 @@ function enregistrer(base, {
 
     const sortiesParArticle = new Map();
     for (const ligne of lignesVerifiees) {
+      if (!ligne.suiviStock) continue;
       const cumul = sortiesParArticle.get(ligne.articleId) ?? {
         designation: ligne.designation,
         stockDisponible: ligne.stockDisponible,

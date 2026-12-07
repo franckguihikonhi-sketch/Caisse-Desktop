@@ -10,6 +10,7 @@ const Vente = {
   clientCredit: null,
   caisseOuverte: false,
   articlesTrouves: [],
+  familleActive: null,
   totaux: null,
 
   initialiser() {
@@ -137,6 +138,35 @@ const Vente = {
     this.afficherResultats();
   },
 
+  /** Onglets de familles : un serveur choisit dans la carte, il ne scanne pas. */
+  afficherFamilles(articles) {
+    const zone = $('#familles-vente');
+    if (!zone) return;
+    vider(zone);
+    const familles = [...new Set(articles.map((a) => a.categorie).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'fr'));
+    zone.hidden = familles.length === 0;
+    if (zone.hidden) {
+      this.familleActive = null;
+      return;
+    }
+    if (this.familleActive && !familles.includes(this.familleActive)) this.familleActive = null;
+
+    const onglet = (libelle, valeur) => creer('button', {
+      classe: 'onglet-famille' + (this.familleActive === valeur ? ' actif' : ''),
+      texte: libelle,
+      attributs: { type: 'button' },
+      sur: {
+        click: () => {
+          this.familleActive = valeur;
+          this.afficherResultats();
+        },
+      },
+    });
+    zone.append(onglet('Tout', null));
+    for (const famille of familles) zone.append(onglet(famille, famille));
+  },
+
   afficherResultats() {
     const zone = $('#resultats-articles');
     vider(zone);
@@ -150,14 +180,20 @@ const Vente = {
       return;
     }
 
-    if (this.articlesTrouves.length === 0) {
+    this.afficherFamilles(this.articlesTrouves);
+    const visibles = this.familleActive
+      ? this.articlesTrouves.filter((a) => a.categorie === this.familleActive)
+      : this.articlesTrouves;
+
+    if (visibles.length === 0) {
       zone.append(creer('p', { classe: 'vide', texte: 'Aucun article ne correspond.' }));
       return;
     }
 
-    for (const article of this.articlesTrouves) {
+    for (const article of visibles) {
+      const suitStock = article.suiviStock !== false;
       const restant = this.restantStock(article);
-      const epuise = restant <= 0;
+      const epuise = suitStock && restant <= 0;
       const boutonChoisir = article.venteCarton && article.piecesParCarton > 1
         ? creer('button', {
           classe: 'mini-action',
@@ -188,10 +224,12 @@ const Vente = {
             texte: formater(prixUnite(article, 'carton')) + ' / carton',
           }) : creer('span'),
           this.affichagePrixAchat(article),
-          creer('div', {
-            classe: 'stock' + (restant > 0 && restant <= article.seuilAlerte ? ' bas' : ''),
-            texte: epuise ? 'epuise' : formaterStock(restant, article),
-          }),
+          suitStock
+            ? creer('div', {
+              classe: 'stock' + (restant > 0 && restant <= article.seuilAlerte ? ' bas' : ''),
+              texte: epuise ? 'epuise' : formaterStock(restant, article),
+            })
+            : creer('div', { classe: 'stock sans-stock', texte: 'a la demande' }),
           boutonChoisir ?? creer('span'),
         ]),
       ]));
@@ -255,6 +293,8 @@ const Vente = {
   },
 
   restantStock(article) {
+    // Sans suivi de stock, rien ne limite la vente : le plat se prepare.
+    if (article.suiviStock === false) return Number.MAX_SAFE_INTEGER;
     return article.stock - this.stockReserve(article);
   },
 
