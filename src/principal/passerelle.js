@@ -56,6 +56,18 @@ contextBridge.exposeInMainWorld('caisse', {
     sousLeSeuil: appeler('articles:sousLeSeuil'),
     categories: appeler('articles:categories'),
   },
+  notes: {
+    lister: appeler('notes:lister'),
+    lire: appeler('notes:lire'),
+    enCours: appeler('notes:enCours'),
+    ouvrir: appeler('notes:ouvrir'),
+    ajouterLigne: appeler('notes:ajouterLigne'),
+    changerQuantite: appeler('notes:changerQuantite'),
+    renommer: appeler('notes:renommer'),
+    scinder: appeler('notes:scinder'),
+    encaisser: appeler('notes:encaisser'),
+    annuler: appeler('notes:annuler'),
+  },
   stock: {
     mouvement: appeler('stock:mouvement'),
     lister: appeler('stock:lister'),

@@ -5377,3 +5377,71 @@ body.menu-reduit .pied-laterale button {
 body[data-activite="restaurant"] #champ-recherche::placeholder { color: var(--texte-doux); }
 body[data-activite="restaurant"] .colonne-articles th.code-barres,
 body[data-activite="restaurant"] .code-barres { display: none; }
+
+/* --- Notes de table ------------------------------------------------------- */
+
+.bandeau-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--bord);
+}
+
+.onglets-notes { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.onglet-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onglet-note:hover { border-color: var(--accent); }
+
+.onglet-note.actif {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0b7f4d, #20b878);
+  color: #ffffff;
+}
+
+.onglet-note .total-note { font-size: 11.5px; opacity: 0.85; }
+.onglet-note.ajout { border-style: dashed; font-weight: 800; }
+
+.actions-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.repere-note {
+  margin-right: auto;
+  font-size: 11.5px;
+  color: var(--texte-doux);
+  letter-spacing: 0.02em;
+}
+
+.mini-action.danger {
+  border-color: rgba(229, 72, 77, 0.45);
+  background: rgba(229, 72, 77, 0.12);
+}
+
+.ligne-separation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bord);
+  font-size: 13px;
+}
+
+.ligne-separation input { width: 80px; }

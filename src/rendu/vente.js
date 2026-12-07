@@ -12,6 +12,9 @@ const Vente = {
   articlesTrouves: [],
   familleActive: null,
   totaux: null,
+  // Notes de table : null = vente directe au comptoir.
+  noteActive: null,
+  notesOuvertes: [],
 
   initialiser() {
     $('#champ-recherche').addEventListener('input', (e) => this.rechercher(e.target.value));
@@ -62,7 +65,260 @@ const Vente = {
       sur: { click: () => this.ouvrirCaisseRapide() },
     }));
     if (this.caisseOuverte) $('#champ-recherche').focus();
+    await this.chargerNotes();
     await this.rechercher('');
+  },
+
+  /* --- Notes de table -------------------------------------------------------
+     Une note est une ardoise ouverte au nom d'une table. Chaque ajout part
+     aussitot en base : si le poste s'eteint, la table n'est pas perdue, et un
+     autre poste du reseau voit la meme commande. Rien n'est vendu ni sorti du
+     stock avant l'encaissement. */
+
+  modeRestaurant() {
+    return document.body.dataset.activite === 'restaurant';
+  },
+
+  async chargerNotes() {
+    const bandeau = $('#bandeau-notes');
+    if (!bandeau) return;
+    if (!this.modeRestaurant()) {
+      bandeau.hidden = true;
+      this.notesOuvertes = [];
+      this.noteActive = null;
+      return;
+    }
+    bandeau.hidden = false;
+    try {
+      this.notesOuvertes = await appeler(window.caisse.notes.lister({ statut: 'ouverte' }));
+    } catch (_erreur) {
+      this.notesOuvertes = [];
+    }
+    if (this.noteActive) {
+      const encore = this.notesOuvertes.find((n) => n.id === this.noteActive.id);
+      if (encore) this.noteActive = encore;
+      else this.quitterNote({ silencieux: true });
+    }
+    this.afficherBandeauNotes();
+  },
+
+  afficherBandeauNotes() {
+    const bandeau = $('#bandeau-notes');
+    if (!bandeau || bandeau.hidden) return;
+    vider(bandeau);
+
+    const onglets = creer('div', { classe: 'onglets-notes' });
+    onglets.append(creer('button', {
+      classe: 'onglet-note' + (this.noteActive ? '' : ' actif'),
+      texte: 'Comptoir',
+      attributs: { type: 'button', title: 'Vente directe, payee tout de suite' },
+      sur: { click: () => this.quitterNote() },
+    }));
+    for (const note of this.notesOuvertes) {
+      onglets.append(creer('button', {
+        classe: 'onglet-note' + (this.noteActive?.id === note.id ? ' actif' : ''),
+        attributs: { type: 'button' },
+        sur: { click: () => this.ouvrirNote(note.id) },
+      }, [
+        creer('span', { classe: 'nom-note', texte: note.libelle }),
+        creer('span', { classe: 'total-note', texte: formater(note.totalTtc) }),
+      ]));
+    }
+    onglets.append(creer('button', {
+      classe: 'onglet-note ajout', texte: '+ Table',
+      attributs: { type: 'button', title: 'Ouvrir une nouvelle table' },
+      sur: { click: () => this.nouvelleNote() },
+    }));
+    bandeau.append(onglets);
+
+    if (this.noteActive) {
+      bandeau.append(creer('div', { classe: 'actions-note' }, [
+        creer('span', { classe: 'repere-note', texte: this.noteActive.numero + ' - ' + this.noteActive.libelle }),
+        creer('button', { classe: 'mini-action', texte: 'Changer de table', attributs: { type: 'button' }, sur: { click: () => this.deplacerNote() } }),
+        creer('button', { classe: 'mini-action', texte: 'Separer l addition', attributs: { type: 'button' }, sur: { click: () => this.separerNote() } }),
+        creer('button', { classe: 'mini-action danger', texte: 'Abandonner', attributs: { type: 'button' }, sur: { click: () => this.abandonnerNote() } }),
+      ]));
+    }
+  },
+
+  /** Demande un nom de table et rend la saisie, ou null. */
+  demanderLibelle(titre, valeurInitiale = '') {
+    return ouvrirBoite((fermer) => {
+      const champ = creer('input', {
+        attributs: { type: 'text', maxlength: '40', placeholder: 'Table 4, Terrasse 2, A emporter...', value: valeurInitiale },
+      });
+      const erreur = creer('p', { classe: 'message erreur' });
+      const valider = () => {
+        const valeur = champ.value.trim();
+        if (!valeur) return afficherMessage(erreur, 'Donnez un nom a la note.');
+        fermer(valeur);
+      };
+      const formulaire = creer('form', { sur: { submit: (e) => { e.preventDefault(); valider(); } } }, [
+        creer('h3', { texte: titre }),
+        erreur,
+        creer('label', { texte: 'Nom de la table' }, [champ]),
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
+          creer('button', { classe: 'bouton', texte: 'Valider', attributs: { type: 'submit' } }),
+        ]),
+      ]);
+      return formulaire;
+    });
+  },
+
+  async nouvelleNote() {
+    const libelle = await this.demanderLibelle('Ouvrir une table');
+    if (!libelle) return;
+    try {
+      const note = await appeler(window.caisse.notes.ouvrir({ libelle }));
+      await this.chargerNotes();
+      await this.ouvrirNote(note.id);
+      annoncer(note.libelle + ' ouverte.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
+  },
+
+  async ouvrirNote(id) {
+    try {
+      this.noteActive = await appeler(window.caisse.notes.lire({ id }));
+    } catch (erreur) {
+      return annoncer(erreur.message, 'erreur');
+    }
+    this.clientCredit = null;
+    this.chargerPanierDepuisNote();
+    this.afficherBandeauNotes();
+    $('#champ-recherche').focus();
+  },
+
+  quitterNote({ silencieux = false } = {}) {
+    this.noteActive = null;
+    this.panier = [];
+    this.afficherPanier();
+    this.afficherBandeauNotes();
+    if (!silencieux) $('#champ-recherche').focus();
+  },
+
+  /** Le panier affiche n'est que le reflet de la note rangee en base. */
+  chargerPanierDepuisNote() {
+    this.panier = (this.noteActive?.lignes ?? []).map((l) => ({
+      cle: 'note-' + l.id,
+      ligneNoteId: l.id,
+      reference: l.reference,
+      designation: l.designation,
+      prixUnitaire: l.prixUnitaire,
+      tauxTva: l.tauxTva,
+      quantite: l.quantite,
+      uniteVente: l.uniteVente,
+      facteurStock: l.facteurStock,
+      piecesParCarton: l.facteurStock,
+      remisePourcent: l.remisePourcent,
+      // Le stock reel est verifie en base a l'encaissement.
+      stock: Number.MAX_SAFE_INTEGER,
+    }));
+    this.afficherPanier();
+  },
+
+  async rafraichirNote() {
+    if (!this.noteActive) return;
+    this.noteActive = await appeler(window.caisse.notes.lire({ id: this.noteActive.id }));
+    this.chargerPanierDepuisNote();
+    await this.chargerNotes();
+  },
+
+  async deplacerNote() {
+    if (!this.noteActive) return;
+    const libelle = await this.demanderLibelle('Changer de table', this.noteActive.libelle);
+    if (!libelle) return;
+    try {
+      await appeler(window.caisse.notes.renommer({ id: this.noteActive.id, libelle }));
+      await this.rafraichirNote();
+      annoncer('Note deplacee vers ' + libelle + '.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
+  },
+
+  async separerNote() {
+    if (!this.noteActive || this.noteActive.lignes.length === 0) {
+      return annoncer('Cette note est vide.', 'avertissement');
+    }
+    const note = this.noteActive;
+    const choix = await ouvrirBoite((fermer) => {
+      const erreur = creer('p', { classe: 'message erreur' });
+      const nom = creer('input', { attributs: { type: 'text', maxlength: '40', value: note.libelle + ' bis' } });
+      const champs = new Map();
+      const lignes = note.lignes.map((l) => {
+        const entree = creer('input', {
+          attributs: { type: 'number', min: '0', step: '1', max: String(l.quantite), value: '0' },
+        });
+        champs.set(l.id, entree);
+        return creer('div', { classe: 'ligne-separation' }, [
+          creer('span', { texte: l.designation + '  (' + l.quantite + ')' }),
+          entree,
+        ]);
+      });
+      return creer('form', { sur: { submit: (e) => {
+        e.preventDefault();
+        const parts = [...champs.entries()]
+          .map(([ligneId, entree]) => ({ ligneId, quantite: Number(entree.value) || 0 }))
+          .filter((p) => p.quantite > 0);
+        if (parts.length === 0) return afficherMessage(erreur, 'Choisissez au moins un article a separer.');
+        if (!nom.value.trim()) return afficherMessage(erreur, 'Donnez un nom a la nouvelle note.');
+        fermer({ libelle: nom.value.trim(), parts });
+      } } }, [
+        creer('h3', { texte: 'Separer l addition de ' + note.libelle }),
+        erreur,
+        creer('p', { classe: 'aide', texte: 'Indiquez ce qui part sur la nouvelle note. Le reste demeure sur la table.' }),
+        creer('label', { texte: 'Nom de la nouvelle note' }, [nom]),
+        ...lignes,
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
+          creer('button', { classe: 'bouton', texte: 'Separer', attributs: { type: 'submit' } }),
+        ]),
+      ]);
+    });
+    if (!choix) return;
+    try {
+      const resultat = await appeler(window.caisse.notes.scinder({ id: note.id, ...choix }));
+      await this.chargerNotes();
+      await this.ouvrirNote(resultat.nouvelle.id);
+      annoncer(resultat.nouvelle.libelle + ' : ' + formater(resultat.nouvelle.totalTtc) + ' a encaisser.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
+  },
+
+  async abandonnerNote() {
+    if (!this.noteActive) return;
+    const note = this.noteActive;
+    const motif = await ouvrirBoite((fermer) => {
+      const champ = creer('input', { attributs: { type: 'text', placeholder: 'Client parti, erreur de saisie...' } });
+      const erreur = creer('p', { classe: 'message erreur' });
+      return creer('form', { sur: { submit: (e) => {
+        e.preventDefault();
+        if (!champ.value.trim()) return afficherMessage(erreur, 'Le motif est obligatoire : il reste a l historique.');
+        fermer(champ.value.trim());
+      } } }, [
+        creer('h3', { texte: 'Abandonner ' + note.libelle + ' ?' }),
+        erreur,
+        creer('p', { texte: 'La note est conservee a l historique avec son motif. Rien n a ete vendu.' }),
+        creer('label', { texte: 'Motif' }, [champ]),
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton discret', texte: 'Revenir', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
+          creer('button', { classe: 'bouton danger', texte: 'Abandonner', attributs: { type: 'submit' } }),
+        ]),
+      ]);
+    });
+    if (!motif) return;
+    try {
+      await appeler(window.caisse.notes.annuler({ id: note.id, motif }));
+      this.quitterNote({ silencieux: true });
+      await this.chargerNotes();
+      annoncer(note.libelle + ' abandonnee.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
   },
 
   async actualiserCaisse() {
@@ -503,6 +759,12 @@ const Vente = {
       );
     }
 
+    // Table ouverte : la commande part en base tout de suite.
+    if (this.noteActive) {
+      this.ajouterSurNote(article, uniteVente, qte, options);
+      return;
+    }
+
     const cle = this.clePanier(article.reference, uniteVente);
     const ligne = this.panier.find((l) => l.cle === cle);
     if (ligne) {
@@ -533,9 +795,43 @@ const Vente = {
     }
   },
 
+  async ajouterSurNote(article, uniteVente, quantite, options = {}) {
+    try {
+      this.noteActive = await appeler(window.caisse.notes.ajouterLigne({
+        id: this.noteActive.id,
+        reference: article.reference,
+        quantite,
+        uniteVente,
+      }));
+      this.chargerPanierDepuisNote();
+      await this.chargerNotes();
+      if (!options.silencieux) {
+        annoncer(article.designation + '  ' + quantite + ' ' + libelleUnite(uniteVente, quantite) +
+          ' sur ' + this.noteActive.libelle);
+      }
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
+  },
+
+  async changerQuantiteNote(ligne, nouvelle) {
+    try {
+      this.noteActive = await appeler(window.caisse.notes.changerQuantite({
+        id: this.noteActive.id,
+        ligneId: ligne.ligneNoteId,
+        quantite: Math.max(0, nouvelle),
+      }));
+      this.chargerPanierDepuisNote();
+      await this.chargerNotes();
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
+  },
+
   changerQuantite(cle, ecart) {
     const ligne = this.panier.find((l) => l.cle === cle);
     if (!ligne) return;
+    if (this.noteActive) return this.changerQuantiteNote(ligne, ligne.quantite + ecart);
     const nouvelle = ligne.quantite + ecart;
     if (nouvelle <= 0) return this.retirer(cle);
     const reserveAutres = this.panier
@@ -550,6 +846,11 @@ const Vente = {
   },
 
   retirer(cle) {
+    if (this.noteActive) {
+      const ligne = this.panier.find((l) => l.cle === cle);
+      if (ligne) this.changerQuantiteNote(ligne, 0);
+      return;
+    }
     this.panier = this.panier.filter((l) => l.cle !== cle);
     this.afficherPanier();
     this.afficherResultats();
@@ -643,7 +944,8 @@ const Vente = {
         ? 'Ouvrir la caisse avant encaissement'
         : manqueClient
           ? 'Choisir le client credit'
-          : 'Encaisser ' + formater(total) + '  (F2)';
+          : (this.noteActive ? 'Encaisser ' + this.noteActive.libelle + ' : ' : 'Encaisser ') +
+            formater(total) + '  (F2)';
     this.rafraichirRendu();
   },
 
@@ -700,22 +1002,32 @@ const Vente = {
     bouton.disabled = true;
 
     try {
-      const vente = await appeler(window.caisse.ventes.enregistrer({
-        lignes: this.panier.map((l) => ({
-          reference: l.reference,
-          quantite: l.quantite,
-          uniteVente: l.uniteVente,
-          remisePourcent: l.remisePourcent,
-        })),
+      const commande = {
         remiseGlobalePourcent: Number($('#remise-globale').value) || 0,
         clientId: this.mode === 'credit' ? this.clientCredit.id : null,
         paiement: {
           mode: this.mode,
           montantRecu: this.mode === 'especes' ? Number($('#montant-recu').value) || undefined : undefined,
         },
-      }));
+      };
 
+      // Une table se solde par le meme chemin qu'une vente directe : c'est ici
+      // seulement que le stock sort et que la caisse encaisse.
+      const vente = this.noteActive
+        ? (await appeler(window.caisse.notes.encaisser({ id: this.noteActive.id, ...commande }))).vente
+        : await appeler(window.caisse.ventes.enregistrer({
+          ...commande,
+          lignes: this.panier.map((l) => ({
+            reference: l.reference,
+            quantite: l.quantite,
+            uniteVente: l.uniteVente,
+            remisePourcent: l.remisePourcent,
+          })),
+        }));
+
+      this.noteActive = null;
       this.reinitialiser();
+      await this.chargerNotes();
       await this.rechercher($('#champ-recherche').value);
       await this.afficherTicket(vente);
     } catch (erreur) {

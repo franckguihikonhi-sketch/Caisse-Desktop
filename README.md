@@ -465,6 +465,32 @@ Aucun mouvement de stock n'est ecrit pour ces articles.
 Grillades, Plats du jour). Le poste de vente affiche alors des onglets pour
 retrouver un produit sans rien scanner.
 
+## Notes de table (restaurant, bar)
+
+En mode restaurant, le poste de vente affiche un bandeau de tables au-dessus du
+panier : **Comptoir**, les tables ouvertes avec leur total, et **+ Table**.
+
+Une note est une ardoise, pas une vente. Tant qu'elle n'est pas encaissee, la
+caisse ne bouge pas, le stock ne sort pas et le chiffre d'affaires ne compte
+rien. Chaque ajout est ecrit en base aussitot : si le poste s'eteint, la table
+est intacte, et un autre poste du reseau voit la meme commande.
+
+| Geste | Effet |
+| --- | --- |
+| **+ Table** | Ouvre une note (Table 4, Terrasse 2, A emporter). Une table deja occupee ne peut pas etre ouverte deux fois. |
+| Toucher un article | L'ajoute a la table choisie ; deux tournees du meme article se regroupent. |
+| **Changer de table** | Deplace la commande, totaux conserves. |
+| **Separer l addition** | Les quantites choisies partent sur une nouvelle note, encaissee a part ; le reste demeure. |
+| **Abandonner** | Exige un motif ; la note reste a l'historique, rien n'a ete vendu. |
+| **Encaisser** | C'est ici et seulement ici que la vente existe, que le stock sort et que la caisse encaisse. |
+
+Le controle de stock a lieu a l'encaissement, comme pour une vente directe : on
+peut prendre la commande meme si le rayon doit encore etre rempli, mais une
+rupture refuse le paiement sans fermer la table.
+
+**Comptoir** reste disponible a tout moment pour une vente payee immediatement :
+les deux fonctionnent cote a cote.
+
 ## Photo des articles
 
 La fiche d'un article accepte une photo (PNG, JPEG ou WEBP). Elle est reduite a

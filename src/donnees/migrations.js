@@ -575,6 +575,45 @@ const MIGRATIONS = [
       ajouterColonneSiAbsente(base, 'articles', 'categorie', 'TEXT');
     },
   },
+  {
+    version: 17,
+    intitule: 'Notes de table : commandes ouvertes avant encaissement',
+    appliquer(base) {
+      base.exec(`
+        CREATE TABLE IF NOT EXISTS notes_table (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          numero TEXT NOT NULL UNIQUE,
+          libelle TEXT NOT NULL,
+          statut TEXT NOT NULL DEFAULT 'ouverte',
+          ouverte_le TEXT NOT NULL,
+          ouverte_par_id INTEGER REFERENCES utilisateurs (id),
+          fermee_le TEXT,
+          fermee_par_id INTEGER REFERENCES utilisateurs (id),
+          vente_id INTEGER REFERENCES ventes (id),
+          motif_annulation TEXT,
+          note TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_notes_table_statut ON notes_table (statut, ouverte_le);
+
+        CREATE TABLE IF NOT EXISTS lignes_note (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          note_id INTEGER NOT NULL REFERENCES notes_table (id) ON DELETE CASCADE,
+          article_id INTEGER REFERENCES articles (id),
+          reference TEXT NOT NULL,
+          designation TEXT NOT NULL,
+          prix_unitaire INTEGER NOT NULL,
+          quantite INTEGER NOT NULL,
+          unite_vente TEXT NOT NULL DEFAULT 'piece',
+          facteur_stock INTEGER NOT NULL DEFAULT 1,
+          taux_tva REAL NOT NULL DEFAULT 0,
+          remise_pourcent REAL NOT NULL DEFAULT 0,
+          ajoutee_le TEXT NOT NULL,
+          ajoutee_par_id INTEGER REFERENCES utilisateurs (id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_lignes_note_note ON lignes_note (note_id);
+      `);
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

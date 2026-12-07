@@ -5,6 +5,7 @@ const { ipcMain } = require('electron');
 const base = require('../donnees/base');
 const utilisateurs = require('../donnees/utilisateurs');
 const articles = require('../donnees/articles');
+const notes = require('../donnees/notes');
 const ventes = require('../donnees/ventes');
 const clients = require('../donnees/clients');
 const fournisseurs = require('../donnees/fournisseurs');
@@ -234,6 +235,28 @@ function enregistrerCanaux(bd, session) {
   repondre('ventes:retours', (options) => ventes.listerRetours(bd, options ?? {}), droit(P.VENTE_RETOUR));
   repondre('ventes:annulerRetour', ({ id, motif }) => ventes.annulerRetour(bd, id, motif, session.utilisateur.id), droit(P.VENTE_RETOUR,
     (a, r) => ({ action: 'annulation', entite: 'retour_client', entiteId: a.id, resume: r.numero + ' annule - ' + (a.motif || '') })));
+
+  // --- Notes de table (restaurant, bar) --------------------------------------
+  repondre('notes:lister', (options) => notes.lister(bd, options ?? {}), droit(P.VENTE_ENCAISSER));
+  repondre('notes:lire', ({ id }) => notes.lire(bd, id), droit(P.VENTE_ENCAISSER));
+  repondre('notes:enCours', () => notes.enCours(bd), droit(P.VENTE_ENCAISSER));
+  repondre('notes:ouvrir', (donnees) =>
+    notes.ouvrir(bd, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
+      (_a, r) => ({ action: 'creation', entite: 'note_table', entiteId: r.id, resume: r.numero + ' - ' + r.libelle })));
+  repondre('notes:ajouterLigne', ({ id, ...ligne }) =>
+    notes.ajouterLigne(bd, id, { ...ligne, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER));
+  repondre('notes:changerQuantite', ({ id, ligneId, quantite }) =>
+    notes.changerQuantite(bd, id, ligneId, quantite), droit(P.VENTE_ENCAISSER));
+  repondre('notes:renommer', ({ id, libelle }) => notes.renommer(bd, id, libelle), droit(P.VENTE_ENCAISSER,
+    (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.id, resume: r.numero + ' deplacee vers ' + r.libelle })));
+  repondre('notes:scinder', ({ id, libelle, parts }) =>
+    notes.scinder(bd, id, { libelle, parts, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
+      (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.nouvelle.id, resume: 'Addition separee : ' + r.nouvelle.libelle + ' - ' + r.nouvelle.totalTtc + ' F' })));
+  repondre('notes:encaisser', ({ id, ...donnees }) =>
+    notes.encaisser(bd, id, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
+      (_a, r) => ({ action: 'creation', entite: 'vente', entiteId: r.vente.id, resume: r.vente.numero + ' - ' + r.note.libelle + ' - ' + r.vente.panier.totalTtc + ' F' })));
+  repondre('notes:annuler', ({ id, motif }) => notes.annuler(bd, id, motif, session.utilisateur.id), droit(P.VENTE_ANNULER,
+    (a, r) => ({ action: 'annulation', entite: 'note_table', entiteId: r.id, resume: r.numero + ' abandonnee - ' + (a.motif || '') })));
 
   // --- Utilisateurs ----------------------------------------------------------
   repondre('utilisateurs:roles', () => utilisateurs.rolesDisponibles(), droit(P.UTILISATEURS_GERER));
