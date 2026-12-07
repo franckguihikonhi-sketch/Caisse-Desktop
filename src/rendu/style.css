@@ -5610,3 +5610,94 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 .signature-concepteur b { display: block; color: var(--texte); font-size: 12.5px; }
 .signature-concepteur span { display: block; margin-top: 2px; }
 .signature-concepteur small { display: block; margin-top: 6px; opacity: 0.65; font-size: 10.5px; }
+
+/* ---------------------------------------------------------------------------
+   Vignettes d'articles : reglage final
+   1. La photo est ce qui permet de reconnaitre un produit sans lire :
+      on la passe de 38 a 58 px.
+   2. Les etiquettes etaient coupees en plein milieu d'un mot
+      ("1 carton = 6 pi") : un span en ligne ignore text-overflow. On les
+      passe en inline-block bornes, et elles se replient sur deux lignes
+      plutot que d'etre tranchees.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .article {
+  grid-template-columns: 58px minmax(0, 1fr) minmax(168px, 240px);
+  gap: 12px;
+  min-height: 74px;
+  padding: 9px 12px 9px 14px;
+}
+
+#vue-vente .article-vignette {
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  font-size: 16px;
+  box-shadow: 0 5px 13px rgba(11, 127, 77, 0.16);
+}
+
+#vue-vente .article-vignette.avec-photo { border: 1px solid #dbe9e1; }
+
+/* La photo remplit la vignette sans deformer le produit. */
+#vue-vente .article-vignette.avec-photo .photo-article {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+  background: #ffffff;
+}
+
+#vue-vente .article-infos { overflow: visible; }
+
+#vue-vente .article .designation {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+
+#vue-vente .article-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Un span en ligne ne sait pas tronquer : il faut inline-block + largeur bornee. */
+#vue-vente .article .conditionnement-vente,
+#vue-vente .article-tags > * {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* La colonne de droite ne depasse jamais sa part : ellipse, pas debordement. */
+#vue-vente .article-droite > * { max-width: 100%; }
+
+#vue-vente .article .prix-principal > span { display: none; }
+#vue-vente .article .prix-principal strong { font-size: 18px; }
+#vue-vente .article .prix-principal em { font-size: 10.5px; }
+
+#vue-vente .article .mini-action,
+#vue-vente .article-droite .mini-action {
+  width: 100%;
+  text-align: center;
+}
+
+/* Ecran etroit : la colonne des prix passe sous le nom, rien n'est rogne. */
+@media (max-width: 1180px) {
+  #vue-vente .article {
+    grid-template-columns: 58px minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  #vue-vente .article-droite {
+    grid-column: 2 / -1;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  #vue-vente .article-droite > * { max-width: none; }
+  #vue-vente .article .prix-principal { width: auto; }
+  #vue-vente .article .mini-action { width: auto; }
+}
