@@ -494,36 +494,39 @@ const Vente = {
       if (boutonChoisir && epuise) boutonChoisir.disabled = true;
 
       zone.append(creer('div', {
-        classe: 'article' + (epuise ? ' epuise' : '') + (article.venteCarton ? ' conditionne' : ''),
+        classe: 'article fiche' + (epuise ? ' epuise' : '') + (article.venteCarton ? ' conditionne' : ''),
         sur: { click: () => (epuise ? null : this.choisirQuantites(article)) },
       }, [
-        // Le nom tient l'entete de la carte, sur toute la largeur : c'est la
-        // premiere chose qu'on lit, et il s'ecrit en entier.
-        creer('div', { classe: 'article-entete' }, [
-          creer('div', { classe: 'designation', texte: article.designation, attributs: { title: article.designation } }),
-        ]),
+        // Modele de fiche produit : la photo tient toute la hauteur a gauche,
+        // le nom coiffe la fiche en bandeau, les chiffres se lisent dessous.
         this.vignetteArticle(article),
-        creer('div', { classe: 'article-infos' }, [
-          creer('div', { classe: 'article-tags' }, this.etiquettesArticle(article)),
-        ]),
-        creer('div', { classe: 'article-droite' }, [
-          creer('div', { classe: 'prix montant prix-principal' }, [
-            creer('span', { texte: 'Prix vente' }),
-            creer('strong', { texte: formater(article.prixUnitaire) }),
-            creer('em', { texte: '/ piece' }),
+        creer('div', { classe: 'article-corps' }, [
+          creer('div', { classe: 'article-entete' }, [
+            creer('div', { classe: 'designation', texte: article.designation, attributs: { title: article.designation } }),
           ]),
-          article.venteCarton ? creer('div', {
-            classe: 'prix-carton montant',
-            texte: formater(prixUnite(article, 'carton')) + ' / carton',
-          }) : creer('span'),
-          this.affichagePrixAchat(article),
-          suitStock
-            ? creer('div', {
-              classe: 'stock' + (restant > 0 && restant <= article.seuilAlerte ? ' bas' : ''),
-              texte: epuise ? 'epuise' : formaterStock(restant, article),
-            })
-            : creer('div', { classe: 'stock sans-stock', texte: 'a la demande' }),
-          boutonChoisir ?? creer('span'),
+          creer('div', { classe: 'article-chiffres' }, [
+            creer('div', { classe: 'ligne-vente' }, [
+              creer('div', { classe: 'prix montant prix-principal' }, [
+                creer('strong', { texte: formater(article.prixUnitaire) }),
+                creer('em', { texte: '/ piece' }),
+              ]),
+              ...(article.venteCarton ? [creer('div', {
+                classe: 'prix-carton montant',
+                texte: formater(prixUnite(article, 'carton')) + ' / carton',
+              })] : []),
+            ]),
+            this.affichagePrixAchat(article),
+            creer('div', { classe: 'ligne-etat' }, [
+              ...this.etiquettesArticle(article),
+              suitStock
+                ? creer('div', {
+                  classe: 'stock' + (epuise ? ' epuise' : (restant > 0 && restant <= article.seuilAlerte ? ' bas' : '')),
+                  texte: epuise ? 'Epuise' : formaterStock(restant, article),
+                })
+                : creer('div', { classe: 'stock sans-stock', texte: 'a la demande' }),
+            ]),
+            ...(boutonChoisir ? [boutonChoisir] : []),
+          ]),
         ]),
       ]));
     }

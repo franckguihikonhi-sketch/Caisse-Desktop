@@ -5822,3 +5822,195 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 }
 
 #vue-vente .article-infos { align-self: center; }
+
+/* ---------------------------------------------------------------------------
+   Modele « fiche produit »
+   Photo pleine hauteur a gauche, bandeau vert portant le nom en entier,
+   chiffres alignes dessous. C'est la mise en page d'une etiquette de rayon :
+   on reconnait le produit a l'image, on lit le prix sans chercher.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .article.fiche {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #cfe3d6;
+  border-left: 5px solid var(--ui-orange, #f58220);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+/* La photo : pleine hauteur, produit entier, jamais rogne. */
+#vue-vente .article.fiche .article-vignette {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 118px;
+  padding: 6px;
+  border: 0;
+  border-right: 1px solid #e3efe8;
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+#vue-vente .article.fiche .article-vignette:not(.avec-photo) {
+  background: linear-gradient(135deg, #f58220, #0b7f4d);
+  color: #ffffff;
+  font-size: 26px;
+}
+
+#vue-vente .article.fiche .photo-article {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  object-fit: contain;
+}
+
+#vue-vente .article.fiche .article-corps {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #f2f8f3;
+}
+
+/* Bandeau du nom : fond vert fonce, texte blanc, nom complet. */
+#vue-vente .article.fiche .article-entete {
+  margin: 0;
+  padding: 7px 12px;
+  border: 0;
+  background: #14532d;
+}
+
+#vue-vente .article.fiche .article-entete .designation {
+  margin: 0;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#vue-vente .article.fiche .article-chiffres {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: center;
+  padding: 9px 12px 10px;
+  text-align: center;
+}
+
+/* Prix de vente : piece et carton cote a cote, en gras, c'est la ligne du
+   caissier. */
+#vue-vente .article.fiche .ligne-vente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: baseline;
+  justify-content: center;
+}
+
+#vue-vente .article.fiche .prix-principal {
+  width: auto;
+  padding: 0;
+  background: none;
+  color: #14532d;
+  gap: 4px;
+}
+
+#vue-vente .article.fiche .prix-principal strong { font-size: 19px; font-weight: 900; }
+#vue-vente .article.fiche .prix-principal em { font-size: 12.5px; font-style: normal; font-weight: 700; }
+
+#vue-vente .article.fiche .prix-carton {
+  padding: 0;
+  background: none;
+  color: #14532d;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Prix d'achat : la marge du patron, lisible mais plus discrete. */
+#vue-vente .article.fiche .prix-achats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  max-width: none;
+}
+
+#vue-vente .article.fiche .prix-achat,
+#vue-vente .article.fiche .prix-achat.carton {
+  max-width: none;
+  padding: 0;
+  background: none;
+  color: #1f6d45;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: normal;
+}
+
+#vue-vente .article.fiche .prix-achat.indisponible { color: #9aa79f; font-weight: 600; }
+
+#vue-vente .article.fiche .ligne-etat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+#vue-vente .article.fiche .conditionnement-vente {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e4f1e8;
+  color: #1f6d45;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#vue-vente .article.fiche .stock {
+  padding: 0;
+  background: none;
+  color: #1f6d45;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* Rupture : ecrit en rouge, impossible a manquer. */
+#vue-vente .article.fiche .stock.epuise { color: #c01818; }
+#vue-vente .article.fiche .stock.bas { color: #b45309; }
+#vue-vente .article.fiche .stock.sans-stock { color: #6b7a71; font-weight: 600; }
+
+#vue-vente .article.fiche .mini-action {
+  width: 100%;
+  margin-top: 2px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  text-align: center;
+  white-space: normal;
+}
+
+#vue-vente .article.fiche.epuise { opacity: 1; background: #fbfdfb; }
+#vue-vente .article.fiche.epuise .article-entete { background: #4b5b51; }
+
+#vue-vente .article.fiche:hover,
+#vue-vente .article.fiche.survole {
+  border-color: #f58220;
+  box-shadow: 0 6px 16px rgba(11, 127, 77, 0.14);
+}
+
+@media (max-width: 860px) {
+  #vue-vente .article.fiche { grid-template-columns: 88px minmax(0, 1fr); }
+  #vue-vente .article.fiche .article-vignette { min-height: 100px; }
+  #vue-vente .article.fiche .article-entete .designation { font-size: 14.5px; }
+}
