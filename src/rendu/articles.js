@@ -336,7 +336,7 @@ const Articles = {
         seuil.bloc.hidden = !suit;
       };
       suivi.addEventListener('change', refletSuivi);
-      const pieces = champ('piecesParCarton', motPiece(2, { majuscule: true }) + ' par carton (1 si vente a la ' + motPiece() + ')', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
+      const pieces = champ('piecesParCarton', motPiece(2, { majuscule: true }) + ' par carton (1 si vente a l unite)', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
       const codeCarton = champ('codeBarresCarton', 'Code-barres carton (facultatif)', {
         type: 'text', inputmode: 'numeric', autocomplete: 'off',
         placeholder: 'code du carton complet',

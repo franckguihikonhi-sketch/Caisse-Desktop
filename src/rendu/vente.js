@@ -550,9 +550,9 @@ const Vente = {
   etiquettesArticle(article) {
     const parCarton = piecesParCarton(article);
     const vendCarton = article.venteCarton && parCarton > 1;
-    const libelle = vendCarton
-      ? '1 carton = ' + parCarton + ' ' + motPiece(parCarton)
-      : 'Vente a la ' + motPiece();
+    // « Vente a la plat » ne se dit pas : au maquis on vend a l'assiette.
+    const seul = estRestaurant() ? 'Vente a l assiette' : 'Vente a la piece';
+    const libelle = vendCarton ? '1 carton = ' + parCarton + ' ' + motPiece(parCarton) : seul;
     return [creer('span', { classe: 'conditionnement-vente' + (vendCarton ? ' ratio' : ''), texte: libelle })];
   },
 
@@ -685,7 +685,7 @@ const Vente = {
           return afficherMessage(message, 'Les quantites doivent etre des entiers.');
         }
         if (!ventePiece && v.pieces > 0) {
-          return afficherMessage(message, 'Cet article ne se vend pas a la ' + motPiece() + '.');
+          return afficherMessage(message, 'Cet article ne se vend pas a l unite.');
         }
         if (v.cartons === 0 && v.pieces === 0) {
           return afficherMessage(message, 'Choisissez au moins une quantite.');
@@ -765,7 +765,7 @@ const Vente = {
       return annoncer(article.designation + ' ne se vend pas en carton.', 'avertissement');
     }
     if (nbPieces > 0 && article.ventePiece === false) {
-      return annoncer(article.designation + ' ne se vend pas a la ' + motPiece() + '.', 'avertissement');
+      return annoncer(article.designation + ' ne se vend pas a l unite.', 'avertissement');
     }
     const sortie = nbCartons * facteurUnite(article, 'carton') + nbPieces;
     if (sortie <= 0) return null;
@@ -790,7 +790,7 @@ const Vente = {
       return annoncer(article.designation + ' ne se vend pas en carton.', 'avertissement');
     }
     if (uniteVente === 'piece' && article.ventePiece === false) {
-      return annoncer(article.designation + ' ne se vend pas a la ' + motPiece() + '.', 'avertissement');
+      return annoncer(article.designation + ' ne se vend pas a l unite.', 'avertissement');
     }
     const qte = Number(quantite) || 1;
     if (!Number.isInteger(qte) || qte <= 0) return annoncer('Quantite invalide.', 'erreur');

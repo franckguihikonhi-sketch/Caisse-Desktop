@@ -6492,3 +6492,71 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   z-index: 2;
   margin-bottom: 0;
 }
+
+/* ---------------------------------------------------------------------------
+   L'application tient dans la fenetre, et c'est l'interieur qui coulisse
+   « min-height: 100vh » laissait l'ecran grandir au-dela de la fenetre : la
+   page entiere defilait, entrainant le panier et le bouton Encaisser hors de
+   vue. On fixe la hauteur, et chaque zone defile chez elle.
+   --------------------------------------------------------------------------- */
+
+html, body { height: 100%; }
+
+body { overflow: hidden; }
+
+.ecran { min-height: 0; }
+
+#ecran-application {
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+}
+
+#ecran-application .zone {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.entete-zone { flex: 0 0 auto; }
+
+/* Les autres ecrans defilent chez eux plutot que dans la page. */
+#ecran-accueil,
+#ecran-connexion { height: 100vh; overflow-y: auto; }
+
+.vue.actif { min-height: 0; }
+
+/* Tout ecran qui n'organise pas lui-meme son defilement en recoit un. */
+#vue-tableauBord.actif,
+#vue-achats.actif,
+#vue-benefices.actif,
+#vue-stock.actif,
+#vue-articles.actif,
+#vue-clients.actif,
+#vue-fournisseurs.actif,
+#vue-journal.actif,
+#vue-audit.actif,
+#vue-utilisateurs.actif,
+#vue-fichier.actif,
+#vue-reglages.actif,
+#vue-aide.actif {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Onglet de famille retenu : il etait blanc sur blanc, donc illisible.
+   « Tout » avait purement disparu de la barre. */
+#vue-vente .onglet-famille.actif {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0b7f4d, #20b878);
+  color: #ffffff;
+}
+
+/* La barre des familles coulisse horizontalement quand il y en a beaucoup. */
+#vue-vente .familles-vente {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+#vue-vente .familles-vente .onglet-famille { flex: 0 0 auto; }
