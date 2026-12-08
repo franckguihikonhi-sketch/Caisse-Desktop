@@ -6014,3 +6014,68 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   #vue-vente .article.fiche .article-vignette { min-height: 100px; }
   #vue-vente .article.fiche .article-entete .designation { font-size: 14.5px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Ecran Fichier : les bases de donnees
+   --------------------------------------------------------------------------- */
+
+#vue-fichier .base-active {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+#vue-fichier .liste-bases {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+#vue-fichier .base-carte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--bord);
+  border-left: 4px solid var(--bord);
+  border-radius: 12px;
+}
+
+#vue-fichier .base-carte.active { border-left-color: #0b7f4d; }
+
+#vue-fichier .base-identite {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+#vue-fichier .base-identite strong { font-size: 15px; }
+
+/* Le chemin complet peut etre long : il s'enroule plutot que de deborder. */
+#vue-fichier .base-identite .aide {
+  margin: 0;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+#vue-fichier .base-etats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+#vue-fichier .base-etats .pastille.alerte {
+  background: #fde8e8;
+  color: #a51b1b;
+}
+
+#vue-fichier .base-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

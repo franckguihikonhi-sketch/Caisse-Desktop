@@ -13,6 +13,7 @@ const VUES = {
   fournisseurs: { titre: 'Fournisseurs', module: () => Fournisseurs },
   journal: { titre: 'Caisse et journal', module: () => Journal },
   audit: { titre: 'Historique et audit', module: () => Audit },
+  fichier: { titre: 'Fichier - bases de donnees', module: () => Fichier },
   reglages: { titre: 'Reglages', module: () => Reglages },
   aide: { titre: 'Guide utilisateur', module: () => Aide },
 };

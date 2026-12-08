@@ -94,3 +94,28 @@ test('une base sans nom prend le nom lisible de son fichier', () => {
   assert.equal(catalogue.nomParDefaut('/donnees/boutique-du-port.db'), 'boutique du port');
   assert.equal(catalogue.nomParDefaut(''), 'Base sans nom');
 });
+
+/* L'ecran Fichier doit rester accessible : un menu present mais non cable est
+   la panne la plus frustrante pour l'utilisateur. */
+
+test('l ecran Fichier est bien cable dans l interface', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'app.js'), 'utf8');
+  const passerelle = fs.readFileSync(path.join(__dirname, '..', 'src', 'principal', 'passerelle.js'), 'utf8');
+
+  assert.match(html, /data-vue="fichier"/, 'un bouton de navigation Fichier');
+  assert.match(html, /id="vue-fichier"/, 'la vue correspondante');
+  assert.match(html, /<script src="fichier\.js"><\/script>/, 'le script charge');
+  assert.match(app, /fichier: \{ titre:/, 'la vue declaree dans l aiguillage');
+  for (const canal of ['bases:lister', 'bases:nouvelle', 'bases:ouvrir', 'bases:basculer', 'bases:oublier']) {
+    assert.ok(passerelle.includes(canal), 'canal expose : ' + canal);
+  }
+});
+
+test('le menu Fichier du bureau propose creer et ouvrir', () => {
+  const principal = fs.readFileSync(path.join(__dirname, '..', 'src', 'principal', 'principal.js'), 'utf8');
+  assert.match(principal, /label: 'Fichier'/);
+  assert.match(principal, /Nouvelle base\.\.\./);
+  assert.match(principal, /Ouvrir une base\.\.\./);
+  assert.ok(!/autoHideMenuBar: true/.test(principal), 'la barre de menus doit rester visible');
+});

@@ -496,6 +496,9 @@ les deux fonctionnent cote a cote.
 
 ## Plusieurs bases de donnees : le menu Fichier
 
+On y accede de deux facons : l'onglet **Fichier** dans le menu de gauche du
+logiciel, et le menu **Fichier** de la barre de fenetre.
+
 Une seule installation peut tenir autant de bases que necessaire : un magasin
 et son depot, deux points de vente, un exercice archive, une base d'essai pour
 former un nouveau caissier. Chaque base est un fichier independant.
