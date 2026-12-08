@@ -17,6 +17,7 @@ const { exigerMotif } = require('../metier/motif-obligatoire');
 const ticketMetier = require('../metier/ticket');
 const notes = require('../donnees/notes');
 const serviceSalle = require('../metier/service-salle');
+const catalogueBases = require('./catalogue-bases');
 
 // L'utilisateur connecte est tenu ici, dans le processus principal. Le rendu ne
 // fait que l'afficher : il ne peut ni le fabriquer ni s'attribuer un role.
@@ -88,7 +89,7 @@ function creerFenetre() {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    autoHideMenuBar: true,
+    autoHideMenuBar: false,
     backgroundColor: '#0f1b2a',
     title: NOM_APPLICATION,
     webPreferences: {
@@ -99,7 +100,7 @@ function creerFenetre() {
     },
   });
 
-  fenetre.setMenuBarVisibility(false);
+  fenetre.setMenuBarVisibility(true);
   fenetre.once('ready-to-show', afficherFenetreSiPrete);
   fenetre.webContents.once('did-finish-load', afficherFenetreSiPrete);
   fenetre.loadFile(path.join(__dirname, '..', 'rendu', 'index.html'))
@@ -374,8 +375,247 @@ function canauxBaseDeDonnees() {
   }, { permission: P.BASE_GERER });
 }
 
+/* ---------------------------------------------------------------------------
+   Plusieurs bases de donnees
+   Une boutique peut en vouloir autant qu'elle le souhaite : un magasin et son
+   depot, deux points de vente, un exercice archive, une base d'essai pour
+   former un caissier. Chaque base est un fichier independant ; on passe de
+   l'une a l'autre par le menu Fichier, et le logiciel redemarre pour que rien
+   ne se melange entre deux bases.
+   --------------------------------------------------------------------------- */
+
+/** Dossier propose par defaut pour les bases creees par l'utilisateur. */
+function dossierBases() {
+  return path.join(app.getPath('documents'), NOM_APPLICATION, 'bases');
+}
+
+function cheminCatalogue() {
+  return catalogueBases.cheminCatalogue(app);
+}
+
+/** Le compte connecte a-t-il le droit de manipuler les bases ? */
+function exigerDroitBase() {
+  if (!session.utilisateur) {
+    throw new Error('Connectez-vous avant de changer de base.');
+  }
+  utilisateurs.exigerPermission(session.utilisateur, utilisateurs.PERMISSIONS.BASE_GERER);
+}
+
+/**
+ * Pointe la configuration vers une autre base puis redemarre.
+ * Le redemarrage n'est pas une facilite : il garantit que les migrations, les
+ * caches et la session repartent proprement sur la nouvelle base.
+ */
+function basculerVersBase({ chemin, nom }) {
+  const cible = path.resolve(chemin);
+  configurationBase.ecrireConfigurationDans(configurationBase.cheminConfiguration(app), {
+    mode: configurationBase.estCheminReseauWindows(cible) ? 'reseau' : 'local',
+    cheminBase: cible,
+    enregistreLe: new Date().toISOString(),
+  });
+  catalogueBases.inscrire(cheminCatalogue(), { chemin: cible, nom });
+  if (bd) {
+    consoliderBaseAvantCopie();
+    bd.close();
+    bd = null;
+  }
+  app.relaunch();
+  app.exit(0);
+}
+
+/** Cree un fichier de base vide, deja migre, pret a l'emploi. */
+function creerBase(chemin) {
+  fs.mkdirSync(path.dirname(chemin), { recursive: true });
+  const neuve = ouvrir(chemin, { reseau: configurationBase.estCheminReseauWindows(chemin) });
+  neuve.close();
+}
+
+async function actionNouvelleBase() {
+  exigerDroitBase();
+  const dossier = dossierBases();
+  fs.mkdirSync(dossier, { recursive: true });
+  const choix = await dialog.showSaveDialog(fenetre, {
+    title: 'Nouvelle base de donnees',
+    buttonLabel: 'Creer cette base',
+    defaultPath: catalogueBases.nomFichierDisponible(dossier, 'nouvelle base'),
+    filters: [{ name: 'Base Ivoire-Gestion', extensions: ['db'] }],
+    message: 'La nouvelle base est vide : vous y creerez votre compte administrateur au demarrage.',
+  });
+  if (choix.canceled || !choix.filePath) return { annule: true };
+
+  const cible = path.resolve(choix.filePath);
+  if (configurationBase.memeChemin(cible, baseActive.chemin)) {
+    throw new Error('Cette base est deja ouverte.');
+  }
+  if (fs.existsSync(cible)) {
+    throw new Error('Un fichier porte deja ce nom. Choisissez un autre nom de base.');
+  }
+
+  creerBase(cible);
+  audit.enregistrer(bd, {
+    utilisateur: session.utilisateur,
+    action: 'creation',
+    entite: 'base',
+    resume: 'Creation d une nouvelle base : ' + cible,
+    details: { chemin: cible },
+  });
+  basculerVersBase({ chemin: cible, nom: catalogueBases.nomParDefaut(cible) });
+  return { annule: false, chemin: cible, redemarrageNecessaire: true };
+}
+
+async function actionOuvrirBase() {
+  exigerDroitBase();
+  const choix = await dialog.showOpenDialog(fenetre, {
+    title: 'Ouvrir une base existante',
+    buttonLabel: 'Travailler dans cette base',
+    defaultPath: fs.existsSync(dossierBases()) ? dossierBases() : path.dirname(baseActive.chemin),
+    filters: [
+      { name: 'Bases Ivoire-Gestion', extensions: ['db', 'sqlite', 'sqlite3'] },
+      { name: 'Tous les fichiers', extensions: ['*'] },
+    ],
+    properties: ['openFile'],
+    message: 'Ivoire-Gestion redemarrera sur cette base. La base actuelle reste intacte.',
+  });
+  if (choix.canceled || choix.filePaths.length === 0) return { annule: true };
+
+  const cible = path.resolve(choix.filePaths[0]);
+  if (configurationBase.memeChemin(cible, baseActive.chemin)) {
+    throw new Error('Cette base est deja ouverte.');
+  }
+  // On verifie que le fichier s'ouvre vraiment avant de redemarrer dessus :
+  // mieux vaut un message clair maintenant qu'une caisse bloquee au demarrage.
+  try {
+    const controle = ouvrir(cible, { reseau: configurationBase.estCheminReseauWindows(cible) });
+    controle.close();
+  } catch (erreur) {
+    throw new Error("Ce fichier n'est pas une base Ivoire-Gestion exploitable : " + erreur.message);
+  }
+
+  audit.enregistrer(bd, {
+    utilisateur: session.utilisateur,
+    action: 'configuration',
+    entite: 'base',
+    resume: 'Ouverture d une autre base : ' + cible,
+    details: { chemin: cible },
+  });
+  basculerVersBase({ chemin: cible, nom: catalogueBases.nomParDefaut(cible) });
+  return { annule: false, chemin: cible, redemarrageNecessaire: true };
+}
+
+/** Une base recente choisie dans le menu. */
+async function actionBaseRecente(base) {
+  exigerDroitBase();
+  if (!fs.existsSync(base.chemin)) {
+    catalogueBases.oublier(cheminCatalogue(), base.chemin);
+    construireMenu();
+    throw new Error('Ce fichier de base a ete deplace ou supprime :\n' + base.chemin);
+  }
+  basculerVersBase({ chemin: base.chemin, nom: base.nom });
+}
+
+/** Signale proprement un refus plutot que de laisser le menu sans effet. */
+function executerAction(traitement) {
+  return () => {
+    Promise.resolve()
+      .then(traitement)
+      .catch((erreur) => dialog.showMessageBox(fenetre, {
+        type: 'warning',
+        title: 'Base de donnees',
+        message: erreur.message,
+        buttons: ['Fermer'],
+      }));
+  };
+}
+
+function construireMenu() {
+  const recentes = catalogueBases.lister(cheminCatalogue(), { cheminActif: baseActive?.chemin });
+  const elementsRecents = recentes.length === 0
+    ? [{ label: 'Aucune base enregistree', enabled: false }]
+    : recentes.map((base) => ({
+      label: (base.active ? '* ' : '') + base.nom + (base.existe ? '' : '  (introuvable)'),
+      enabled: !base.active,
+      toolTip: base.chemin,
+      click: executerAction(() => actionBaseRecente(base)),
+    }));
+
+  const menu = Menu.buildFromTemplate([
+    {
+      label: 'Fichier',
+      submenu: [
+        {
+          label: 'Nouvelle base...',
+          accelerator: 'CmdOrCtrl+N',
+          click: executerAction(actionNouvelleBase),
+        },
+        {
+          label: 'Ouvrir une base...',
+          accelerator: 'CmdOrCtrl+O',
+          click: executerAction(actionOuvrirBase),
+        },
+        { type: 'separator' },
+        { label: 'Bases recentes', submenu: elementsRecents },
+        { type: 'separator' },
+        {
+          label: 'Base ouverte : ' + (baseActive ? path.basename(baseActive.chemin) : 'aucune'),
+          enabled: false,
+        },
+        {
+          label: 'Ouvrir le dossier de la base',
+          click: executerAction(async () => {
+            if (baseActive) await shell.openPath(path.dirname(baseActive.chemin));
+          }),
+        },
+        { type: 'separator' },
+        { label: 'Quitter', accelerator: 'CmdOrCtrl+Q', role: 'quit' },
+      ],
+    },
+    {
+      label: 'Affichage',
+      submenu: [
+        { role: 'reload', label: 'Rafraichir' },
+        { role: 'resetZoom', label: 'Taille normale' },
+        { role: 'zoomIn', label: 'Agrandir' },
+        { role: 'zoomOut', label: 'Reduire' },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: 'Plein ecran' },
+      ],
+    },
+  ]);
+  Menu.setApplicationMenu(menu);
+  if (fenetre) fenetre.setMenuBarVisibility(true);
+}
+
+/** Les memes actions, accessibles depuis l'interface et pas seulement du menu. */
+function canauxCatalogueBases() {
+  const P = utilisateurs.PERMISSIONS;
+  repondreIpc('bases:lister', () => ({
+    active: configurationBase.decrireBase(baseActive),
+    dossier: dossierBases(),
+    bases: catalogueBases.lister(cheminCatalogue(), { cheminActif: baseActive.chemin }),
+  }), { permission: P.BASE_GERER });
+
+  repondreIpc('bases:nouvelle', () => actionNouvelleBase(), { permission: P.BASE_GERER });
+  repondreIpc('bases:ouvrir', () => actionOuvrirBase(), { permission: P.BASE_GERER });
+
+  repondreIpc('bases:basculer', ({ chemin, nom } = {}) => {
+    const base = catalogueBases.lister(cheminCatalogue())
+      .find((candidate) => catalogueBases.memeFichier(candidate.chemin, chemin));
+    if (!base) throw new Error('Base inconnue du catalogue.');
+    return actionBaseRecente({ ...base, nom: nom ?? base.nom });
+  }, { permission: P.BASE_GERER });
+
+  /** Retirer de la liste ne supprime jamais le fichier de donnees. */
+  repondreIpc('bases:oublier', ({ chemin } = {}) => {
+    if (configurationBase.memeChemin(chemin, baseActive.chemin)) {
+      throw new Error('On ne retire pas de la liste la base en cours d utilisation.');
+    }
+    const bases = catalogueBases.oublier(cheminCatalogue(), chemin);
+    construireMenu();
+    return { bases };
+  }, { permission: P.BASE_GERER });
+}
+
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
   configurationBase.appliquerCheminUserDataStable(app);
 
   try {
@@ -394,7 +634,19 @@ app.whenReady().then(() => {
   enregistrerCanaux(bd, session);
   canauxImpression();
   canauxBaseDeDonnees();
+  canauxCatalogueBases();
+  // La base en cours figure toujours dans les bases recentes : on la retrouve
+  // meme apres etre passe sur une autre.
+  try {
+    catalogueBases.inscrire(cheminCatalogue(), {
+      chemin: baseActive.chemin,
+      nom: catalogueBases.nomParDefaut(baseActive.chemin),
+    });
+  } catch (_erreur) {
+    // Un catalogue non inscriptible n'empeche pas de travailler.
+  }
   creerFenetre();
+  construireMenu();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) creerFenetre();

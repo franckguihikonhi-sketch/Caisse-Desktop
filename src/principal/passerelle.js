@@ -139,6 +139,13 @@ contextBridge.exposeInMainWorld('caisse', {
     restaurerSauvegarde: appeler('base:restaurerSauvegarde'),
     redemarrer: appeler('base:redemarrer'),
   },
+  bases: {
+    lister: appeler('bases:lister'),
+    nouvelle: appeler('bases:nouvelle'),
+    ouvrir: appeler('bases:ouvrir'),
+    basculer: appeler('bases:basculer'),
+    oublier: appeler('bases:oublier'),
+  },
   ticket: {
     imprimer: appeler('ticket:imprimer'),
     test: appeler('ticket:test'),

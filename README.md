@@ -494,6 +494,33 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Plusieurs bases de donnees : le menu Fichier
+
+Une seule installation peut tenir autant de bases que necessaire : un magasin
+et son depot, deux points de vente, un exercice archive, une base d'essai pour
+former un nouveau caissier. Chaque base est un fichier independant.
+
+| Menu | Effet |
+| --- | --- |
+| **Fichier > Nouvelle base...** (Ctrl+N) | Cree un fichier vide, deja migre. Au redemarrage, vous y creez son compte administrateur. |
+| **Fichier > Ouvrir une base...** (Ctrl+O) | Travaille dans une base existante, ou qu'elle soit (disque local, cle USB, dossier reseau). |
+| **Fichier > Bases recentes** | Les douze dernieres bases utilisees. Celle en cours est marquee d'une etoile. |
+| **Fichier > Ouvrir le dossier de la base** | Ouvre l'explorateur sur le fichier, pour le copier ou le sauvegarder. |
+
+Les bases que vous creez vont par defaut dans
+`Documents\Ivoire-Gestion\bases`. Changer de base **redemarre** le logiciel :
+c'est voulu, c'est ce qui garantit que rien d'une base ne se melange a l'autre.
+
+Trois garde-fous :
+
+- une base ouverte est **verifiee avant** le redemarrage ; un fichier qui n'est
+  pas une base exploitable est refuse avec un message clair, jamais par un
+  plantage au demarrage suivant ;
+- **retirer une base de la liste ne supprime pas son fichier** ; la liste n'est
+  qu'un raccourci ;
+- le changement de base exige la permission `base:gerer` et laisse une trace
+  dans le journal d'audit.
+
 ## Bons de cuisine, bons de bar et addition
 
 Quand une table est ouverte, trois boutons s'ajoutent aux actions de la note.
