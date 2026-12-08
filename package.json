@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "electron .",
+    "apercu": "node scripts/apercu-navigateur.js",
     "test": "node --no-warnings --test tests/*.test.js",
     "verifier": "electron scripts/verifier-demarrage.js",
     "pack:windows": "electron-builder --win --dir",

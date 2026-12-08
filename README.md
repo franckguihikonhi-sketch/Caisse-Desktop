@@ -494,6 +494,23 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Essayer sans installer : l'apercu navigateur
+
+```
+npm run apercu
+```
+
+Ouvre l'interface complete sur `http://localhost:4173`, sans Electron et sans
+base de donnees. Les donnees sont **simulees en memoire** et repartent a zero a
+chaque rechargement : c'est fait pour montrer et verifier les ecrans, pas pour
+tenir une caisse.
+
+L'apercu simule les tables (ouvrir, changer de table, separer, envoyer en
+cuisine, encaisser), les comptes avec leurs portraits, la carte d'un maquis et
+la repartition par serveur. Trois actions sont volontairement refusees avec un
+message clair, parce qu'elles touchent de vrais fichiers : creer une base,
+ouvrir une base, changer de base.
+
 ## Vocabulaire du mode restaurant
 
 Quand **Type d'activite** est regle sur *Restaurant*, le mot **piece** devient
