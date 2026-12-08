@@ -6079,3 +6079,150 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ---------------------------------------------------------------------------
+   Connexion par portraits
+   On se reconnait avant de taper. Le portrait ne fait que designer le compte :
+   le mot de passe reste exige, et lui seul ouvre la caisse.
+   --------------------------------------------------------------------------- */
+
+.accueil-connexion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(760px, 94vw);
+  margin: 0 auto;
+}
+
+.accueil-connexion h1 { margin: 0; text-align: center; }
+.accueil-connexion .sous-titre { margin: 0; text-align: center; }
+
+.grille-comptes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-height: 46vh;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.carte-compte {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  padding: 12px 8px 10px;
+  border: 1px solid var(--bord);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.carte-compte:hover,
+.carte-compte:focus-visible {
+  border-color: #f58220;
+  outline: none;
+  transform: translateY(-2px);
+}
+
+.carte-compte .portrait {
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.carte-compte .portrait svg { display: block; width: 100%; height: 100%; }
+
+/* Repli : si aucun dessin n'est disponible, les initiales font le travail. */
+.portrait.sans-dessin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f58220, #0b7f4d);
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.compte-prenom {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.compte-fonction {
+  color: var(--texte-doux);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.carte-compte.autre .portrait.sans-dessin {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--texte-doux);
+}
+
+/* Compte choisi : rappel en tete du formulaire, pour ne pas se tromper. */
+.compte-choisi {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--bord);
+}
+
+.compte-choisi .portrait {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.compte-choisi .portrait svg { display: block; width: 100%; height: 100%; }
+.compte-choisi strong { display: block; font-size: 16px; }
+.compte-choisi .compte-fonction { text-align: left; }
+
+/* --- Choix du portrait dans les reglages ---------------------------------- */
+
+.grille-portraits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 10px;
+  max-height: 46vh;
+  margin: 10px 0;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.portrait-choix {
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.portrait-choix svg { display: block; width: 100%; height: auto; border-radius: 50%; }
+.portrait-choix.retenu { border-color: #0b7f4d; }
+.portrait-choix:focus-visible { outline: 2px solid #f58220; }
+
+.portrait-ligne {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  margin-right: 8px;
+  overflow: hidden;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.portrait-ligne svg { display: block; width: 100%; height: 100%; }

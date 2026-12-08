@@ -24,6 +24,7 @@ const appeler = (canal) => (argument) => ipcRenderer.invoke(canal, argument);
 contextBridge.exposeInMainWorld('caisse', {
   session: {
     etat: appeler('session:etat'),
+    comptes: appeler('session:comptes'),
     creerAdministrateur: appeler('session:creerAdministrateur'),
     connexion: appeler('session:connexion'),
     deconnexion: appeler('session:deconnexion'),
@@ -124,6 +125,7 @@ contextBridge.exposeInMainWorld('caisse', {
     creer: appeler('utilisateurs:creer'),
     motDePasse: appeler('utilisateurs:motDePasse'),
     activer: appeler('utilisateurs:activer'),
+    avatar: appeler('utilisateurs:avatar'),
   },
   parametres: {
     lire: appeler('parametres:lire'),

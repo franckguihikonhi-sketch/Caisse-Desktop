@@ -168,8 +168,8 @@ const Verrouillage = {
     App.utilisateur = null;
     Vente.reinitialiser();
     montrerEcran('connexion');
+    Connexion.reinitialiser();
     afficherMessage($('#erreur-connexion'), 'Session verrouillee apres ' + this.minutes + ' minutes sans activite.');
-    $('#formulaire-connexion').querySelector('input').focus();
   },
 };
 
@@ -194,6 +194,7 @@ async function demarrer() {
   }
   $('#titre-connexion').textContent = 'Ivoire-Gestion';
   montrerEcran('connexion');
+  await Connexion.charger();
 }
 
 // --- Branchements ----------------------------------------------------------
@@ -223,6 +224,7 @@ $('#formulaire-connexion').addEventListener('submit', async (evenement) => {
     let utilisateur = await appeler(window.caisse.session.connexion(donnees));
     afficherMessage($('#erreur-connexion'), '');
     evenement.target.reset();
+    Connexion.choisi = null;
 
     // Mot de passe livre avec le logiciel : on ne laisse pas entrer avant qu'il
     // soit remplace. La boite ne peut pas etre fermee sans changer.
@@ -237,6 +239,10 @@ $('#formulaire-connexion').addEventListener('submit', async (evenement) => {
   }
 });
 
+$('#bouton-changer-compte').addEventListener('click', () => {
+  Connexion.choisir(null);
+});
+
 $('#bouton-changer-mot-de-passe').addEventListener('click', () => {
   if (App.utilisateur) Reglages.changerMotDePasse(App.utilisateur);
 });
@@ -247,7 +253,7 @@ $('#bouton-deconnexion').addEventListener('click', async () => {
   App.utilisateur = null;
   Vente.reinitialiser();
   montrerEcran('connexion');
-  $('#formulaire-connexion').querySelector('input').focus();
+  Connexion.reinitialiser();
 });
 
 for (const bouton of $$('.navigation button')) {

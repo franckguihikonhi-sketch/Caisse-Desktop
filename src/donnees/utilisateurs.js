@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
  */
 const LONGUEUR_EMPREINTE = 64;
 const politiqueMotDePasse = require('../metier/mot-de-passe');
+const avatars = require('../metier/avatars');
 const LONGUEUR_MIN_MOT_DE_PASSE = politiqueMotDePasse.LONGUEUR_MIN;
 
 const PERMISSIONS = Object.freeze({
@@ -174,10 +175,18 @@ function libelleRole(role) {
 function decorerUtilisateur(ligne) {
   if (!ligne) return null;
   const role = normaliserRole(ligne.profil ?? ligne.role);
+  // Un compte cree avant les portraits en recoit un d'office, toujours le
+  // meme : personne ne change de visage d'un demarrage a l'autre.
+  const avatar = avatars.estIdentifiantValide(ligne.avatar)
+    ? ligne.avatar
+    : avatars.avatarParDefaut(ligne.identifiant ?? ligne.nom ?? String(ligne.id ?? ''));
   return {
     id: ligne.id,
     identifiant: ligne.identifiant,
     nom: ligne.nom,
+    prenom: avatars.prenom(ligne.nom),
+    avatar,
+    initiales: avatars.initiales(ligne.nom),
     role,
     roleLibelle: libelleRole(role),
     permissions: permissionsDuRole(role),
@@ -253,7 +262,7 @@ function creer(base, { identifiant, nom, role, motDePasse, doitChanger = false, 
 
 function authentifier(base, identifiant, motDePasse) {
   const ligne = base
-    .prepare('SELECT id, identifiant, nom, role, profil, empreinte, sel, doit_changer_mot_de_passe FROM utilisateurs WHERE identifiant = ? AND actif = 1')
+    .prepare('SELECT id, identifiant, nom, role, profil, empreinte, sel, avatar, doit_changer_mot_de_passe FROM utilisateurs WHERE identifiant = ? AND actif = 1')
     .get(String(identifiant ?? '').trim().toLowerCase());
   if (!ligne) return null;
   if (!comparer(ligne.empreinte, empreinter(motDePasse ?? '', ligne.sel))) return null;
@@ -276,7 +285,7 @@ function assurerAccesStandard(base) {
 
 function lister(base) {
   return base
-    .prepare('SELECT id, identifiant, nom, role, profil, actif, doit_changer_mot_de_passe FROM utilisateurs ORDER BY nom')
+    .prepare('SELECT id, identifiant, nom, role, profil, actif, avatar, doit_changer_mot_de_passe FROM utilisateurs ORDER BY nom')
     .all()
     .map(decorerUtilisateur);
 }
@@ -307,8 +316,45 @@ function activer(base, id, actif) {
   base.prepare('UPDATE utilisateurs SET actif = ? WHERE id = ?').run(actif ? 1 : 0, id);
 }
 
+/**
+ * Comptes proposes sur l'ecran de connexion : prenom, fonction et portrait.
+ * Aucune donnee secrete n'en sort — ni empreinte, ni sel, ni indice de mot de
+ * passe. Choisir un portrait ne donne aucun acces : le mot de passe reste
+ * exige, et c'est lui seul qui ouvre la caisse.
+ */
+function comptesPourConnexion(base) {
+  return base
+    .prepare('SELECT id, identifiant, nom, role, profil, avatar FROM utilisateurs WHERE actif = 1 ORDER BY nom')
+    .all()
+    .map((ligne) => {
+      const compte = decorerUtilisateur(ligne);
+      return {
+        identifiant: compte.identifiant,
+        nom: compte.nom,
+        prenom: compte.prenom,
+        initiales: compte.initiales,
+        avatar: compte.avatar,
+        role: compte.role,
+        roleLibelle: compte.roleLibelle,
+      };
+    });
+}
+
+/** Chacun choisit son portrait ; un identifiant inconnu est refuse. */
+function definirAvatar(base, id, avatar) {
+  if (!avatars.estIdentifiantValide(avatar)) {
+    throw new RangeError('Portrait inconnu.');
+  }
+  const resultat = base.prepare('UPDATE utilisateurs SET avatar = ? WHERE id = ?').run(avatar, id);
+  if (resultat.changes === 0) throw new RangeError('Compte introuvable.');
+  return { id, avatar };
+}
+
 module.exports = {
   ACCES_STANDARD,
+  comptesPourConnexion,
+  definirAvatar,
+  avatars,
   doitChangerMotDePasse,
   politiqueMotDePasse,
   LONGUEUR_MIN_MOT_DE_PASSE,

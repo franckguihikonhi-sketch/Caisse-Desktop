@@ -42,6 +42,7 @@ function enregistrerCanaux(bd, session) {
   const CANAUX_AVANT_CHANGEMENT = new Set([
     'session:etat', 'session:connexion', 'session:deconnexion',
     'session:creerAdministrateur', 'utilisateurs:motDePasse', 'parametres:lire',
+    'session:comptes', 'utilisateurs:avatar',
   ]);
 
   const repondre = (nom, traitement, { exigeSession = true, permission = null, auditer = null } = {}) => {
@@ -76,6 +77,14 @@ function enregistrerCanaux(bd, session) {
     boutique: base.boutique(bd),
     roles: utilisateurs.rolesDisponibles(),
     logiciel: LOGICIEL,
+  }), libre);
+
+  // Portraits de connexion. Volontairement accessible sans session : c'est
+  // l'ecran d'accueil. On n'y expose que prenom, fonction et dessin — jamais
+  // une empreinte, jamais un indice. Le mot de passe reste seul juge.
+  repondre('session:comptes', () => ({
+    comptes: utilisateurs.comptesPourConnexion(bd),
+    portraits: utilisateurs.avatars.catalogue(),
   }), libre);
 
   repondre('session:creerAdministrateur', (donnees) => {
@@ -287,6 +296,15 @@ function enregistrerCanaux(bd, session) {
     });
     return true;
   });
+  // Chacun choisit son portrait : c'est son compte, pas une donnee sensible.
+  // Un administrateur peut aussi le faire pour un autre compte.
+  repondre('utilisateurs:avatar', ({ id, avatar } = {}) => {
+    const cible = Number(id ?? session.utilisateur?.id);
+    const soiMeme = cible === session.utilisateur?.id;
+    if (!soiMeme) utilisateurs.exigerPermission(session.utilisateur, P.UTILISATEURS_GERER);
+    return utilisateurs.definirAvatar(bd, cible, avatar);
+  }, libre);
+
   repondre('utilisateurs:activer', ({ id, actif }) => {
     if (id === session.utilisateur.id && !actif) {
       throw new Error('On ne desactive pas le compte avec lequel on travaille.');

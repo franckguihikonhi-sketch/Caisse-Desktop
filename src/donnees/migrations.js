@@ -622,6 +622,13 @@ const MIGRATIONS = [
       ajouterColonneSiAbsente(base, 'lignes_note', 'quantite_envoyee', 'INTEGER NOT NULL DEFAULT 0');
     },
   },
+  {
+    version: 19,
+    intitule: 'Portrait des comptes sur l ecran de connexion',
+    appliquer(base) {
+      ajouterColonneSiAbsente(base, 'utilisateurs', 'avatar', 'TEXT');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -632,6 +639,7 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'articles', colonne: 'categorie', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'envoyee_le', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'quantite_envoyee', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
 ]);
 
 function tableExiste(base, table) {

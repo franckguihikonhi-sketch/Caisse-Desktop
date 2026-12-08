@@ -343,6 +343,11 @@ const Reglages = {
 
   async chargerComptes() {
     const comptes = await appeler(window.caisse.utilisateurs.lister());
+    if (!this.portraits) {
+      try {
+        this.portraits = (await appeler(window.caisse.session.comptes())).portraits ?? [];
+      } catch (_probleme) { this.portraits = []; }
+    }
     const corps = $('#corps-utilisateurs');
     vider(corps);
 
@@ -362,13 +367,70 @@ const Reglages = {
         }));
       }
 
+      actions.append(creer('button', {
+        classe: 'bouton discret espace-gauche', texte: 'Portrait',
+        sur: { click: () => this.choisirPortrait(compte) },
+      }));
+
       corps.append(creer('tr', { classe: compte.actif ? '' : 'annulee' }, [
-        creer('td', { texte: compte.nom }),
+        creer('td', {}, [this.portraitDe(compte), creer('span', { texte: compte.nom })]),
         creer('td', { texte: compte.identifiant }),
         creer('td', { texte: compte.roleLibelle || compte.role }),
         actions,
       ]));
     }
+  },
+
+  /** Petit portrait affiche dans la liste des comptes. */
+  portraitDe(compte) {
+    const boite = creer('span', { classe: 'portrait-ligne' });
+    const modele = (this.portraits ?? []).find((p) => p.id === compte.avatar);
+    if (modele) boite.innerHTML = modele.svg;
+    else boite.textContent = compte.initiales ?? '';
+    return boite;
+  },
+
+  /** Chacun choisit son visage : c'est ce qu'on verra a la connexion. */
+  async choisirPortrait(compte) {
+    if (!this.portraits || this.portraits.length === 0) {
+      const etat = await appeler(window.caisse.session.comptes());
+      this.portraits = etat.portraits ?? [];
+    }
+    const retenu = await ouvrirBoite((fermer) => {
+      let selection = compte.avatar;
+      const grille = creer('div', { classe: 'grille-portraits' });
+      const cartes = new Map();
+      for (const modele of this.portraits) {
+        const carte = creer('button', {
+          classe: 'portrait-choix' + (modele.id === selection ? ' retenu' : ''),
+          attributs: { type: 'button', title: modele.id },
+          sur: { click: () => {
+            selection = modele.id;
+            for (const [id, element] of cartes) element.classList.toggle('retenu', id === selection);
+          } },
+        });
+        carte.innerHTML = modele.svg;
+        cartes.set(modele.id, carte);
+        grille.append(carte);
+      }
+      const erreur = creer('p', { classe: 'message erreur' });
+      return creer('form', { sur: { submit: async (e) => {
+        e.preventDefault();
+        try {
+          fermer(await appeler(window.caisse.utilisateurs.avatar({ id: compte.id, avatar: selection })));
+        } catch (probleme) { afficherMessage(erreur, probleme.message); }
+      } } }, [
+        creer('h3', { texte: 'Portrait de ' + compte.nom }),
+        creer('p', { classe: 'aide', texte: 'Ce portrait apparait sur l ecran de connexion. Il ne donne aucun acces : le mot de passe reste exige.' }),
+        erreur,
+        grille,
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
+          creer('button', { classe: 'bouton', texte: 'Retenir ce portrait', attributs: { type: 'submit' } }),
+        ]),
+      ]);
+    });
+    if (retenu) await this.chargerComptes();
   },
 
   async nouveauCompte() {

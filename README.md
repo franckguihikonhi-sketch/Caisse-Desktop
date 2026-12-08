@@ -494,6 +494,27 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Connexion par portraits
+
+L'ecran de connexion presente les comptes de la base : un portrait, le prenom
+et la fonction (Administrateur, Gerant, Caissier, Magasinier, Comptable). On
+clique sur son visage, on tape son mot de passe, on entre.
+
+Ce qu'il faut bien comprendre : **le portrait ne donne aucun acces**. Il ne
+fait que remplir l'identifiant. Le mot de passe reste exige et reste seul
+juge ; il est toujours verifie par empreinte scrypt dans le processus
+principal.
+
+Les portraits sont **dessines par le logiciel** (SVG genere a la volee) : rien
+n'est telecharge, aucune photo n'est stockee, la base ne grossit pas. Seize
+modeles sont proposes, varies en teint, coiffure et tenue.
+
+- Chacun choisit le sien dans **Reglages > Comptes > Portrait**.
+- Un compte qui n'a rien choisi en recoit un d'office, toujours le meme.
+- Un compte desactive n'apparait pas sur l'ecran de connexion.
+- Le bouton **Autre compte** reste disponible pour saisir un identifiant a la
+  main.
+
 ## Plusieurs bases de donnees : le menu Fichier
 
 On y accede de deux facons : l'onglet **Fichier** dans le menu de gauche du
