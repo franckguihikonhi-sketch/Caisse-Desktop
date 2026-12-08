@@ -6434,3 +6434,61 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   }
   #vue-vente .colonne-panier { flex: 1 1 0; min-height: 0; }
 }
+
+/* ---------------------------------------------------------------------------
+   Le bas de la caisse ne descend jamais hors de l'ecran
+   Quel que soit le nombre de plats a gauche ou de lignes dans le ticket, la
+   zone de paiement garde sa hauteur et le bouton Encaisser reste visible.
+   C'est la zone des lignes du ticket qui absorbe la place, et elle seule.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .colonne-panier {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+/* Elle peut se reduire a rien : la caisse prime sur la liste du ticket. */
+#vue-vente .lignes-panier {
+  flex: 1 1 0;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+
+/* Panier vide : le message se place au milieu plutot que de laisser un trou. */
+#vue-vente .lignes-panier .vide {
+  display: flex;
+  height: 100%;
+  min-height: 60px;
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* La zone de paiement garde sa taille : plus de 58 % arbitraires qui
+   repoussaient le bouton sous le bord de la fenetre. */
+#vue-vente .totaux {
+  flex: 0 0 auto;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Si la fenetre est vraiment courte, c'est le paiement qui defile, mais le
+   bouton Encaisser reste colle en bas. */
+@media (max-height: 760px) {
+  #vue-vente .totaux {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #vue-vente .totaux .ligne { padding-top: 3px; padding-bottom: 3px; }
+  #vue-vente .modes { margin-top: 6px; }
+}
+
+#vue-vente #bouton-encaisser {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-bottom: 0;
+}
