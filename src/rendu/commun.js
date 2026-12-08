@@ -93,6 +93,24 @@ function vider(element) {
 }
 
 /** Boite modale. Rend une promesse resolue a la fermeture. */
+/**
+ * Signale qu'il reste du contenu a lire en dessous, et le retire quand on
+ * arrive en bas. Sans ce repere, un formulaire long passe pour fini.
+ */
+function marquerBoiteDefilante(boite) {
+  const evaluer = () => {
+    const reste = boite.scrollHeight - boite.clientHeight - boite.scrollTop;
+    boite.classList.toggle('a-defiler', reste > 12);
+    boite.classList.toggle('defilee', boite.scrollTop > 8);
+  };
+  boite.addEventListener('scroll', evaluer, { passive: true });
+  // Le contenu peut grandir apres coup (photo chargee, champ ajoute).
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(evaluer).observe(boite);
+  }
+  requestAnimationFrame(evaluer);
+}
+
 function ouvrirBoite(construire, { fermeturePossible = true } = {}) {
   const voile = $('#voile');
   const boite = $('#boite');
@@ -111,6 +129,20 @@ function ouvrirBoite(construire, { fermeturePossible = true } = {}) {
     boite.append(construire(fermer));
     voile.classList.add('visible');
     document.addEventListener('keydown', surEchappement);
+
+    // Un formulaire long se remplit en defilant : on repart toujours du haut,
+    // et un champ refuse par le navigateur est ramene sous les yeux plutot
+    // que signale hors de l'ecran.
+    boite.scrollTop = 0;
+    boite.addEventListener('invalid', (evenement) => {
+      const champ = evenement.target;
+      if (typeof champ.scrollIntoView === 'function') {
+        champ.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }, true);
+
+    marquerBoiteDefilante(boite);
+
     const premier = boite.querySelector('input, select, button');
     if (premier) premier.focus();
   });
