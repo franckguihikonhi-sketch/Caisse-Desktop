@@ -85,15 +85,23 @@ jobs:
             Write-Error "Aucun fichier .exe produit : rien a publier."
             exit 1
           }
-          $chemins = $exe | ForEach-Object { $_.FullName }
+          # Certains reseaux d'entreprise et certains antivirus bloquent le
+          # telechargement d'un .exe. On publie donc aussi une archive .zip du
+          # meme installateur : elle passe la ou l'executable est refuse.
+          $zip = Join-Path (Resolve-Path release) 'Ivoire-Gestion-Installateur-Windows.zip'
+          Compress-Archive -Path ($exe | ForEach-Object { $_.FullName }) -DestinationPath $zip -Force
+          $chemins = @($exe | ForEach-Object { $_.FullName }) + @($zip)
           $exe | ForEach-Object { Write-Host ("A publier : " + $_.Name + "  " + [math]::Round($_.Length / 1MB) + " Mo") }
           gh release delete derniere-version --yes --cleanup-tag 2>$null
           gh release create derniere-version $chemins `
             --title "Ivoire-Gestion - derniere version Windows" `
             --notes "Installateur Windows 64 bits d'Ivoire-Gestion.
 
-          Telechargez le fichier Ivoire-Gestion-Setup puis lancez-le.
+          Telechargez Ivoire-Gestion-Setup-0.1.0-x64.exe puis lancez-le.
           Identifiants de premiere connexion : CIV / CIV.
+
+          Si votre reseau ou votre antivirus refuse le telechargement d'un .exe,
+          prenez Ivoire-Gestion-Installateur-Windows.zip et decompressez-le.
 
           Construit depuis le commit ${{ github.sha }}." `
             --latest
