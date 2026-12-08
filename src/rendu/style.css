@@ -6348,3 +6348,89 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 
 /* Les ecrans ordinaires profitent aussi d'un ascenseur attrapable. */
 .vue { scrollbar-width: auto; }
+
+/* ---------------------------------------------------------------------------
+   Poste de vente : seule la liste des plats defile
+   Le panier et le bouton Encaisser ne doivent jamais quitter l'ecran. On
+   defile donc a l'interieur de la liste d'articles, pas dans la page.
+   Cette regle vaut a toutes les largeurs : meme sur un ecran etroit, les deux
+   colonnes restent cote a cote.
+   --------------------------------------------------------------------------- */
+
+#vue-vente {
+  flex-direction: row;
+  overflow: hidden;
+  min-height: 0;
+}
+
+#vue-vente .colonne-catalogue,
+#vue-vente .colonne-panier {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* L'entete (titre, recherche, familles) reste fixe au-dessus de la liste. */
+#vue-vente .pos-entete-colonne,
+#vue-vente .recherche,
+#vue-vente .familles-vente { flex: 0 0 auto; }
+
+/* La liste des plats : la seule zone qui coulisse de haut en bas. */
+#vue-vente .resultats {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+
+/* Ascenseur attrapable au doigt sur un ecran de comptoir. */
+#vue-vente .resultats { scrollbar-width: auto; scrollbar-color: rgba(245, 130, 32, 0.8) transparent; }
+#vue-vente .resultats::-webkit-scrollbar { width: 12px; }
+#vue-vente .resultats::-webkit-scrollbar-track { margin: 6px 0; border-radius: 8px; background: rgba(0, 0, 0, 0.10); }
+
+#vue-vente .resultats::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: rgba(245, 130, 32, 0.8);
+  background-clip: content-box;
+}
+
+#vue-vente .resultats::-webkit-scrollbar-thumb:hover { background-color: #f58220; }
+
+/* Cote panier : le total et le bouton Encaisser restent visibles, c'est la
+   ligne de caisse ; ce sont les articles du ticket qui defilent. */
+#vue-vente .pos-entete-panier,
+#vue-vente .bandeau-notes,
+#vue-vente .annonce,
+#vue-vente .totaux { flex: 0 0 auto; }
+
+#vue-vente .lignes-panier {
+  flex: 1 1 auto;
+  min-height: 90px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#vue-vente .totaux { max-height: 58%; overflow-y: auto; }
+
+/* Ecran etroit : on garde les deux colonnes cote a cote plutot que d'empiler,
+   justement pour ne pas perdre de vue l'encaissement. */
+@media (max-width: 900px) {
+  #vue-vente {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px;
+    overflow: hidden;
+  }
+  #vue-vente .colonne-catalogue {
+    flex: 0 0 46%;
+    width: 46%;
+    min-width: 0;
+    max-width: none;
+  }
+  #vue-vente .colonne-panier { flex: 1 1 0; min-height: 0; }
+}
