@@ -174,7 +174,7 @@ window.caisse = {
            {nom:'maquis essai',chemin:'demo/maquis-essai.db',existe:true,active:false}]}),
   nouvelle:()=>Promise.resolve({ok:false,erreur:"L'apercu navigateur ne cree pas de fichier : utilisez le logiciel installe."}),
   ouvrir:()=>Promise.resolve({ok:false,erreur:"L'apercu navigateur n'ouvre pas de fichier : utilisez le logiciel installe."}),
-  basculer:()=>Promise.resolve({ok:false,erreur:"Changer de base demande un redemarrage : indisponible dans l'apercu."}),
+  basculer:()=>Promise.resolve({ok:false,erreur:"Changer de base demande un redemarrage : utilisez le logiciel installe."}),
   oublier:()=>ok({bases:[]})},
  session:{etat:()=>ok({premiereOuverture:false,utilisateur:null,boutique:{nom:parametres['boutique.nom'],adresse:parametres['boutique.adresse'],telephone:parametres['boutique.telephone'],numeroContribuable:parametres['boutique.numeroContribuable']},roles:rolesDemo,
     logiciel:{nom:'Ivoire-Gestion',version:'0.1.0',concepteur:'Franck KONHI',titreConcepteur:'Specialiste systeme de gestion, consultant SAGE'}}),
@@ -190,14 +190,14 @@ window.caisse = {
  motDePasse:{problemes:(v,c)=>window.__politique.problemes(v,c),force:(v,c)=>window.__politique.force(v,c),longueurMin:window.__politique.LONGUEUR_MIN},
  parametres:{lire:()=>ok(parametres),ecrire:(v)=>{Object.assign(parametres,v||{});return ok(parametres);}},
  tableauDeBord:{lire:()=>ok(dash)},
- articles:{lister:()=>ok(articles),chercher:({texte}={})=>ok(articles.filter(a=>!texte||(a.reference+' '+a.designation).toLowerCase().includes(String(texte).toLowerCase()))),parCodeBarres:({code}={})=>ok(articles.find(a=>a.codeBarres===String(code))||null),creer:(a)=>ok({id:9,...a}),modifier:({article})=>ok(article),retirer:()=>ok(true),attribuerCodeInterne:()=>ok('2000000000015'),sousLeSeuil:()=>ok([articles[2]])},
+ articles:{lister:()=>ok(articles),chercher:({texte}={})=>ok(articles.filter(a=>!texte||(a.reference+' '+a.designation).toLowerCase().includes(String(texte).toLowerCase()))),parCodeBarres:({code}={})=>ok(articles.find(a=>a.codeBarres===String(code))||null),creer:(a)=>ok({id:9,...a}),modifier:({article})=>ok(article),retirer:()=>ok(true),attribuerCodeInterne:()=>ok('2000000000015'),sousLeSeuil:()=>ok([articles[2]]),categories:()=>ok([...new Set(articles.map(a=>a.categorie).filter(Boolean))].sort())},
  ventes:{enregistrer:({lignes})=>ok({...vente,...panier(lignes||[])}),journal:()=>ok([vente]),parServeur:()=>ok([{utilisateurId:1,nom:'Administrateur CIV',nombre:12,total:92000,credit:25000},
    {utilisateurId:2,nom:'Awa Kone',nombre:6,total:43000,credit:0}]),
-  cloture:()=>ok({date:dash.date,totalVentes:135000,nombreVentes:18,totalTheorique:185000,parPaiement:dash.ventes.parMode,ventesAnnulees:0}),lire:()=>ok(vente),retourner:()=>ok({id:1,numero:'RC-1',totalTtc:2500,lignes:[]}),annuler:()=>ok({...vente,annulee:true})},
+  cloture:()=>ok({date:dash.date,totalVentes:135000,nombreVentes:18,totalTheorique:185000,parPaiement:dash.ventes.parMode,ventesAnnulees:0}),lire:()=>ok(vente),retourner:()=>ok({id:1,numero:'RC-1',totalTtc:2500,lignes:[]}),retours:()=>ok([]),annulerRetour:()=>ok({id:1,numero:'RC-1',statut:'annule'}),annuler:()=>ok({...vente,annulee:true})},
  caisseJournee:{etat:()=>ok(dash.caisse),ouvrir:()=>ok(dash.caisse),fermer:()=>ok({fermee:true}),sessions:()=>ok([])},
  clients:{lister:()=>ok([{id:1,nom:'Client Comptoir',telephone:'0700000000',plafondCredit:100000,solde:25000,actif:true}]),creer:(c)=>ok({id:2,...c}),modifier:({client})=>ok(client),retirer:()=>ok(true),creances:()=>ok([{id:1,clientId:1,clientNom:'Client Comptoir',date:dash.date,libelle:'Vente credit',montantInitial:25000,solde:25000,statut:'ouverte'}]),creance:()=>ok({id:1,lignes:[],reglements:[]}),creanceAnterieure:()=>ok({id:2}),regler:()=>ok({id:1,solde:0,statut:'reglee'})},
  fournisseurs:{lister:()=>ok([{id:1,nom:'Grossiste Abidjan',telephone:'0100000000',solde:80000,actif:true}]),creer:(f)=>ok({id:2,...f}),modifier:({fournisseur})=>ok(fournisseur),retirer:()=>ok(true),dettes:()=>ok([{id:1,fournisseurId:1,fournisseurNom:'Grossiste Abidjan',date:dash.date,libelle:'Achat ACH-1',montantInitial:80000,solde:80000,statut:'ouverte'}]),detteAnterieure:()=>ok({id:2}),regler:()=>ok({id:1,solde:0,statut:'reglee'})},
- achats:{lister:()=>ok([{id:1,numero:'ACH-0001',dateAchat:dash.date,fournisseurNom:'Grossiste Abidjan',totalTtc:92000,statut:'valide',modeReglement:'credit',lignes:[]}]),lire:()=>ok({id:1,numero:'ACH-0001',dateAchat:dash.date,fournisseurNom:'Grossiste Abidjan',fournisseurId:1,totalTtc:92000,statut:'valide',modeReglement:'credit',lignes:[{id:1,articleId:2,reference:'EAU-50',designation:'Eau minerale 50 cl',uniteAchat:'carton',quantite:10,prixAchatUnitaire:2100,totalTtc:21000,quantiteRetourable:10}],retours:[]}),enregistrer:()=>ok({id:2,numero:'ACH-0002'}),retourner:()=>ok({id:1,numero:'RF-1'}),annuler:()=>ok({id:1,statut:'annule'})},
+ achats:{lister:()=>ok([{id:1,numero:'ACH-0001',dateAchat:dash.date,fournisseurNom:'Grossiste Abidjan',totalTtc:92000,statut:'valide',modeReglement:'credit',lignes:[]}]),lire:()=>ok({id:1,numero:'ACH-0001',dateAchat:dash.date,fournisseurNom:'Grossiste Abidjan',fournisseurId:1,totalTtc:92000,statut:'valide',modeReglement:'credit',lignes:[{id:1,articleId:2,reference:'EAU-50',designation:'Eau minerale 50 cl',uniteAchat:'carton',quantite:10,prixAchatUnitaire:2100,totalTtc:21000,quantiteRetourable:10}],retours:[]}),enregistrer:()=>ok({id:2,numero:'ACH-0002'}),retourner:()=>ok({id:1,numero:'RF-1'}),retours:()=>ok([]),annulerRetour:()=>ok({id:1,numero:'RF-1',statut:'annule'}),annuler:()=>ok({id:1,statut:'annule'})},
  stock:{lister:()=>ok([{id:1,date:'2026-09-21T09:00:00Z',articleId:2,articleReference:'EAU-50',articleDesignation:'Eau minerale 50 cl',type:'entree',quantite:120,quantiteLibelle:'10 cartons',stockAvant:6,stockApres:126,motif:'Achat ACH-0001',reference:'FAC-1'}]),mouvement:()=>ok({id:1})},
  inventaires:{preparer:()=>ok(articles),enregistrer:()=>ok({id:1,numero:'INV-0001',lignes:[]}),lister:()=>ok([])},
  benefices:{lister:()=>ok({selection:{},facturesDisponibles:[{id:1,numero:'ACH-0001',dateAchat:dash.date,fournisseurNom:'Grossiste Abidjan'}],resume:{factures:1,lignes:2,chiffreAffaires:85000,coutAchat:62000,benefice:23000,margePourcent:27.1},factures:[{achatId:1,numero:'ACH-0001',dateAchat:dash.date,fournisseurNom:'Grossiste Abidjan',lignes:[{reference:'EAU-50',designation:'Eau minerale 50 cl',quantiteStockVendue:42,chiffreAffaires:10500,coutAchat:7350,benefice:3150}]}]})},
@@ -221,9 +221,31 @@ window.caisse = {
   codeBarresDessinable:(c)=>/^[0-9]{8,14}$/.test(String(c||'')),codeBarresUsageInterne:(c)=>String(c||'').startsWith('20'),
   codeBarresEnSvg:()=>'<svg xmlns="http://www.w3.org/2000/svg" width="180" height="60"><rect width="180" height="60" fill="white"/><rect x="20" y="8" width="4" height="42"/><rect x="32" y="8" width="8" height="42"/></svg>',
   courbe:(p,o)=>G.courbe(p,o),barres:(p,o)=>G.barres(p,o),jourCourt:(d)=>G.jourCourt(d)}};
+
+// Filet de securite, comme dans le vrai logiciel : une saisie inattendue doit
+// revenir a l'ecran en message lisible, jamais en page figee.
+for (const famille of Object.keys(window.caisse)) {
+  if (famille === 'calcul' || famille === 'motDePasse') continue;
+  const canaux = window.caisse[famille];
+  for (const nom of Object.keys(canaux)) {
+    const origine = canaux[nom];
+    if (typeof origine !== 'function') continue;
+    canaux[nom] = function () {
+      try {
+        const reponse = origine.apply(null, arguments);
+        if (reponse && typeof reponse.then === 'function') {
+          return reponse.catch((e) => ({ ok: false, erreur: String((e && e.message) || e) }));
+        }
+        return reponse;
+      } catch (e) {
+        return Promise.resolve({ ok: false, erreur: String((e && e.message) || e) });
+      }
+    };
+  }
+}
 })();`;
 
-http.createServer((req, res) => {
+const serveur = http.createServer((req, res) => {
   try {
     const url = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '');
     if (url === 'preview-politique.js') { res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}); return res.end(shimPolitique); }
@@ -247,4 +269,12 @@ http.createServer((req, res) => {
     res.writeHead(200, {'Content-Type': mime(f), 'Cache-Control':'no-store'});
     res.end(corps);
   } catch (e) { res.writeHead(500); res.end(String(e.stack || e)); }
-}).listen(port, '0.0.0.0', () => console.log('Apercu local sur le port ' + port));
+});
+
+// Requis comme module (par les tests), on ne demarre rien : on rend seulement
+// le pont simule, pour pouvoir le comparer a la vraie passerelle.
+if (require.main === module) {
+  serveur.listen(port, '0.0.0.0', () => console.log('Apercu local sur le port ' + port));
+} else {
+  module.exports = { pont: bridge, serveur };
+}

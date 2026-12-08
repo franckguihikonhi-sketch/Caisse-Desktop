@@ -694,22 +694,44 @@ function reparerSchema(base) {
   return reparees;
 }
 
+/**
+ * Un palier peut etre deja en place alors que le numero de version ne le dit
+ * pas : sauvegarde restauree depuis un autre poste, fichier copie a la main,
+ * base recuperee apres incident. Rejouer la migration echoue alors sur une
+ * colonne ou un index deja present. Ce n'est pas une raison pour refuser
+ * d'ouvrir la caisse un matin de marche : on enregistre le palier et on
+ * continue.
+ */
+const DEJA_EN_PLACE = /duplicate column name|already exists|existe deja/i;
+
 /** Amene la base au dernier palier et rend le nombre d'etapes appliquees. */
 function migrer(base) {
   const depart = base.pragma('user_version', { simple: true });
   let appliquees = 0;
+  const rejoues = [];
 
   for (const migration of MIGRATIONS) {
     if (migration.version <= depart) continue;
-    base.transaction(() => {
-      migration.appliquer(base);
-      // pragma n'accepte pas de parametre lie : la valeur vient de ce fichier,
-      // jamais d'une saisie.
+    try {
+      base.transaction(() => {
+        migration.appliquer(base);
+        // pragma n'accepte pas de parametre lie : la valeur vient de ce fichier,
+        // jamais d'une saisie.
+        base.pragma('user_version = ' + migration.version);
+      })();
+      appliquees += 1;
+    } catch (erreur) {
+      if (!DEJA_EN_PLACE.test(String(erreur.message))) throw erreur;
       base.pragma('user_version = ' + migration.version);
-    })();
-    appliquees += 1;
+      rejoues.push(migration.version);
+    }
   }
-  return { depart, arrivee: base.pragma('user_version', { simple: true }), appliquees };
+  return {
+    depart,
+    arrivee: base.pragma('user_version', { simple: true }),
+    appliquees,
+    rejoues,
+  };
 }
 
 module.exports = { MIGRATIONS, migrer, reparerSchema, colonneExiste, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };
