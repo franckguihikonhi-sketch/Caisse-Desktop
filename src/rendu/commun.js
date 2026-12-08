@@ -25,9 +25,32 @@ const $$ = (selecteur) => [...document.querySelectorAll(selecteur)];
 
 const formater = (montant) => window.caisse.calcul.formater(montant);
 
+/* --- Vocabulaire selon le type d'activite -----------------------------------
+   Dans un maquis on ne sert pas des « pieces », on sert des plats. Le mot
+   change partout a l'ecran ; les donnees, elles, ne bougent pas d'un octet :
+   l'unite reste « piece » en base, et revenir en mode boutique remet le
+   vocabulaire d'avant. */
+
+function estRestaurant() {
+  return (typeof App !== 'undefined' ? App.parametres?.['activite.mode'] : null) === 'restaurant';
+}
+
+/** Le mot pour une unite vendue : « piece » en boutique, « plat » au maquis. */
+function motPiece(quantite = 1, { majuscule = false } = {}) {
+  const pluriel = Math.abs(Number(quantite) || 0) > 1;
+  const racine = estRestaurant() ? 'plat' : 'piece';
+  const mot = pluriel ? racine + 's' : racine;
+  return majuscule ? mot[0].toUpperCase() + mot.slice(1) : mot;
+}
+
+/** Variante « piece(s) » utilisee dans les resumes chiffres. */
+function motPieces() {
+  return estRestaurant() ? 'plat(s)' : 'piece(s)';
+}
+
 function libelleUnite(unite, quantite = 1) {
   if (unite === 'carton') return quantite > 1 ? 'cartons' : 'carton';
-  return quantite > 1 ? 'pieces' : 'piece';
+  return motPiece(quantite);
 }
 
 function piecesParCarton(article) {

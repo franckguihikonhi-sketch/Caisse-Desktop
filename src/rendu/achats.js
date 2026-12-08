@@ -206,7 +206,7 @@ const Achats = {
         });
         const total = lignes.reduce((s, l) => s + l.totalTtc, 0);
         const pieces = lignes.reduce((s, l) => s + l.quantiteStock, 0);
-        totalZone.textContent = 'Total achat : ' + formater(total) + ' — Entree stock : ' + pieces + ' piece(s)';
+        totalZone.textContent = 'Total achat : ' + formater(total) + ' — Entree stock : ' + pieces + ' ' + motPieces();
       };
       const ajouterLigne = () => {
         const a = articleChoisi();
@@ -330,7 +330,7 @@ const Achats = {
           total += q * l.prixAchatUnitaire;
           pieces += q * l.facteurStock;
         }
-        totalZone.textContent = 'Retour fournisseur : ' + formater(total) + ' — Sortie stock : ' + pieces + ' piece(s)';
+        totalZone.textContent = 'Retour fournisseur : ' + formater(total) + ' — Sortie stock : ' + pieces + ' ' + motPieces();
       };
 
       for (const l of lignesDisponibles) {

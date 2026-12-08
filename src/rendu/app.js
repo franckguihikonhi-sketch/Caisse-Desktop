@@ -41,6 +41,13 @@ function appliquerActivite() {
       ? 'Chercher un plat, une boisson, une famille'
       : 'Scanner un code-barres ou taper une reference';
   }
+  // Libelles fixes du HTML : « piece » en boutique, « plat » au maquis.
+  for (const marque of $$('[data-mot]')) {
+    const pluriel = marque.dataset.mot.startsWith('pieces');
+    const majuscule = marque.dataset.mot.endsWith('-maj');
+    marque.textContent = motPiece(pluriel ? 2 : 1, { majuscule });
+  }
+
   const enTete = $('#titre-vue');
   const actif = $('.navigation button.actif');
   if (enTete && actif && VUES[actif.dataset.vue]) enTete.textContent = VUES[actif.dataset.vue].titre;

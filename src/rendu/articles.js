@@ -336,7 +336,7 @@ const Articles = {
         seuil.bloc.hidden = !suit;
       };
       suivi.addEventListener('change', refletSuivi);
-      const pieces = champ('piecesParCarton', 'Pieces par carton (1 si vente piece seule)', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
+      const pieces = champ('piecesParCarton', motPiece(2, { majuscule: true }) + ' par carton (1 si vente a la ' + motPiece() + ')', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
       const codeCarton = champ('codeBarresCarton', 'Code-barres carton (facultatif)', {
         type: 'text', inputmode: 'numeric', autocomplete: 'off',
         placeholder: 'code du carton complet',
@@ -344,11 +344,11 @@ const Articles = {
       });
       const prixAchatPiece = champ('prixAchatPiece', "Prix d'achat TTC piece (F)", { type: 'number', min: '0', step: '1', value: article?.prixAchatPiece ?? '', placeholder: 'prix fournisseur par piece' });
       const prixAchatCarton = champ('prixAchatCarton', "Prix d'achat TTC carton (facultatif)", { type: 'number', min: '0', step: '1', value: article?.prixAchatCarton ?? '', placeholder: 'prix fournisseur du carton' });
-      const prix = champ('prixUnitaire', 'Prix de vente TTC piece (F)', { type: 'number', min: '0', step: '1', required: 'required', value: article?.prixUnitaire ?? '' });
-      const prixCarton = champ('prixCarton', 'Prix de vente TTC carton (vide = piece x quantite)', { type: 'number', min: '0', step: '1', value: article?.prixCarton ?? '' });
+      const prix = champ('prixUnitaire', 'Prix de vente TTC ' + motPiece() + ' (F)', { type: 'number', min: '0', step: '1', required: 'required', value: article?.prixUnitaire ?? '' });
+      const prixCarton = champ('prixCarton', 'Prix de vente TTC carton (vide = ' + motPiece() + ' x quantite)', { type: 'number', min: '0', step: '1', value: article?.prixCarton ?? '' });
       const taux = champ('tauxTva', 'Taux de TVA (%)', { type: 'number', min: '0', step: '0.5', required: 'required', value: article?.tauxTva ?? App.parametres['tva.taux_par_defaut'] ?? '18' });
-      const stock = champ('stock', 'Stock courant total en pieces (correction journalisee)', { type: 'number', min: '0', step: '1', required: 'required', value: article?.stock ?? '0' });
-      const seuil = champ('seuilAlerte', "Seuil d'alerte en pieces (0 = aucun)", { type: 'number', min: '0', step: '1', required: 'required', value: article?.seuilAlerte ?? '0' });
+      const stock = champ('stock', 'Stock courant total en ' + motPiece(2) + ' (correction journalisee)', { type: 'number', min: '0', step: '1', required: 'required', value: article?.stock ?? '0' });
+      const seuil = champ('seuilAlerte', "Seuil d'alerte en " + motPiece(2) + " (0 = aucun)", { type: 'number', min: '0', step: '1', required: 'required', value: article?.seuilAlerte ?? '0' });
       refletSuivi();
 
       const enregistrer = async () => {
@@ -414,9 +414,9 @@ const Articles = {
         creer('option', { texte: 'Correction par ecart', attributs: { value: 'ajustement' } }),
       ]);
       const unite = creer('select', {}, [
-        creer('option', { texte: 'Pieces', attributs: { value: 'piece' } }),
+        creer('option', { texte: motPiece(2, { majuscule: true }), attributs: { value: 'piece' } }),
         ...(article.piecesParCarton > 1 ? [creer('option', {
-          texte: 'Cartons (' + article.piecesParCarton + ' pieces)', attributs: { value: 'carton' },
+          texte: 'Cartons (' + article.piecesParCarton + ' ' + motPiece(article.piecesParCarton) + ')', attributs: { value: 'carton' },
         })] : []),
       ]);
       const quantite = creer('input', { attributs: { type: 'number', step: '1', min: '1', required: 'required' } });
@@ -438,7 +438,7 @@ const Articles = {
       const erreur = creer('p', { classe: 'message erreur' });
       const rafraichirAide = () => {
         quantite.min = type.value === 'ajustement' ? '' : '1';
-        const uniteTexte = unite.value === 'carton' ? 'carton(s)' : 'piece(s)';
+        const uniteTexte = unite.value === 'carton' ? 'carton(s)' : motPieces();
         aide.textContent = type.value === 'ajustement'
           ? 'Stock actuel : ' + formaterStock(article.stock, article) + '. Saisissez +5 ou -2 ' + uniteTexte + ' pour corriger l ecart.'
           : 'Stock actuel : ' + formaterStock(article.stock, article) + '. La quantite saisie en ' + uniteTexte + ' sera ' + (type.value === 'entree' ? 'ajoutee.' : 'retiree.');

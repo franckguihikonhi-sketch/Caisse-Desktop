@@ -163,7 +163,7 @@ const TableauBord = {
         'Taux ' + pourcentage(proprietaire.mois?.tauxMarge ?? 0),
         (proprietaire.mois?.margeNette ?? 0) < 0 ? 'alerte carte-marge' : 'carte-marge', 'B'),
       carte('Valeur achat stock', formater(proprietaire.stock?.valeurAchat ?? 0),
-        (proprietaire.stock?.unitesStock ?? 0) + ' piece(s) en stock', 'carte-stock-valeur', '▣'),
+        (proprietaire.stock?.unitesStock ?? 0) + ' ' + motPieces() + ' en stock', 'carte-stock-valeur', '▣'),
       carte('Net credits', formater(proprietaire.netCredits ?? 0),
         'Clients - fournisseurs', (proprietaire.netCredits ?? 0) < 0 ? 'warning carte-net' : 'carte-net', 'N'),
       carte('Achats du jour', formater(d.achats?.total ?? 0), (d.achats?.nombre ?? 0) + ' reception(s)', 'carte-achats', 'A'),

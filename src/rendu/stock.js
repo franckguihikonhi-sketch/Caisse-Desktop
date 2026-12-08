@@ -78,7 +78,7 @@ const Stock = {
               creer('strong', { texte: article.designation }),
               creer('span', { classe: 'aide', texte: article.reference + ' — theorique ' + article.stockTheoriqueLibelle }),
             ]),
-            creer('label', { texte: 'Compte physique (pieces)' }, [champ]),
+            creer('label', { texte: 'Compte physique (' + motPiece(2) + ')' }, [champ]),
           ]));
         }
       };
@@ -99,7 +99,7 @@ const Stock = {
       dessiner();
       return creer('div', { classe: 'inventaire-boite' }, [
         creer('h3', { texte: 'Inventaire physique' }),
-        creer('p', { classe: 'aide', texte: 'Saisissez le stock reel compte en pieces. Les ecarts appliqueront automatiquement des corrections journalisees.' }),
+        creer('p', { classe: 'aide', texte: 'Saisissez le stock reel compte en ' + motPiece(2) + '. Les ecarts appliqueront automatiquement des corrections journalisees.' }),
         message,
         recherche,
         note,
@@ -116,7 +116,7 @@ const Stock = {
       await ouvrirBoite((fermer) => creer('div', {}, [
         creer('h3', { texte: 'Inventaire applique' }),
         creer('p', { texte: resultat.numero + ' — ' + resultat.totalLignes + ' article(s) comptes.' }),
-        creer('p', { classe: 'aide', texte: resultat.totalEcarts + ' piece(s) d ecart corrigees et tracees dans le stock.' }),
+        creer('p', { classe: 'aide', texte: resultat.totalEcarts + ' ' + motPieces() + ' d ecart corrigees et tracees dans le stock.' }),
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton', texte: 'Fermer', sur: { click: () => fermer(null) } }),
         ]),
@@ -165,7 +165,7 @@ const Stock = {
 
     zone.append(creer('div', { classe: 'stock-resume' }, [
       this.carte('Articles suivis', String(totalArticles), 'catalogue actif', ''),
-      this.carte('Pieces en stock', String(pieces), 'unite canonique', ''),
+      this.carte(motPiece(2, { majuscule: true }) + ' en stock', String(pieces), 'unite canonique', ''),
       this.carte('Alertes', String(alertes), 'stock <= seuil', alertes ? 'warning' : 'succes'),
       this.carte('Ruptures', String(ruptures), 'stock nul', ruptures ? 'alerte' : 'succes'),
     ]));

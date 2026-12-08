@@ -494,6 +494,20 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Vocabulaire du mode restaurant
+
+Quand **Type d'activite** est regle sur *Restaurant*, le mot **piece** devient
+**plat** partout a l'ecran : prix (`1 500 F / plat`), stock (`8 plats`),
+fiche article (`Prix de vente TTC plat`, `Plats par carton`,
+`Seuil d'alerte en plats`), inventaire, achats et tableau de bord.
+
+Ce qui ne change pas :
+
+- **les donnees** : l'unite stockee en base reste `piece`. Rien n'est converti,
+  rien n'est migre, et repasser en mode boutique remet le vocabulaire d'avant ;
+- **les cartons** : une caisse de bieres reste un carton, pas un plat. Un stock
+  de 13 unites par 6 s'affiche `2 cartons + 1 plat`.
+
 ## Onglet Utilisateurs
 
 La gestion des comptes a son propre onglet, **Utilisateurs**, dans le menu de

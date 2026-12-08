@@ -278,7 +278,7 @@ const Journal = {
           else total += Math.min(l.totalRetourable, Math.round((l.totalTtc * q) / l.quantite));
           pieces += q * l.facteurStock;
         }
-        totalZone.textContent = 'Retour client : ' + formater(total) + ' — Entree stock : ' + pieces + ' piece(s)';
+        totalZone.textContent = 'Retour client : ' + formater(total) + ' — Entree stock : ' + pieces + ' ' + motPieces();
       };
 
       for (const l of lignesDisponibles) {

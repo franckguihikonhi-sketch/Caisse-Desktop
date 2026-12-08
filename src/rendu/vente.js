@@ -486,8 +486,8 @@ const Vente = {
       const boutonChoisir = article.venteCarton && article.piecesParCarton > 1
         ? creer('button', {
           classe: 'mini-action',
-          texte: 'Choisir carton / piece',
-          attributs: { type: 'button', title: 'Vendre en cartons, en pieces, ou les deux' },
+          texte: 'Choisir carton / ' + motPiece(),
+          attributs: { type: 'button', title: 'Vendre en cartons, en ' + motPiece(2) + ', ou les deux' },
           sur: { click: (e) => { e.stopPropagation(); this.choisirQuantites(article); } },
         })
         : null;
@@ -508,7 +508,7 @@ const Vente = {
             creer('div', { classe: 'ligne-vente' }, [
               creer('div', { classe: 'prix montant prix-principal' }, [
                 creer('strong', { texte: formater(article.prixUnitaire) }),
-                creer('em', { texte: '/ piece' }),
+                creer('em', { texte: '/ ' + motPiece() }),
               ]),
               ...(article.venteCarton ? [creer('div', {
                 classe: 'prix-carton montant',
@@ -550,7 +550,9 @@ const Vente = {
   etiquettesArticle(article) {
     const parCarton = piecesParCarton(article);
     const vendCarton = article.venteCarton && parCarton > 1;
-    const libelle = vendCarton ? '1 carton = ' + parCarton + ' pieces' : 'Vente a la piece';
+    const libelle = vendCarton
+      ? '1 carton = ' + parCarton + ' ' + motPiece(parCarton)
+      : 'Vente a la ' + motPiece();
     return [creer('span', { classe: 'conditionnement-vente' + (vendCarton ? ' ratio' : ''), texte: libelle })];
   },
 
@@ -683,7 +685,7 @@ const Vente = {
           return afficherMessage(message, 'Les quantites doivent etre des entiers.');
         }
         if (!ventePiece && v.pieces > 0) {
-          return afficherMessage(message, 'Cet article ne se vend pas a la piece.');
+          return afficherMessage(message, 'Cet article ne se vend pas a la ' + motPiece() + '.');
         }
         if (v.cartons === 0 && v.pieces === 0) {
           return afficherMessage(message, 'Choisissez au moins une quantite.');
@@ -704,7 +706,7 @@ const Vente = {
         sur: { click: () => { champCartons.value = String((Number(champCartons.value) || 0) + 1); redessiner(); } },
       });
       const boutonUnePiece = creer('button', {
-        classe: 'bouton discret', texte: '+1 piece', attributs: { type: 'button' },
+        classe: 'bouton discret', texte: '+1 ' + motPiece(), attributs: { type: 'button' },
         sur: { click: () => { champPieces.value = String((Number(champPieces.value) || 0) + 1); redessiner(); } },
       });
       const boutonMaxCartons = creer('button', {
@@ -724,12 +726,12 @@ const Vente = {
         creer('p', {
           classe: 'aide',
           texte: 'Stock disponible : ' + formaterStock(restant, article) +
-            ' — 1 carton = ' + parCarton + ' pieces.',
+            ' — 1 carton = ' + parCarton + ' ' + motPiece(parCarton) + '.',
         }),
         message,
         creer('div', { classe: 'grille-conditionnement' }, [
           creer('label', { texte: 'Cartons' }, [champCartons]),
-          creer('label', { texte: ventePiece ? 'Pieces' : 'Pieces (non vendues)' }, [champPieces]),
+          creer('label', { texte: motPiece(2, { majuscule: true }) + (ventePiece ? '' : ' (non vendues)') }, [champPieces]),
         ]),
         creer('div', { classe: 'prix-conditionnement' }, [
           creer('span', { texte: 'Prix carton : ' + formater(prixUnite(article, 'carton')) }),
@@ -763,7 +765,7 @@ const Vente = {
       return annoncer(article.designation + ' ne se vend pas en carton.', 'avertissement');
     }
     if (nbPieces > 0 && article.ventePiece === false) {
-      return annoncer(article.designation + ' ne se vend pas a la piece.', 'avertissement');
+      return annoncer(article.designation + ' ne se vend pas a la ' + motPiece() + '.', 'avertissement');
     }
     const sortie = nbCartons * facteurUnite(article, 'carton') + nbPieces;
     if (sortie <= 0) return null;
@@ -772,7 +774,7 @@ const Vente = {
     }
     if (nbCartons > 0) this.ajouter(article, 'carton', nbCartons, { silencieux: true });
     if (nbPieces > 0) this.ajouter(article, 'piece', nbPieces, { silencieux: true });
-    annoncer(article.designation + ' : ' + nbCartons + ' carton(s) + ' + nbPieces + ' piece(s) ajoutes.');
+    annoncer(article.designation + ' : ' + nbCartons + ' carton(s) + ' + nbPieces + ' ' + motPieces() + ' ajoutes.');
     this.afficherPanier();
     this.afficherResultats();
     return true;
@@ -788,7 +790,7 @@ const Vente = {
       return annoncer(article.designation + ' ne se vend pas en carton.', 'avertissement');
     }
     if (uniteVente === 'piece' && article.ventePiece === false) {
-      return annoncer(article.designation + ' ne se vend pas a la piece.', 'avertissement');
+      return annoncer(article.designation + ' ne se vend pas a la ' + motPiece() + '.', 'avertissement');
     }
     const qte = Number(quantite) || 1;
     if (!Number.isInteger(qte) || qte <= 0) return annoncer('Quantite invalide.', 'erreur');
