@@ -312,8 +312,42 @@ function doitChangerMotDePasse(base, id) {
   return Boolean(ligne && ligne.doit_changer_mot_de_passe);
 }
 
+/** Combien d'administrateurs peuvent encore ouvrir la caisse ? */
+function administrateursActifs(base, { sauf = null } = {}) {
+  return base
+    .prepare("SELECT COUNT(*) AS n FROM utilisateurs WHERE actif = 1 AND COALESCE(profil, role) = 'administrateur' AND id <> ?")
+    .get(sauf ?? -1).n;
+}
+
+/**
+ * Interdire ou rendre l'acces. Une boutique ne doit jamais se retrouver sans
+ * administrateur : on refuse le dernier verrou, sinon plus personne ne peut
+ * creer de compte ni gerer la base.
+ */
 function activer(base, id, actif) {
+  const compte = base.prepare('SELECT id, nom, role, profil, actif FROM utilisateurs WHERE id = ?').get(id);
+  if (!compte) throw new RangeError('Compte introuvable.');
+  if (!actif && normaliserRole(compte.profil ?? compte.role) === 'administrateur'
+      && administrateursActifs(base, { sauf: id }) === 0) {
+    throw new RangeError('Il doit rester au moins un administrateur actif.');
+  }
   base.prepare('UPDATE utilisateurs SET actif = ? WHERE id = ?').run(actif ? 1 : 0, id);
+  return { id, actif: Boolean(actif) };
+}
+
+/** Changer la fonction d'un compte, sans jamais perdre le dernier administrateur. */
+function changerRole(base, id, role) {
+  const profil = normaliserRole(role);
+  const compte = base.prepare('SELECT id, role, profil, actif FROM utilisateurs WHERE id = ?').get(id);
+  if (!compte) throw new RangeError('Compte introuvable.');
+  const etaitAdministrateur = normaliserRole(compte.profil ?? compte.role) === 'administrateur';
+  if (etaitAdministrateur && profil !== 'administrateur'
+      && administrateursActifs(base, { sauf: id }) === 0) {
+    throw new RangeError('Il doit rester au moins un administrateur actif.');
+  }
+  base.prepare('UPDATE utilisateurs SET role = ?, profil = ? WHERE id = ?')
+    .run(roleStocke(profil), profil, id);
+  return { id, role: profil, roleLibelle: libelleRole(profil) };
 }
 
 /**
@@ -352,6 +386,8 @@ function definirAvatar(base, id, avatar) {
 
 module.exports = {
   ACCES_STANDARD,
+  administrateursActifs,
+  changerRole,
   comptesPourConnexion,
   definirAvatar,
   avatars,

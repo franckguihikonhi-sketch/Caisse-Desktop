@@ -305,6 +305,14 @@ function enregistrerCanaux(bd, session) {
     return utilisateurs.definirAvatar(bd, cible, avatar);
   }, libre);
 
+  repondre('utilisateurs:role', ({ id, role }) => {
+    if (id === session.utilisateur.id) {
+      throw new Error('On ne change pas sa propre fonction : demandez a un autre administrateur.');
+    }
+    return utilisateurs.changerRole(bd, id, role);
+  }, droit(P.UTILISATEURS_GERER,
+    (a) => ({ action: 'modification', entite: 'utilisateur', entiteId: a.id, resume: 'Changement de fonction du compte #' + a.id + ' vers ' + a.role })));
+
   repondre('utilisateurs:activer', ({ id, actif }) => {
     if (id === session.utilisateur.id && !actif) {
       throw new Error('On ne desactive pas le compte avec lequel on travaille.');

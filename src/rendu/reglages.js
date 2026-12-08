@@ -20,11 +20,11 @@ const Reglages = {
     this.chargerImpression();
     this.chargerSecurite();
 
-    const panneauComptes = $('#corps-utilisateurs').closest('.panneau');
+    // Les comptes ont leur propre onglet ; ici on ne garde qu'un raccourci.
+    const panneauComptes = $('#bouton-aller-utilisateurs').closest('.panneau');
     panneauComptes.hidden = !App.peut('utilisateurs:gerer');
-    if (App.peut('utilisateurs:gerer')) {
+    if (App.peut('utilisateurs:gerer') && this.roles.length === 0) {
       this.roles = await appeler(window.caisse.utilisateurs.roles());
-      await this.chargerComptes();
     }
 
     await this.chargerBase();
@@ -341,43 +341,10 @@ const Reglages = {
     }
   },
 
+  /** Le tableau des comptes vit desormais dans l'onglet Utilisateurs. */
   async chargerComptes() {
-    const comptes = await appeler(window.caisse.utilisateurs.lister());
-    if (!this.portraits) {
-      try {
-        this.portraits = (await appeler(window.caisse.session.comptes())).portraits ?? [];
-      } catch (_probleme) { this.portraits = []; }
-    }
-    const corps = $('#corps-utilisateurs');
-    vider(corps);
-
-    for (const compte of comptes) {
-      const actions = creer('td', { classe: 'nombre' }, [
-        creer('button', {
-          classe: 'bouton discret', texte: 'Mot de passe',
-          sur: { click: () => this.changerMotDePasse(compte) },
-        }),
-      ]);
-
-      if (compte.id !== App.utilisateur.id) {
-        actions.append(creer('button', {
-          classe: 'bouton discret espace-gauche',
-          texte: compte.actif ? 'Desactiver' : 'Reactiver',
-          sur: { click: () => this.activerCompte(compte) },
-        }));
-      }
-
-      actions.append(creer('button', {
-        classe: 'bouton discret espace-gauche', texte: 'Portrait',
-        sur: { click: () => this.choisirPortrait(compte) },
-      }));
-
-      corps.append(creer('tr', { classe: compte.actif ? '' : 'annulee' }, [
-        creer('td', {}, [this.portraitDe(compte), creer('span', { texte: compte.nom })]),
-        creer('td', { texte: compte.identifiant }),
-        creer('td', { texte: compte.roleLibelle || compte.role }),
-        actions,
-      ]));
+    if (typeof Utilisateurs !== 'undefined' && $('#contenu-utilisateurs')) {
+      await Utilisateurs.charger();
     }
   },
 

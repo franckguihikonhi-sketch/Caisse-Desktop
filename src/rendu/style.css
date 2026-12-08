@@ -6226,3 +6226,59 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 }
 
 .portrait-ligne svg { display: block; width: 100%; height: 100%; }
+
+/* ---------------------------------------------------------------------------
+   Onglet Utilisateurs
+   --------------------------------------------------------------------------- */
+
+#vue-utilisateurs .compteur-comptes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#vue-utilisateurs .liste-comptes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.carte-utilisateur {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--bord);
+  border-left: 4px solid #0b7f4d;
+  border-radius: 12px;
+}
+
+/* Un acces interdit se voit tout de suite, sans avoir a lire. */
+.carte-utilisateur.bloque {
+  border-left-color: #c01818;
+  opacity: 0.88;
+}
+
+.carte-utilisateur .portrait {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.carte-utilisateur .portrait svg { display: block; width: 100%; height: 100%; }
+
+.carte-utilisateur .compte-identite {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.carte-utilisateur .compte-identite strong { font-size: 15px; }
+.carte-utilisateur .compte-identite .aide { margin: 0; font-size: 11.5px; }

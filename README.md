@@ -494,6 +494,36 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Onglet Utilisateurs
+
+La gestion des comptes a son propre onglet, **Utilisateurs**, dans le menu de
+gauche. Il n'apparait que pour un **administrateur** : c'est le seul role qui
+porte la permission `utilisateurs:gerer`. Un gerant, un caissier, un
+magasinier ou un comptable ne voient pas cet onglet et ne peuvent pas
+l'atteindre, meme en connaissant le canal.
+
+L'ecran separe les comptes en deux listes, **Acces autorise** et **Acces
+interdit**, avec pour chacun son portrait, sa fonction et son identifiant.
+
+| Action | Effet |
+| --- | --- |
+| **Nouveau compte** | Nom, identifiant, mot de passe, fonction. La description du role s'affiche pendant le choix. |
+| **Interdire l acces** | Le compte ne peut plus se connecter ni apparaitre a la connexion. **Ses ventes restent au journal** : rien n'est efface. |
+| **Redonner l acces** | Le compte retrouve son mot de passe habituel. |
+| **Changer la fonction** | Passe un caissier gerant, un gerant administrateur, etc. |
+| **Mot de passe** / **Portrait** | Reinitialiser l'un, choisir l'autre. |
+
+Quatre garde-fous :
+
+- on ne s'interdit pas **son propre** acces, et on ne change pas sa propre
+  fonction : il faut un autre administrateur ;
+- il doit toujours rester **au moins un administrateur actif** ; la base refuse
+  le dernier verrou, sinon plus personne ne pourrait creer de compte ;
+- chaque creation, blocage et changement de fonction est **inscrit au journal
+  d'audit** avec son auteur et sa date ;
+- un compte bloque garde son historique : interdire un acces n'est pas
+  supprimer une personne.
+
 ## Connexion par portraits
 
 L'ecran de connexion presente les comptes de la base : un portrait, le prenom

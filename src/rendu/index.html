@@ -69,6 +69,7 @@
       <button data-vue="clients" data-permission="clients:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></svg><span class="libelle-menu">Clients & credits</span></button>
       <button data-vue="fournisseurs" data-permission="fournisseurs:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h.01" /> <path d="M16 16h.01" /> <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z" /> <path d="M8 16h.01" /></svg><span class="libelle-menu">Fournisseurs</span></button>
       <button data-vue="journal" data-permission="caisse:journal"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" /> <line x1="8" x2="16" y1="6" y2="6" /> <line x1="16" x2="16" y1="14" y2="18" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" /></svg><span class="libelle-menu">Caisse</span></button>
+      <button data-vue="utilisateurs" data-permission="utilisateurs:gerer"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg><span class="libelle-menu">Utilisateurs</span></button>
       <button data-vue="fichier" data-permission="base:gerer"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" /></svg><span class="libelle-menu">Fichier</span></button>
       <button data-vue="reglages" data-permission-any="parametres:gerer,utilisateurs:gerer,base:gerer,rapports:exports"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></svg><span class="libelle-menu">Reglages</span></button>
       <button data-vue="aide"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="m4.93 4.93 4.24 4.24" /> <path d="m14.83 9.17 4.24-4.24" /> <path d="m14.83 14.83 4.24 4.24" /> <path d="m9.17 14.83-4.24 4.24" /> <circle cx="12" cy="12" r="4" /></svg><span class="libelle-menu">Aide</span></button>
@@ -341,6 +342,11 @@
       <div class="aide-page" id="contenu-aide"></div>
     </div>
 
+    <!-- Utilisateurs : comptes et droits d acces -->
+    <div id="vue-utilisateurs" class="vue">
+      <div id="contenu-utilisateurs"></div>
+    </div>
+
     <!-- Fichier : gestion des bases de donnees -->
     <div id="vue-fichier" class="vue">
       <div id="contenu-fichier"></div>
@@ -444,12 +450,10 @@
         <div>
           <div class="panneau">
             <h3>Comptes</h3>
-            <table>
-              <thead><tr><th>Nom</th><th>Identifiant</th><th>Role</th><th></th></tr></thead>
-              <tbody id="corps-utilisateurs"></tbody>
-            </table>
-            <button class="bouton discret espace-haut" id="bouton-nouvel-utilisateur">
-              Ajouter un compte
+            <p class="aide">La gestion des comptes a son propre onglet : <strong>Utilisateurs</strong>,
+              dans le menu de gauche. On y cree un compte, on change une fonction et on interdit un acces.</p>
+            <button class="bouton discret espace-haut" id="bouton-aller-utilisateurs" type="button">
+              Ouvrir la gestion des utilisateurs
             </button>
           </div>
         </div>
@@ -475,6 +479,7 @@
 <script src="../metier/guide-utilisateur.js"></script>
 <script src="aide.js"></script>
 <script src="connexion.js"></script>
+<script src="utilisateurs.js"></script>
 <script src="fichier.js"></script>
 <script src="reglages.js"></script>
 <script src="app.js"></script>

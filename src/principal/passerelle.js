@@ -126,6 +126,7 @@ contextBridge.exposeInMainWorld('caisse', {
     motDePasse: appeler('utilisateurs:motDePasse'),
     activer: appeler('utilisateurs:activer'),
     avatar: appeler('utilisateurs:avatar'),
+    role: appeler('utilisateurs:role'),
   },
   parametres: {
     lire: appeler('parametres:lire'),

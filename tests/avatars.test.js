@@ -110,3 +110,67 @@ test('l ecran de connexion par portraits est cable', () => {
   assert.ok(passerelle.includes('session:comptes'));
   assert.ok(passerelle.includes('utilisateurs:avatar'));
 });
+
+/* --- Onglet Utilisateurs : qui peut faire quoi ----------------------------- */
+
+test('seul l administrateur gere les comptes', () => {
+  for (const role of utilisateurs.rolesDisponibles()) {
+    const attendu = role.code === 'administrateur';
+    assert.equal(
+      role.permissions.includes('utilisateurs:gerer'), attendu,
+      'le role ' + role.code + ' ne doit pas gerer les comptes'
+    );
+  }
+});
+
+test('interdire un acces conserve l historique et laisse un administrateur', () => {
+  const base = ouvrirMemoire();
+  const patron = utilisateurs.creer(base, {
+    nom: 'Franck Konhi', identifiant: 'franck', motDePasse: 'Patron2026', role: 'administrateur',
+  });
+  const caissiere = utilisateurs.creer(base, {
+    nom: 'Awa Kone', identifiant: 'awa', motDePasse: 'Service2026', role: 'caissier',
+  });
+
+  utilisateurs.activer(base, caissiere.id, false);
+  assert.equal(utilisateurs.authentifier(base, 'awa', 'Service2026'), null, 'acces interdit');
+  assert.ok(utilisateurs.lister(base).some((c) => c.id === caissiere.id), 'le compte reste en base');
+
+  utilisateurs.activer(base, caissiere.id, true);
+  assert.ok(utilisateurs.authentifier(base, 'awa', 'Service2026'), 'acces rendu');
+
+  // Le dernier administrateur ne peut pas se verrouiller dehors. On ecarte
+  // d'abord l'acces standard livre avec le logiciel.
+  const standard = utilisateurs.lister(base).find((c) => c.identifiant === 'civ');
+  utilisateurs.activer(base, standard.id, false);
+  assert.equal(utilisateurs.administrateursActifs(base), 1, 'il ne reste que le patron');
+  assert.throws(() => utilisateurs.activer(base, patron.id, false), /au moins un administrateur/);
+  assert.throws(() => utilisateurs.changerRole(base, patron.id, 'caissier'), /au moins un administrateur/);
+});
+
+test('un deuxieme administrateur libere le premier', () => {
+  const base = ouvrirMemoire();
+  const premier = utilisateurs.creer(base, {
+    nom: 'Premier Responsable', identifiant: 'resp1', motDePasse: 'Gestion2026', role: 'administrateur',
+  });
+  utilisateurs.creer(base, {
+    nom: 'Second Responsable', identifiant: 'resp2', motDePasse: 'Gestion2026', role: 'administrateur',
+  });
+  assert.equal(utilisateurs.administrateursActifs(base), 3, 'CIV, resp1 et resp2');
+  const change = utilisateurs.changerRole(base, premier.id, 'gerant');
+  assert.equal(change.role, 'gerant');
+  assert.equal(change.roleLibelle, 'Gerant');
+});
+
+test('l onglet Utilisateurs est cable', () => {
+  const racine = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(racine, 'src', 'rendu', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(racine, 'src', 'rendu', 'app.js'), 'utf8');
+  const passerelle = fs.readFileSync(path.join(racine, 'src', 'principal', 'passerelle.js'), 'utf8');
+
+  assert.match(html, /data-vue="utilisateurs" data-permission="utilisateurs:gerer"/);
+  assert.match(html, /id="vue-utilisateurs"/);
+  assert.match(html, /<script src="utilisateurs\.js"><\/script>/);
+  assert.match(app, /utilisateurs: \{ titre:/);
+  assert.ok(passerelle.includes('utilisateurs:role'));
+});
