@@ -629,6 +629,75 @@ const MIGRATIONS = [
       ajouterColonneSiAbsente(base, 'utilisateurs', 'avatar', 'TEXT');
     },
   },
+  {
+    version: 20,
+    intitule: 'Depenses de marche et ventilation par poste',
+    appliquer(base) {
+      base.exec(`
+        CREATE TABLE IF NOT EXISTS postes_depense (
+          code TEXT PRIMARY KEY,
+          libelle TEXT NOT NULL,
+          compte TEXT,
+          matiere INTEGER NOT NULL DEFAULT 0,
+          ordre INTEGER NOT NULL DEFAULT 0,
+          aide TEXT,
+          actif INTEGER NOT NULL DEFAULT 1
+        );
+
+        CREATE TABLE IF NOT EXISTS depenses (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          numero TEXT NOT NULL UNIQUE,
+          date_depense TEXT NOT NULL,
+          libelle TEXT,
+          beneficiaire TEXT,
+          mode_reglement TEXT NOT NULL DEFAULT 'especes',
+          montant INTEGER NOT NULL,
+          caisse_id INTEGER REFERENCES sessions_caisse (id),
+          utilisateur_id INTEGER REFERENCES utilisateurs (id),
+          statut TEXT NOT NULL DEFAULT 'validee',
+          annulee_le TEXT,
+          motif_annulation TEXT,
+          note TEXT,
+          cree_le TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_depenses_date ON depenses (date_depense);
+        CREATE INDEX IF NOT EXISTS idx_depenses_caisse ON depenses (caisse_id);
+
+        CREATE TABLE IF NOT EXISTS lignes_depense (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          depense_id INTEGER NOT NULL REFERENCES depenses (id) ON DELETE CASCADE,
+          poste TEXT NOT NULL,
+          libelle TEXT,
+          montant INTEGER NOT NULL,
+          automatique INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_lignes_depense_depense ON lignes_depense (depense_id);
+        CREATE INDEX IF NOT EXISTS idx_lignes_depense_poste ON lignes_depense (poste);
+
+        CREATE TABLE IF NOT EXISTS mots_ventilation (
+          mot TEXT PRIMARY KEY,
+          poste TEXT NOT NULL,
+          origine TEXT NOT NULL DEFAULT 'livre'
+        );
+      `);
+
+      // Postes et vocabulaire livres avec le logiciel. Ils sont poses ici une
+      // fois pour toutes : l'exploitant qui les modifie ne les verra pas
+      // revenir a la mise a jour suivante.
+      const ventilation = require('../metier/ventilation');
+      const poserPoste = base.prepare(
+        'INSERT OR IGNORE INTO postes_depense (code, libelle, compte, matiere, ordre, aide, actif) ' +
+          'VALUES (?, ?, ?, ?, ?, ?, 1)'
+      );
+      for (const poste of ventilation.POSTES) {
+        poserPoste.run(poste.code, poste.libelle, poste.compte, poste.matiere ? 1 : 0, poste.ordre, poste.aide);
+      }
+      const poserMot = base.prepare(
+        "INSERT OR IGNORE INTO mots_ventilation (mot, poste, origine) VALUES (?, ?, 'livre')"
+      );
+      for (const entree of ventilation.dictionnaireLivre()) poserMot.run(entree.mot, entree.poste);
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

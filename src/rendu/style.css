@@ -6528,6 +6528,7 @@ body { overflow: hidden; }
 /* Tout ecran qui n'organise pas lui-meme son defilement en recoit un. */
 #vue-tableauBord.actif,
 #vue-achats.actif,
+#vue-depenses.actif,
 #vue-benefices.actif,
 #vue-stock.actif,
 #vue-articles.actif,
@@ -6609,3 +6610,88 @@ body { overflow: hidden; }
 /* Menu reduit : l'ascenseur mangerait la moitie de la colonne de 66 px. */
 body.menu-reduit .navigation { scrollbar-width: thin; }
 body.menu-reduit .navigation::-webkit-scrollbar { width: 6px; }
+
+/* ---------------------------------------------------------------------------
+   Depenses de marche (mode restaurant).
+   L'ecran repond a une seule question : combien la matiere m'a coute par
+   rapport a ce que j'ai vendu. Le ratio est donc la premiere chose qu'on voit,
+   en couleur, avant meme le detail des fiches.
+   --------------------------------------------------------------------------- */
+.depenses-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.depenses-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.periode-depenses { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.cartes-depenses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.carte-chiffre,
+.carte-ratio {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  background: var(--panneau, rgba(255, 255, 255, 0.04));
+}
+
+.carte-chiffre strong { font-size: 20px; }
+
+.carte-ratio .valeur-ratio { font-size: 30px; line-height: 1.1; }
+
+/* Trois couleurs, trois verdicts : on doit comprendre sans lire. */
+.carte-ratio.bon { border-color: #20b878; box-shadow: inset 0 0 0 1px rgba(32, 184, 120, 0.35); }
+.carte-ratio.bon .valeur-ratio { color: #20b878; }
+.carte-ratio.moyen { border-color: #f58220; box-shadow: inset 0 0 0 1px rgba(245, 130, 32, 0.35); }
+.carte-ratio.moyen .valeur-ratio { color: #f58220; }
+.carte-ratio.mauvais { border-color: #e2574c; box-shadow: inset 0 0 0 1px rgba(226, 87, 76, 0.35); }
+.carte-ratio.mauvais .valeur-ratio { color: #e2574c; }
+
+.barre-part {
+  min-width: 90px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.18);
+  overflow: hidden;
+}
+
+.barre-part .remplissage {
+  height: 100%;
+  padding-left: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #ffffff;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #0b7f4d, #20b878);
+}
+
+.ligne-ventilation {
+  display: grid;
+  grid-template-columns: 1fr 120px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.ligne-ventilation select,
+.ligne-ventilation input { width: 100%; }
+
+.aide.alerte { color: #e2574c; font-weight: 600; }
+
+tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }

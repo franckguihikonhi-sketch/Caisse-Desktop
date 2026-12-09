@@ -10,6 +10,7 @@ const ventes = require('../donnees/ventes');
 const clients = require('../donnees/clients');
 const fournisseurs = require('../donnees/fournisseurs');
 const achats = require('../donnees/achats');
+const depenses = require('../donnees/depenses');
 const caisse = require('../donnees/caisse');
 const stocks = require('../donnees/stocks');
 const inventaires = require('../donnees/inventaires');
@@ -234,6 +235,22 @@ function enregistrerCanaux(bd, session) {
   repondre('achats:retours', (options) => achats.listerRetours(bd, options ?? {}), droit(P.ACHATS_LIRE));
   repondre('achats:annulerRetour', ({ id, motif }) => achats.annulerRetour(bd, id, motif, session.utilisateur.id), droit(P.ACHATS_GERER,
     (a, r) => ({ action: 'annulation', entite: 'retour_fournisseur', entiteId: a.id, resume: r.numero + ' annule - ' + (a.motif || '') })));
+
+  // --- Depenses de marche (restaurant) ---------------------------------------
+  repondre('depenses:postes', () => depenses.postes(bd), droit(P.ACHATS_LIRE));
+  repondre('depenses:proposer', (donnees) => depenses.proposer(bd, donnees ?? {}), droit(P.ACHATS_LIRE));
+  repondre('depenses:lister', (options) => depenses.lister(bd, options ?? {}), droit(P.ACHATS_LIRE));
+  repondre('depenses:lire', ({ id }) => depenses.lire(bd, id), droit(P.ACHATS_LIRE));
+  repondre('depenses:parPoste', (options) => depenses.parPoste(bd, options ?? {}), droit(P.ACHATS_LIRE));
+  repondre('depenses:ratio', (options) => depenses.ratioMatiere(bd, options ?? {}), droit(P.ACHATS_LIRE));
+  repondre('depenses:enregistrer', (donnees) =>
+    depenses.enregistrer(bd, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.ACHATS_GERER,
+      (_a, r) => ({ action: 'creation', entite: 'depense', entiteId: r.id,
+        resume: r.numero + ' - ' + r.montant + ' F - ' + r.lignes.map((l) => l.posteLibelle).join(', '),
+        details: { montant: r.montant, postes: r.lignes.length } })));
+  repondre('depenses:annuler', ({ id, motif }) => depenses.annuler(bd, id, motif, session.utilisateur.id),
+    droit(P.ACHATS_GERER,
+      (a, r) => ({ action: 'annulation', entite: 'depense', entiteId: r.id, resume: r.numero + ' annulee - ' + (a.motif || '') })));
 
   // --- Ventes ----------------------------------------------------------------
   repondre('ventes:enregistrer', (commande) =>

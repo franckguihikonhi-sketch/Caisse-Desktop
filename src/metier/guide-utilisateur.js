@@ -103,6 +103,29 @@ const GUIDE_UTILISATEUR = [
     ],
   },
   {
+    id: 'depenses-marche',
+    titre: 'Depenses de marche au maquis',
+    resume: 'Suivre l argent remis pour le marche, le repartir par poste et surveiller le ratio matiere.',
+    motsCles: ['depense', 'marche', 'vivres', 'ratio', 'matiere', 'ventilation', 'restaurant', 'maquis', 'syscohada'],
+    etapes: [
+      'Activez le mode restaurant dans Reglages : l onglet Depenses apparait alors dans la barre de gauche.',
+      'Au depart du marche, cliquez sur Nouvelle depense et saisissez le montant remis.',
+      'Ecrivez deux mots sur ce qui a ete achete : le logiciel repartit tout seul entre les postes.',
+      'Corrigez la repartition si besoin, puis enregistrez : l argent sort de la caisse du jour.',
+      'Le soir, regardez le ratio matiere : il dit si la cuisine coute trop cher.',
+    ],
+    vigilance: [
+      'Les vivres n entrent pas en stock : ils partent en charge, car personne ne compte les tomates chaque soir.',
+      'Une depense en especes exige une caisse ouverte, sinon le fond du soir ne tomberait pas juste.',
+      'Un ratio matiere au-dessus de 45 % signale un achat trop cher, des portions trop larges ou une fuite.',
+      'Une depense ne s efface pas : elle s annule avec un motif, et la trace reste.',
+    ],
+    actions: [
+      { libelle: 'Ouvrir Depenses', vue: 'depenses', permission: 'achats:lire' },
+      { libelle: 'Ouvrir Reglages', vue: 'reglages', permissionAny: ['parametres:gerer'] },
+    ],
+  },
+  {
     id: 'securite-audit',
     titre: 'Securite, audit et actions critiques',
     resume: 'Comprendre les permissions, les motifs obligatoires et l historique complet des operations sensibles.',

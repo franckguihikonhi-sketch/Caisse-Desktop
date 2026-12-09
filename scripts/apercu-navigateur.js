@@ -26,6 +26,9 @@ const shimAvatars = '(function(){var module={exports:{}};var exports=module.expo
   + avatarsSrc.replace("'use strict';", '') + ';window.__avatars=module.exports;})();';
 const shimGraphiques = '(function(){var module={exports:{}};var exports=module.exports;'
   + graphiquesSrc.replace("'use strict';", '') + ';window.__graphiques=module.exports;})();';
+const ventilationSrc = fs.readFileSync(path.join(racine, 'src', 'metier', 'ventilation.js'), 'utf8');
+const shimVentilation = '(function(){var module={exports:{}};var exports=module.exports;'
+  + ventilationSrc.replace("'use strict';", '') + ';window.__ventilation=module.exports;})();';
 
 const serie = (() => {
   const out = []; const base = new Date('2026-09-21T12:00:00Z');
@@ -190,6 +193,68 @@ window.caisse = {
  motDePasse:{problemes:(v,c)=>window.__politique.problemes(v,c),force:(v,c)=>window.__politique.force(v,c),longueurMin:window.__politique.LONGUEUR_MIN},
  parametres:{lire:()=>ok(parametres),ecrire:(v)=>{Object.assign(parametres,v||{});return ok(parametres);}},
  tableauDeBord:{lire:()=>ok(dash)},
+ depenses:(() => {
+  const postesDemo=[{code:'vivres',libelle:'Vivres frais',compte:'6022',matiere:true,ordre:1},
+   {code:'viande',libelle:'Viande et poisson',compte:'6021',matiere:true,ordre:2},
+   {code:'condiments',libelle:'Condiments et epicerie',compte:'6023',matiere:true,ordre:3},
+   {code:'boissons',libelle:'Boissons',compte:'6011',matiere:true,ordre:4},
+   {code:'energie',libelle:'Gaz, charbon et eau',compte:'6052',matiere:false,ordre:5},
+   {code:'emballages',libelle:'Emballages et vaisselle jetable',compte:'6081',matiere:false,ordre:6},
+   {code:'transport',libelle:'Transport et manutention',compte:'6141',matiere:false,ordre:7},
+   {code:'entretien',libelle:'Entretien et hygiene',compte:'6054',matiere:false,ordre:8},
+   {code:'divers',libelle:'Divers',compte:'6058',matiere:false,ordre:9}];
+  const V=window.__ventilation;
+  const ficheDemo=(numero,libelle,qui,montant,repartition,date)=>({id:numero,numero:numero,dateDepense:date||dash.date,
+    libelle:libelle,beneficiaire:qui,modeReglement:'especes',montant:montant,statut:'validee',annulee:false,
+    lignes:repartition.map((r,i)=>{const p=postesDemo.find(x=>x.code===r.poste)||postesDemo[8];
+      return {id:i+1,poste:p.code,posteLibelle:p.libelle,compte:p.compte,matiere:p.matiere,libelle:libelle,montant:r.montant,automatique:true};})});
+  const fiches=[ficheDemo('DEP-0001','tomates gombo piment aubergine','Awa',14000,[{poste:'vivres',montant:14000}]),
+   ficheDemo('DEP-0002','poulet et poisson capitaine','Kouassi',22000,[{poste:'viande',montant:22000}]),
+   ficheDemo('DEP-0003','bouteille de gaz','Mariam',9500,[{poste:'energie',montant:9500}]),
+   ficheDemo('DEP-0004','huile cube maggi sel','Awa',6500,[{poste:'condiments',montant:6500}]),
+   ficheDemo('DEP-0005','marche du jour','Awa',18000,[{poste:'vivres',montant:9000},{poste:'viande',montant:6000},{poste:'condiments',montant:3000}])];
+  let suite=6;
+  const resumer=()=>{const parPoste=new Map();
+    for(const f of fiches){if(f.statut!=='validee')continue;
+      for(const l of f.lignes){const e=parPoste.get(l.poste)||{code:l.poste,libelle:l.posteLibelle,compte:l.compte,matiere:l.matiere,fiches:0,total:0};
+        e.total+=l.montant;e.fiches+=1;parPoste.set(l.poste,e);}}
+    const lignes=[...parPoste.values()].sort((a,b)=>b.total-a.total);
+    const total=lignes.reduce((s,l)=>s+l.total,0);
+    const matiere=lignes.filter(l=>l.matiere).reduce((s,l)=>s+l.total,0);
+    return {du:dash.date,au:dash.date,total:total,matiere:matiere,autres:total-matiere,
+      lignes:lignes.map(l=>({...l,part:total>0?Math.round(l.total/total*1000)/10:0}))};};
+  return {
+   postes:()=>ok(postesDemo),
+   lister:()=>ok(fiches.slice().reverse()),
+   lire:({id})=>ok(fiches.find(f=>f.id===id)||fiches[0]),
+   parPoste:()=>ok(resumer()),
+   proposer:({montant,libelle})=>repondre(()=>{
+     const total=Number(montant)||0;
+     if(total<=0) throw new Error('Le montant de la depense doit etre un montant entier superieur a zero.');
+     const poste=V.posteDuTexte(libelle||'');
+     if(poste) return {origine:'libelle',montant:total,lignes:[{poste:poste,montant:total,libelle:libelle||null,automatique:true}]};
+     const resume=resumer();
+     if(resume.total>0){const cle=resume.lignes.map(l=>({poste:l.code,part:l.total}));
+       return {origine:'habitudes',montant:total,lignes:V.repartir(total,cle).map(l=>({...l,libelle:libelle||null,automatique:true}))};}
+     return {origine:'defaut',montant:total,lignes:[{poste:'vivres',montant:total,libelle:libelle||null,automatique:true}]};}),
+   ratio:()=>{const r=resumer();const ca=dash.ventes.total;
+     const ratio=ca>0?Math.round(r.matiere/ca*1000)/10:null;
+     return ok({du:r.du,au:r.au,chiffreAffaires:ca,matiere:r.matiere,autresCharges:r.autres,totalDepenses:r.total,ratio:ratio,
+       appreciation:ratio===null?'Pas encore de vente sur la periode':ratio<=38?'Bon : la matiere reste maitrisee':ratio<=45?'A surveiller : la matiere pese lourd':'Alerte : achats trop chers, portions trop larges ou fuite'});},
+   enregistrer:(d)=>repondre(()=>{
+     const total=Number(d&&d.montant)||0;
+     if(total<=0) throw new Error('Le montant de la depense doit etre un montant entier superieur a zero.');
+     const lignes=(d.lignes&&d.lignes.length?d.lignes:[{poste:'vivres',montant:total}]);
+     const somme=lignes.reduce((s,l)=>s+(Number(l.montant)||0),0);
+     if(somme!==total) throw new Error('La ventilation ne tombe pas juste : '+somme+' F repartis pour '+total+' F payes.');
+     const numero='DEP-'+String(suite++).padStart(4,'0');
+     const fiche=ficheDemo(numero,d.libelle||'Depense',d.beneficiaire||'',total,lignes.map(l=>({poste:l.poste,montant:Number(l.montant)})));
+     fiches.push(fiche);return fiche;}),
+   annuler:({id,motif})=>repondre(()=>{
+     if(!motif||!String(motif).trim()) throw new Error("L'annulation de la depense exige un motif obligatoire pour l'historique.");
+     const f=fiches.find(x=>x.id===id);if(!f) throw new Error('Depense introuvable.');
+     f.statut='annulee';f.annulee=true;f.motifAnnulation=String(motif);return f;})};
+ })(),
  articles:{lister:()=>ok(articles),chercher:({texte}={})=>ok(articles.filter(a=>!texte||(a.reference+' '+a.designation).toLowerCase().includes(String(texte).toLowerCase()))),parCodeBarres:({code}={})=>ok(articles.find(a=>a.codeBarres===String(code))||null),creer:(a)=>ok({id:9,...a}),modifier:({article})=>ok(article),retirer:()=>ok(true),attribuerCodeInterne:()=>ok('2000000000015'),sousLeSeuil:()=>ok([articles[2]]),categories:()=>ok([...new Set(articles.map(a=>a.categorie).filter(Boolean))].sort())},
  ventes:{enregistrer:({lignes})=>ok({...vente,...panier(lignes||[])}),journal:()=>ok([vente]),parServeur:()=>ok([{utilisateurId:1,nom:'Administrateur CIV',nombre:12,total:92000,credit:25000},
    {utilisateurId:2,nom:'Awa Kone',nombre:6,total:43000,credit:0}]),
@@ -251,6 +316,7 @@ const serveur = http.createServer((req, res) => {
     if (url === 'preview-politique.js') { res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}); return res.end(shimPolitique); }
     if (url === 'preview-avatars.js') { res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}); return res.end(shimAvatars); }
     if (url === 'preview-graphiques.js') { res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}); return res.end(shimGraphiques); }
+    if (url === 'preview-ventilation.js') { res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}); return res.end(shimVentilation); }
     if (url === 'preview-bridge.js') { res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}); return res.end(bridge); }
     let f = !url || url === 'index.html' ? path.join(rendu, 'index.html')
       : url.startsWith('assets/') ? path.join(assets, url.slice(7))
@@ -264,7 +330,7 @@ const serveur = http.createServer((req, res) => {
       corps = Buffer.from(String(corps)
         .replace(/<meta http-equiv="Content-Security-Policy"[\s\S]*?>/, '')
         .replace('<script src="commun.js"></script>',
-          '<script src="/preview-avatars.js"></script>\n<script src="/preview-graphiques.js"></script>\n<script src="/preview-politique.js"></script>\n<script src="/preview-bridge.js"></script>\n<script src="commun.js"></script>'));
+          '<script src="/preview-ventilation.js"></script>\n<script src="/preview-avatars.js"></script>\n<script src="/preview-graphiques.js"></script>\n<script src="/preview-politique.js"></script>\n<script src="/preview-bridge.js"></script>\n<script src="commun.js"></script>'));
     }
     res.writeHead(200, {'Content-Type': mime(f), 'Cache-Control':'no-store'});
     res.end(corps);

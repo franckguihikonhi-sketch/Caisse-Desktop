@@ -86,6 +86,8 @@ const ATTENDUS = [
   'ventes:annulerRetour',
   'notes:lister', 'notes:lire', 'notes:enCours', 'notes:ouvrir', 'notes:ajouterLigne',
   'notes:changerQuantite', 'notes:renommer', 'notes:scinder', 'notes:encaisser', 'notes:annuler',
+  'depenses:postes', 'depenses:proposer', 'depenses:enregistrer', 'depenses:lister',
+  'depenses:lire', 'depenses:annuler', 'depenses:parPoste', 'depenses:ratio',
   'utilisateurs:roles', 'utilisateurs:lister', 'utilisateurs:creer', 'utilisateurs:motDePasse',
   'utilisateurs:activer', 'utilisateurs:avatar', 'utilisateurs:role',
   'parametres:lire', 'parametres:ecrire',
@@ -232,6 +234,39 @@ test('table : ouvrir, servir, changer de table, separer, encaisser', async () =>
   assert.ok(parServeur.length >= 1);
 });
 
+test('depenses de marche : ventilation, caisse et ratio matiere', async () => {
+  const postes = await reussir('depenses:postes');
+  assert.ok(postes.some((p) => p.code === 'vivres' && p.compte === '6022'));
+
+  const proposition = await reussir('depenses:proposer', { montant: 15000, libelle: 'tomates et gombo' });
+  assert.equal(proposition.origine, 'libelle');
+  assert.equal(proposition.lignes[0].poste, 'vivres');
+
+  const fiche = await reussir('depenses:enregistrer', {
+    montant: 15000, libelle: 'tomates et gombo', beneficiaire: 'Awa',
+  });
+  assert.match(fiche.numero, /^DEP-/);
+  assert.equal(fiche.lignes.reduce((s, l) => s + l.montant, 0), 15000);
+  assert.equal((await reussir('depenses:lire', { id: fiche.id })).numero, fiche.numero);
+  assert.ok((await reussir('depenses:lister', {})).length >= 1);
+
+  // La sortie d'especes se voit immediatement dans la caisse.
+  const caisseApres = await reussir('caisse:etat');
+  assert.equal(caisseApres.resume.sortiesDepenses, 15000);
+
+  const resume = await reussir('depenses:parPoste', {});
+  assert.equal(resume.total, 15000);
+  const ratio = await reussir('depenses:ratio', {});
+  assert.ok(ratio.appreciation.length > 0);
+
+  assert.match(await refuser('depenses:enregistrer', {
+    montant: 9000, lignes: [{ poste: 'vivres', montant: 1000 }],
+  }), /tombe pas juste/);
+  assert.match(await refuser('depenses:annuler', { id: fiche.id }), /motif/i);
+  const annulee = await reussir('depenses:annuler', { id: fiche.id, motif: 'Double saisie du matin' });
+  assert.equal(annulee.annulee, true);
+});
+
 test('client a credit : creance, reglement, solde', async () => {
   const client = await reussir('clients:creer', { nom: 'Awa Kone', telephone: '0102030405' });
   const ked = (await reussir('articles:chercher', { texte: 'KED' }))[0];
@@ -336,6 +371,8 @@ test('un caissier ne depasse pas ses droits', async () => {
   assert.ok(await refuser('utilisateurs:lister'));
   assert.ok(await refuser('parametres:ecrire', { 'boutique.nom': 'Detournee' }));
   assert.ok(await refuser('audit:lister', {}));
+  assert.ok(await refuser('depenses:enregistrer', { montant: 5000, libelle: 'tomates' }),
+    'un caissier ne sort pas l argent du marche');
   // Il ne peut pas non plus changer le mot de passe d'un autre compte.
   assert.ok(await refuser('utilisateurs:motDePasse', { id: 1, motDePasse: 'Vole2026!' }));
   // Mais il change bien le sien.

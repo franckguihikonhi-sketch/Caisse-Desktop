@@ -43,8 +43,15 @@ test('l export CSV cree les rapports Excel attendus', () => {
   });
 
   const resultat = exportsRapports.exporterCsv(base, dossier, { jour });
-  assert.equal(resultat.nombreFichiers, 7);
+  assert.equal(resultat.nombreFichiers, 9);
   assert.ok(fs.existsSync(path.join(resultat.dossier, 'articles-stock.csv')));
+  // Depenses de marche : le comptable doit les recevoir ventilees par compte.
+  assert.ok(fs.existsSync(path.join(resultat.dossier, 'depenses-ventilees.csv')));
+  assert.ok(fs.existsSync(path.join(resultat.dossier, 'depenses-par-compte.csv')));
+  assert.match(
+    fs.readFileSync(path.join(resultat.dossier, 'depenses-ventilees.csv'), 'utf8'),
+    /Numero;Date;Compte;Poste/
+  );
   assert.ok(fs.existsSync(path.join(resultat.dossier, 'ventes-du-jour.csv')));
   assert.ok(fs.existsSync(path.join(resultat.dossier, 'benefices-par-facture.csv')));
 

@@ -108,6 +108,16 @@ contextBridge.exposeInMainWorld('caisse', {
     retours: appeler('achats:retours'),
     annulerRetour: appeler('achats:annulerRetour'),
   },
+  depenses: {
+    postes: appeler('depenses:postes'),
+    proposer: appeler('depenses:proposer'),
+    enregistrer: appeler('depenses:enregistrer'),
+    lister: appeler('depenses:lister'),
+    lire: appeler('depenses:lire'),
+    annuler: appeler('depenses:annuler'),
+    parPoste: appeler('depenses:parPoste'),
+    ratio: appeler('depenses:ratio'),
+  },
   ventes: {
     enregistrer: appeler('ventes:enregistrer'),
     lire: appeler('ventes:lire'),

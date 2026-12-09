@@ -26,6 +26,7 @@ function montrerApercu() {
     __avatars: require('../src/metier/avatars'),
     __graphiques: require('../src/metier/graphiques'),
     __politique: require('../src/metier/mot-de-passe'),
+    __ventilation: require('../src/metier/ventilation'),
   };
   const bac = { window: fenetre, console, Intl, Date, Math, JSON, Promise };
   bac.globalThis = bac;
@@ -126,6 +127,36 @@ test('le service en salle fonctionne dans l apercu, changement de table compris'
     'encaisser la table'
   );
   assert.ok(encaissee.vente);
+});
+
+test('les depenses de marche fonctionnent dans l apercu', async () => {
+  const { depenses } = montrerApercu();
+  const postes = await reussir(depenses.postes({}), 'lister les postes');
+  assert.ok(postes.some((p) => p.code === 'vivres' && p.compte === '6022'));
+
+  const surLibelle = await reussir(depenses.proposer({ montant: 12000, libelle: 'tomates et gombo' }), 'proposer');
+  assert.equal(surLibelle.origine, 'libelle');
+  assert.equal(surLibelle.lignes[0].poste, 'vivres');
+  assert.equal(surLibelle.lignes.reduce((s, l) => s + l.montant, 0), 12000);
+
+  const surHabitudes = await reussir(depenses.proposer({ montant: 10000, libelle: 'marche' }), 'proposer');
+  assert.equal(surHabitudes.origine, 'habitudes');
+  assert.equal(surHabitudes.lignes.reduce((s, l) => s + l.montant, 0), 10000);
+
+  const fiche = await reussir(depenses.enregistrer({
+    montant: 7000, libelle: 'charbon', lignes: [{ poste: 'energie', montant: 7000 }],
+  }), 'enregistrer une depense');
+  assert.equal(fiche.montant, 7000);
+
+  const faux = await depenses.enregistrer({ montant: 5000, lignes: [{ poste: 'vivres', montant: 4000 }] });
+  assert.equal(faux.ok, false, 'une ventilation qui ne tombe pas juste doit etre refusee');
+  assert.match(faux.erreur, /tombe pas juste/);
+
+  const ratio = await reussir(depenses.ratio({}), 'ratio matiere');
+  assert.ok(ratio.ratio > 0);
+  assert.ok(ratio.appreciation.length > 0);
+  assert.ok((await reussir(depenses.parPoste({}), 'par poste')).total > 0);
+  assert.equal((await depenses.annuler({ id: 'DEP-0001' })).ok, false, 'un motif reste obligatoire');
 });
 
 test('l apercu refuse clairement ce qu il ne peut pas faire sans Electron', async () => {

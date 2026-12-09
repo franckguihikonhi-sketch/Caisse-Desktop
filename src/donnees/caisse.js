@@ -98,6 +98,20 @@ function retoursClientsParMode(base, sessionId) {
   ).all(sessionId);
 }
 
+/* Les depenses de marche sortent du tiroir comme un reglement fournisseur.
+   On interroge la table directement plutot que le module depenses, qui lui
+   depend deja de la caisse : on evite une dependance circulaire. */
+function depensesParMode(base, sessionId) {
+  const table = base
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'depenses'")
+    .get();
+  if (!table) return [];
+  return base.prepare(
+    'SELECT mode_reglement AS mode, COUNT(*) AS nombre, COALESCE(SUM(montant), 0) AS total ' +
+      "FROM depenses WHERE caisse_id = ? AND statut = 'validee' GROUP BY mode_reglement"
+  ).all(sessionId);
+}
+
 function sommeMode(lignes, mode) {
   return lignes.find((l) => l.mode === mode)?.total ?? 0;
 }
@@ -109,6 +123,7 @@ function resumeSession(base, sessionId) {
   const reglementsClients = reglementsClientsParMode(base, sessionId);
   const reglementsFournisseurs = reglementsFournisseursParMode(base, sessionId);
   const retoursClients = retoursClientsParMode(base, sessionId);
+  const depenses = depensesParMode(base, sessionId);
 
   const totalVentes = ventes.reduce((s, l) => s + l.total, 0);
   const ventesCredit = sommeMode(ventes, 'credit');
@@ -120,7 +135,10 @@ function resumeSession(base, sessionId) {
   const especesClients = sommeMode(reglementsClients, 'especes');
   const especesFournisseurs = sommeMode(reglementsFournisseurs, 'especes');
   const especesRetoursClients = sommeMode(retoursClients, 'especes');
-  const totalTheorique = session.fondOuverture + especesVentes + especesClients - especesFournisseurs - especesRetoursClients;
+  const sortiesDepenses = depenses.reduce((s, l) => s + l.total, 0);
+  const especesDepenses = sommeMode(depenses, 'especes');
+  const totalTheorique = session.fondOuverture + especesVentes + especesClients -
+    especesFournisseurs - especesRetoursClients - especesDepenses;
 
   return {
     session,
@@ -128,12 +146,14 @@ function resumeSession(base, sessionId) {
     reglementsClients,
     reglementsFournisseurs,
     retoursClients,
+    depenses,
     totalVentes,
     ventesEncaissees,
     ventesCredit,
     entreesCreances,
     sortiesFournisseurs,
     sortiesRetoursClients,
+    sortiesDepenses,
     totalTheorique,
   };
 }

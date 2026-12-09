@@ -62,6 +62,7 @@
       <button data-vue="tableauBord" data-permission="dashboard:lire" class="actif"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></svg><span class="libelle-menu">Tableau de bord</span></button>
       <button data-vue="vente" data-permission="vente:encaisser"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /> <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /> <circle cx="18" cy="20" r="2" /> <circle cx="8" cy="20" r="2" /></svg><span class="libelle-menu">Vente</span></button>
       <button data-vue="achats" data-permission="achats:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /> <path d="M15 18H9" /> <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /> <circle cx="17" cy="18" r="2" /> <circle cx="7" cy="18" r="2" /></svg><span class="libelle-menu">Achats</span></button>
+      <button data-vue="depenses" data-permission="achats:lire" data-restaurant="oui" hidden><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18" /> <path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" /> <path d="M5 7l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13" /> <path d="M10 12v5" /> <path d="M14 12v5" /></svg><span class="libelle-menu">Depenses</span></button>
       <button data-vue="benefices" data-permission="rapports:benefices"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></svg><span class="libelle-menu">Benefices</span></button>
       <button data-vue="audit" data-permission="audit:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg><span class="libelle-menu">Audit</span></button>
       <button data-vue="stock" data-permission="stock:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></svg><span class="libelle-menu">Stock</span></button>
@@ -181,6 +182,46 @@
               </tr>
             </thead>
             <tbody id="corps-achats"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Depenses de marche (mode restaurant) -->
+    <div id="vue-depenses" class="vue">
+      <div class="depenses-page">
+        <div class="panneau depenses-entete">
+          <div>
+            <span class="libelle-doux">Sorties de caisse</span>
+            <h3>Depenses de marche</h3>
+            <p class="aide">Le marche du matin n'entre pas en stock : c'est une charge. Indiquez le montant remis,
+               deux mots sur ce qui a ete achete, et la repartition se fait toute seule.</p>
+          </div>
+          <div class="periode-depenses" id="periode-depenses"></div>
+        </div>
+        <div class="cartes-depenses" id="ratio-matiere"></div>
+        <div class="panneau depenses-postes">
+          <h3>Repartition par poste</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Poste</th><th>Compte</th><th class="nombre">Fiches</th>
+                <th class="nombre">Total</th><th>Part</th>
+              </tr>
+            </thead>
+            <tbody id="corps-postes-depense"></tbody>
+          </table>
+        </div>
+        <div class="panneau depenses-historique">
+          <h3>Fiches de marche</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Numero</th><th>Date</th><th>Achete</th><th>Qui</th>
+                <th>Ventilation</th><th class="nombre">Montant</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="corps-depenses"></tbody>
           </table>
         </div>
       </div>
@@ -469,6 +510,7 @@
 <script src="tableau-bord.js"></script>
 <script src="vente.js"></script>
 <script src="achats.js"></script>
+<script src="depenses.js"></script>
 <script src="benefices.js"></script>
 <script src="stock.js"></script>
 <script src="articles.js"></script>

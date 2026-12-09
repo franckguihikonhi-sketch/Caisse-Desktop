@@ -6,6 +6,7 @@ const VUES = {
   tableauBord: { titre: 'Tableau de bord', module: () => TableauBord },
   vente: { titre: 'Vente', module: () => Vente },
   achats: { titre: 'Achats marchandises', module: () => Achats },
+  depenses: { titre: 'Depenses de marche', module: () => Depenses },
   benefices: { titre: 'Benefices par facture d achat', module: () => Benefices },
   stock: { titre: 'Stock restant', module: () => Stock },
   articles: { titre: 'Articles', module: () => Articles },
@@ -46,6 +47,13 @@ function appliquerActivite() {
     const pluriel = marque.dataset.mot.startsWith('pieces');
     const majuscule = marque.dataset.mot.endsWith('-maj');
     marque.textContent = motPiece(pluriel ? 2 : 1, { majuscule });
+  }
+
+  // Ecrans propres a un metier : les depenses de marche n'ont de sens qu'au
+  // maquis. On masque l'onglet plutot que de le montrer vide a une boutique.
+  for (const bouton of $$('.navigation button[data-restaurant="oui"]')) {
+    bouton.hidden = !restaurant;
+    if (!restaurant && bouton.classList.contains('actif')) ouvrirVue('tableauBord');
   }
 
   const enTete = $('#titre-vue');

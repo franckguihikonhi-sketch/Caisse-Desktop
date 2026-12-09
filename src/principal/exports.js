@@ -9,6 +9,7 @@ const stocks = require('../donnees/stocks');
 const clients = require('../donnees/clients');
 const fournisseurs = require('../donnees/fournisseurs');
 const benefices = require('../donnees/benefices');
+const depenses = require('../donnees/depenses');
 
 function cellule(valeur) {
   if (valeur === null || valeur === undefined) return '';
@@ -128,12 +129,58 @@ function exporterCsv(base, dossierRacine, { jour = new Date().toISOString().slic
     { titre: 'Derniere vente', valeur: 'derniereVente' },
   ], lignesBenefices));
 
+  // Depenses de marche, ventilees par compte SYSCOHADA : le comptable importe
+  // le fichier tel quel, sans retraitement.
+  const lignesDepenses = [];
+  for (const fiche of depenses.lister(base, { limite: 500 })) {
+    for (const ligne of fiche.lignes) {
+      lignesDepenses.push({
+        numero: fiche.numero,
+        date: String(fiche.dateDepense).slice(0, 10),
+        libelle: fiche.libelle,
+        beneficiaire: fiche.beneficiaire,
+        mode: fiche.modeReglement,
+        statut: fiche.statut,
+        poste: ligne.posteLibelle,
+        compte: ligne.compte,
+        matiere: ligne.matiere,
+        montant: ligne.montant,
+      });
+    }
+  }
+  fichiers.push(ecrireCsv(path.join(dossier, 'depenses-ventilees.csv'), [
+    { titre: 'Numero', valeur: 'numero' },
+    { titre: 'Date', valeur: 'date' },
+    { titre: 'Compte', valeur: 'compte' },
+    { titre: 'Poste', valeur: 'poste' },
+    { titre: 'Libelle', valeur: 'libelle' },
+    { titre: 'Beneficiaire', valeur: 'beneficiaire' },
+    { titre: 'Reglement', valeur: 'mode' },
+    { titre: 'Matiere', valeur: 'matiere' },
+    { titre: 'Montant', valeur: 'montant' },
+    { titre: 'Statut', valeur: 'statut' },
+  ], lignesDepenses));
+
+  const resumeDepenses = depenses.parPoste(base, {
+    du: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
+    au: jour,
+  });
+  fichiers.push(ecrireCsv(path.join(dossier, 'depenses-par-compte.csv'), [
+    { titre: 'Compte', valeur: 'compte' },
+    { titre: 'Poste', valeur: 'libelle' },
+    { titre: 'Nombre de fiches', valeur: 'fiches' },
+    { titre: 'Total', valeur: 'total' },
+    { titre: 'Part %', valeur: 'part' },
+    { titre: 'Matiere', valeur: 'matiere' },
+  ], resumeDepenses.lignes));
+
   const manifeste = path.join(dossier, 'README-export.txt');
   fs.writeFileSync(manifeste,
     'Export Ivoire-Gestion\r\n' +
     'Date: ' + new Date().toLocaleString('fr-FR') + '\r\n' +
     'Jour des ventes exportees: ' + jour + '\r\n\r\n' +
-    'Fichiers CSV compatibles Excel: articles-stock, ventes-du-jour, mouvements-stock, creances-clients, dettes-fournisseurs, benefices-par-facture.\r\n'
+    'Fichiers CSV compatibles Excel: articles-stock, ventes-du-jour, mouvements-stock, creances-clients, dettes-fournisseurs, benefices-par-facture, depenses-ventilees, depenses-par-compte.\r\n' +
+    'Les depenses portent leur compte SYSCOHADA : 6021 viande et poisson, 6022 vivres frais, 6023 condiments, 6011 boissons, 6052 gaz et eau, 6081 emballages, 6141 transport, 6054 entretien, 6058 divers.\r\n'
   );
   fichiers.push(manifeste);
 

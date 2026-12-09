@@ -511,6 +511,38 @@ la repartition par serveur. Trois actions sont volontairement refusees avec un
 message clair, parce qu'elles touchent de vrais fichiers : creer une base,
 ouvrir une base, changer de base.
 
+## Depenses de marche (mode restaurant)
+
+Un maquis n'achete pas ce qu'il revend : le matin on remet de l'argent pour le
+marche, et la matiere part en cuisine sans jamais entrer en stock. L'onglet
+**Depenses**, visible uniquement en mode restaurant, enregistre cette sortie
+sous forme de fiche de marche.
+
+La saisie tient en quinze secondes : un montant, deux mots sur ce qui a ete
+achete, et la repartition se fait seule. Trois niveaux, du plus sur au plus
+approximatif :
+
+1. le libelle parle (« tomates », « gombo ») : tout va sur le poste reconnu ;
+2. sinon, la repartition moyenne des 30 derniers jours s'applique ;
+3. a defaut, tout part en vivres frais, a corriger d'un geste.
+
+Une correction est retenue : deplacez « glacons » vers Gaz et charbon une fois,
+le logiciel ne se trompera plus.
+
+Neuf postes sont livres, chacun avec son compte SYSCOHADA : vivres frais
+(6022), viande et poisson (6021), condiments (6023), boissons (6011), gaz,
+charbon et eau (6052), emballages (6081), transport (6141), entretien (6054),
+divers (6058). L'export CSV sort deja ventile par compte, pret pour le
+comptable.
+
+Une depense en especes sort de la caisse du jour, comme un reglement
+fournisseur : le fond compte le soir tombe juste. Elle ne s'efface jamais, elle
+s'annule avec un motif.
+
+Le **ratio matiere** — matiere achetee rapportee aux ventes — est affiche en
+tete d'ecran, en couleur : vert jusqu'a 38 %, orange jusqu'a 45 %, rouge
+au-dela. C'est la mesure qui dit si la maison gagne de l'argent.
+
 ## Vocabulaire du mode restaurant
 
 Quand **Type d'activite** est regle sur *Restaurant*, le mot **piece** devient
