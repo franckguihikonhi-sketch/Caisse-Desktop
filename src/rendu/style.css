@@ -6766,3 +6766,24 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   bottom: 68px;
   z-index: 1;
 }
+
+/* ---------------------------------------------------------------------------
+   Fiche de depense : la zone « Repartition » ne doit jamais ressembler a un
+   champ casse. Vide, elle explique ce qu'elle attend ; remplie, elle coulisse
+   dans son cadre pendant que le montant reste en haut et « Enregistrer » en
+   bas.
+   --------------------------------------------------------------------------- */
+.formulaire-depense .ventilation {
+  min-height: 86px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formulaire-depense .vide-ventilation {
+  margin: auto 0;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.formulaire-depense h4 { margin: 18px 0 6px; }

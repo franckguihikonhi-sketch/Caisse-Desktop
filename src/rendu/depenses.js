@@ -236,6 +236,14 @@ const Depenses = {
 
       const dessiner = () => {
         vider(zoneVentilation);
+        // Tant qu'aucun montant n'est tape, la zone reste vide : sans un mot
+        // d'explication elle ressemble a un champ casse.
+        if (lignes.length === 0) {
+          zoneVentilation.append(creer('p', {
+            classe: 'aide vide-ventilation',
+            texte: 'Tapez le montant remis : les postes se remplissent tout seuls ici, et vous pourrez les corriger.',
+          }));
+        }
         for (const [index, ligne] of lignes.entries()) {
           const choix = creer('select', {});
           for (const poste of postes) {
@@ -315,8 +323,18 @@ const Depenses = {
         }
       };
 
+      // On n'attend pas que le champ perde le focus : la repartition se forme
+      // pendant la frappe, avec un court repos pour ne pas appeler a chaque
+      // chiffre.
+      let minuteur = null;
+      const proposerBientot = () => {
+        if (minuteur) clearTimeout(minuteur);
+        minuteur = setTimeout(() => { minuteur = null; proposer(); }, 350);
+      };
       champMontant.addEventListener('change', proposer);
       champLibelle.addEventListener('change', proposer);
+      champMontant.addEventListener('input', proposerBientot);
+      champLibelle.addEventListener('input', proposerBientot);
 
       const valider = async () => {
         const montant = Number(champMontant.value) || 0;
@@ -346,7 +364,9 @@ const Depenses = {
         }
       };
 
-      return creer('div', {}, [
+      dessiner();
+
+      return creer('div', { classe: 'formulaire-depense' }, [
         creer('h3', { texte: 'Nouvelle depense de marche' }),
         creer('p', {
           classe: 'aide',

@@ -101,6 +101,17 @@ test('les panneaux d un ecran ne se laissent pas comprimer', () => {
   assert.ok(declare('.depenses-entete', 'overflow', 'visible'));
 });
 
+test('la repartition d une depense annonce ce qu elle attend', () => {
+  // Une zone grise vide fait croire a un champ casse : elle doit porter un
+  // texte et garder une hauteur minimale.
+  const rendu = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'depenses.js'), 'utf8');
+  assert.match(rendu, /vide-ventilation/, 'la zone vide doit afficher une explication');
+  assert.match(rendu, /Tapez le montant remis/);
+  assert.ok(/\.formulaire-depense \.ventilation\s*\{[^}]*min-height/.test(CSS),
+    'la zone de repartition garde une hauteur minimale');
+  assert.ok(declare('.ventilation', 'overflow-y', 'auto'), 'elle coulisse une fois remplie');
+});
+
 test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
   assert.ok(/#ecran-application\s*\{[^}]*height:\s*100vh/.test(CSS));
   assert.ok(/body\s*\{\s*overflow:\s*hidden/.test(CSS));
