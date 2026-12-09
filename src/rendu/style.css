@@ -6763,3 +6763,49 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 }
 
 .formulaire-depense h4 { margin: 18px 0 6px; }
+
+/* ---------------------------------------------------------------------------
+   Fiche de depense batie comme l'ecran de vente.
+   Le cadre ne bouge pas : titre en haut, boutons en bas, et entre les deux une
+   seule zone qui coulisse. Rappel du piege d'une colonne flex : sans
+   « min-height: 0 » l'enfant refuse de retrecir et aucun ascenseur n'apparait.
+   --------------------------------------------------------------------------- */
+.boite:has(.formulaire-depense) {
+  display: flex;
+  overflow: hidden;
+  height: min(88vh, 860px);
+  padding: 0 22px;
+}
+
+.formulaire-depense {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.formulaire-depense h3,
+.formulaire-depense .actions { position: static; flex: 0 0 auto; }
+
+.corps-depense {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scroll-behavior: smooth;
+  padding-bottom: 4px;
+}
+
+/* Ascenseur attrapable au doigt, comme ailleurs dans le logiciel. */
+.corps-depense { scrollbar-width: auto; scrollbar-color: rgba(245, 130, 32, 0.8) transparent; }
+.corps-depense::-webkit-scrollbar { width: 12px; }
+.corps-depense::-webkit-scrollbar-track { margin: 4px 0; border-radius: 8px; background: rgba(0, 0, 0, 0.12); }
+.corps-depense::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+  background-color: rgba(245, 130, 32, 0.85);
+}
+.corps-depense::-webkit-scrollbar-thumb:hover { background-color: #f58220; }

@@ -118,6 +118,19 @@ test('la repartition d une depense annonce ce qu elle attend', () => {
     'aucune ligne ne doit etre ecrasee dans le cadre');
 });
 
+test('la fiche de depense est batie comme l ecran de vente', () => {
+  // Cadre fixe, une seule zone qui coulisse au milieu, boutons toujours en bas.
+  const rendu = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'depenses.js'), 'utf8');
+  assert.match(rendu, /classe: 'corps-depense'/, 'les champs vivent dans une zone defilante');
+  assert.ok(/\.boite:has\(\.formulaire-depense\)\s*\{[^}]*overflow:\s*hidden/.test(CSS),
+    'le cadre lui-meme ne doit pas defiler');
+  assert.ok(declare('.corps-depense', 'overflow-y', 'auto'));
+  assert.ok(declare('.corps-depense', 'min-height', '0'),
+    'sans min-height: 0 une colonne flex ne donne jamais d ascenseur');
+  assert.ok(/\.formulaire-depense h3,\s*\.formulaire-depense \.actions\s*\{[^}]*flex:\s*0 0 auto/.test(CSS),
+    'titre et boutons gardent leur place');
+});
+
 test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
   assert.ok(/#ecran-application\s*\{[^}]*height:\s*100vh/.test(CSS));
   assert.ok(/body\s*\{\s*overflow:\s*hidden/.test(CSS));

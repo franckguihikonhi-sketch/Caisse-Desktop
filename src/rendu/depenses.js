@@ -280,7 +280,12 @@ const Depenses = {
           classe: 'bouton discret', texte: '+ Ajouter un poste', attributs: { type: 'button' },
           sur: {
             click: () => {
-              lignes.push({ poste: postes[0].code, montant: 0 });
+              // Un poste deja pris et un montant a zero ne servent a rien :
+              // on propose le premier poste libre et ce qui reste a repartir.
+              const pris = new Set(lignes.map((l) => l.poste));
+              const libre = postes.find((p) => !pris.has(p.code)) || postes[0];
+              const reste = Math.max(0, (Number(champMontant.value) || 0) - total());
+              lignes.push({ poste: libre.code, montant: reste });
               dessiner();
               majEcart();
             },
@@ -373,21 +378,25 @@ const Depenses = {
 
       dessiner();
 
+      // Meme charpente que l'ecran de vente : un cadre qui ne bouge pas, une
+      // seule zone qui coulisse au milieu, les boutons toujours en bas.
       return creer('div', { classe: 'formulaire-depense' }, [
         creer('h3', { texte: 'Nouvelle depense de marche' }),
-        creer('p', {
-          classe: 'aide',
-          texte: 'Montant remis, deux mots sur ce qui a ete achete, et le logiciel repartit tout seul.',
-        }),
-        creer('label', { texte: 'Montant remis (F CFA)' }, [champMontant]),
-        creer('label', { texte: 'Achete (quelques mots suffisent)' }, [champLibelle]),
-        creer('label', { texte: 'Qui est parti' }, [champQui]),
-        creer('label', { texte: 'Reglement' }, [champMode]),
-        creer('h4', { texte: 'Repartition' }),
-        origine,
-        zoneVentilation,
-        ecart,
-        message,
+        creer('div', { classe: 'corps-depense' }, [
+          creer('p', {
+            classe: 'aide',
+            texte: 'Montant remis, deux mots sur ce qui a ete achete, et le logiciel repartit tout seul.',
+          }),
+          creer('label', { texte: 'Montant remis (F CFA)' }, [champMontant]),
+          creer('label', { texte: 'Achete (quelques mots suffisent)' }, [champLibelle]),
+          creer('label', { texte: 'Qui est parti' }, [champQui]),
+          creer('label', { texte: 'Reglement' }, [champMode]),
+          creer('h4', { texte: 'Repartition' }),
+          origine,
+          zoneVentilation,
+          ecart,
+          message,
+        ]),
         creer('div', { classe: 'actions' }, [
           creer('button', {
             classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' },
