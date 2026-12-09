@@ -582,6 +582,34 @@ Resultat                            44 500
 C'est ce chiffre, et non la marge article, qui dit ce qui reste a la maison.
 Une journee negative affiche un avertissement.
 
+## Cloture de periode
+
+Tant qu'une periode n'est pas arretee, le benefice par facture d'achat se
+recalcule a chaque affichage : une facture saisie en retard fait bouger un mois
+deja annonce au patron. L'onglet **Cloture** y met fin.
+
+On choisit un **debut** et une **fin** (periode libre : un mois, une semaine,
+du 12 au 27), on regarde le compte propose, puis on arrete :
+
+1. chaque quantite vendue est rattachee au **lot d'achat** qui l'a fournie,
+   selon le **premier entre, premier sorti** (FIFO), et ce rattachement est
+   **ecrit en base** — il ne se recalcule plus jamais ;
+2. les totaux sont figes : ventes, cout d'achat des marchandises vendues,
+   depenses de marche (matiere / fonctionnement), resultat ;
+3. les dates de la periode sont **verrouillees**.
+
+Le verrou est **souple** : un administrateur peut forcer une ecriture, mais il
+doit donner un **motif**, et le passage en force part dans le journal d'audit.
+Rouvrir une periode exige aussi un motif ; les rattachements figes sont alors
+effaces et tout redevient modifiable.
+
+Les ventes qui ne trouvent aucune facture d'achat (stock d'ouverture, reception
+jamais saisie) sont **signalees** au lieu d'etre comptees comme du benefice pur.
+
+Permissions : `cloture:gerer` pour arreter une periode (administrateur et
+gerant), `cloture:rouvrir` pour la rouvrir ou forcer une ecriture
+(administrateur seul).
+
 ## Vocabulaire du mode restaurant
 
 Quand **Type d'activite** est regle sur *Restaurant*, le mot **piece** devient

@@ -108,6 +108,14 @@ contextBridge.exposeInMainWorld('caisse', {
     retours: appeler('achats:retours'),
     annulerRetour: appeler('achats:annulerRetour'),
   },
+  clotures: {
+    lister: appeler('clotures:lister'),
+    lire: appeler('clotures:lire'),
+    apercu: appeler('clotures:apercu'),
+    periodeDe: appeler('clotures:periodeDe'),
+    cloturer: appeler('clotures:cloturer'),
+    rouvrir: appeler('clotures:rouvrir'),
+  },
   depenses: {
     postes: appeler('depenses:postes'),
     proposer: appeler('depenses:proposer'),

@@ -33,6 +33,10 @@ const PERMISSIONS = Object.freeze({
   ACHATS_LIRE: 'achats:lire',
   ACHATS_GERER: 'achats:gerer',
   RAPPORTS_BENEFICES: 'rapports:benefices',
+  // Arreter une periode : les chiffres ne bougent plus. Rouvrir, ou ecrire en
+  // force dans une periode arretee, reste reserve a l'administrateur.
+  CLOTURE_GERER: 'cloture:gerer',
+  CLOTURE_ROUVRIR: 'cloture:rouvrir',
   RAPPORTS_EXPORTS: 'rapports:exports',
   AUDIT_LIRE: 'audit:lire',
   UTILISATEURS_GERER: 'utilisateurs:gerer',
@@ -76,6 +80,7 @@ const DEFINITIONS_ROLES = Object.freeze({
       PERMISSIONS.ACHATS_GERER,
       PERMISSIONS.RAPPORTS_BENEFICES,
       PERMISSIONS.RAPPORTS_EXPORTS,
+      PERMISSIONS.CLOTURE_GERER,
       PERMISSIONS.AUDIT_LIRE,
     ],
   },

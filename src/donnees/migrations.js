@@ -698,6 +698,59 @@ const MIGRATIONS = [
       for (const entree of ventilation.dictionnaireLivre()) poserMot.run(entree.mot, entree.poste);
     },
   },
+  {
+    version: 21,
+    intitule: 'Cloture de periode et rattachement des ventes a leur achat',
+    appliquer(base) {
+      base.exec(`
+        -- Une periode arretee : ses chiffres ne bougent plus.
+        CREATE TABLE IF NOT EXISTS clotures (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          numero TEXT NOT NULL UNIQUE,
+          du TEXT NOT NULL,
+          au TEXT NOT NULL,
+          statut TEXT NOT NULL DEFAULT 'fermee',
+          methode TEXT NOT NULL DEFAULT 'fifo',
+          cloture_le TEXT NOT NULL,
+          cloture_par_id INTEGER REFERENCES utilisateurs (id),
+          rouverte_le TEXT,
+          rouverte_par_id INTEGER REFERENCES utilisateurs (id),
+          motif_reouverture TEXT,
+          note TEXT,
+          totaux_json TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_clotures_periode ON clotures (du, au);
+        CREATE INDEX IF NOT EXISTS idx_clotures_statut ON clotures (statut);
+
+        -- Chaque quantite vendue rattachee au lot d'achat qui l'a fournie.
+        -- Une fois ecrite, la ligne ne se recalcule plus : c'est elle qui fait
+        -- foi, meme si une facture ancienne est saisie plus tard.
+        CREATE TABLE IF NOT EXISTS affectations_vente_achat (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          cloture_id INTEGER NOT NULL REFERENCES clotures (id) ON DELETE CASCADE,
+          ligne_vente_id INTEGER NOT NULL REFERENCES lignes_vente (id),
+          vente_id INTEGER NOT NULL REFERENCES ventes (id),
+          vente_numero TEXT,
+          date_vente TEXT NOT NULL,
+          ligne_achat_id INTEGER REFERENCES lignes_achat (id),
+          achat_id INTEGER REFERENCES achats (id),
+          achat_numero TEXT,
+          date_achat TEXT,
+          article_id INTEGER REFERENCES articles (id),
+          reference TEXT,
+          designation TEXT,
+          quantite_stock INTEGER NOT NULL,
+          cout_unitaire INTEGER NOT NULL DEFAULT 0,
+          cout_total INTEGER NOT NULL DEFAULT 0,
+          chiffre_affaires INTEGER NOT NULL DEFAULT 0,
+          benefice INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_affectations_cloture ON affectations_vente_achat (cloture_id);
+        CREATE INDEX IF NOT EXISTS idx_affectations_ligne_vente ON affectations_vente_achat (ligne_vente_id);
+        CREATE INDEX IF NOT EXISTS idx_affectations_ligne_achat ON affectations_vente_achat (ligne_achat_id);
+      `);
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

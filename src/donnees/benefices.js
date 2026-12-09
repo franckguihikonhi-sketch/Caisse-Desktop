@@ -312,4 +312,81 @@ function lister(base, options = {}) {
   return { resume, factures, facturesDisponibles, selection };
 }
 
-module.exports = { lister };
+/* --- Rattachement fin : quelle vente a consomme quel lot ---------------------
+   « lister » agrege par facture d'achat. Pour cloturer une periode il faut le
+   detail : telle ligne de vente a pris tant de pieces dans tel lot, a tel
+   cout. On rejoue le meme FIFO, mais on sort chaque rattachement.
+
+   Les affectations deja figees par une cloture passee sont fournies par
+   l'appelant : elles consomment leurs lots d'avance et leurs ventes sont
+   sautees. C'est ce qui garantit qu'une facture saisie en retard ne vient pas
+   rebattre les cartes d'un mois deja arrete. */
+function affectations(base, { lotsConsommes = new Map(), ventesFigees = new Set() } = {}) {
+  const lots = lireLotsAchats(base);
+  const parArticle = new Map();
+  for (const lot of lots) {
+    lot.restant = Math.max(0, nombre(lot.quantiteStockNette) - nombre(lotsConsommes.get(lot.ligneAchatId)));
+    if (!parArticle.has(lot.articleId)) parArticle.set(lot.articleId, []);
+    parArticle.get(lot.articleId).push(lot);
+  }
+
+  const sorties = [];
+  for (const vente of lireVentesNettes(base)) {
+    if (ventesFigees.has(vente.ligneVenteId)) continue;
+    let restant = vente.quantiteStockVendue;
+    for (const lot of parArticle.get(vente.articleId) ?? []) {
+      if (restant <= 0) break;
+      if (lot.restant <= 0) continue;
+      if (String(lot.dateAchat) > String(vente.dateVente)) continue;
+      const quantite = Math.min(restant, lot.restant);
+      const chiffre = arrondir(vente.revenuPiece * quantite);
+      const cout = arrondir(lot.coutPiece * quantite);
+      sorties.push({
+        ligneVenteId: vente.ligneVenteId,
+        venteId: vente.venteId,
+        venteNumero: vente.venteNumero,
+        dateVente: vente.dateVente,
+        ligneAchatId: lot.ligneAchatId,
+        achatId: lot.achatId,
+        achatNumero: lot.achatNumero,
+        dateAchat: lot.dateAchat,
+        articleId: vente.articleId,
+        reference: vente.reference,
+        designation: vente.designation,
+        quantiteStock: quantite,
+        coutUnitaire: arrondir(lot.coutPiece),
+        cout,
+        chiffreAffaires: chiffre,
+        benefice: chiffre - cout,
+      });
+      lot.restant -= quantite;
+      restant -= quantite;
+    }
+    if (restant > 0) {
+      // Vendu sans achat connu : stock d'ouverture, ou facture jamais saisie.
+      // On le dit au lieu de le compter comme du benefice pur.
+      const chiffre = arrondir(vente.revenuPiece * restant);
+      sorties.push({
+        ligneVenteId: vente.ligneVenteId,
+        venteId: vente.venteId,
+        venteNumero: vente.venteNumero,
+        dateVente: vente.dateVente,
+        ligneAchatId: null,
+        achatId: null,
+        achatNumero: null,
+        dateAchat: null,
+        articleId: vente.articleId,
+        reference: vente.reference,
+        designation: vente.designation,
+        quantiteStock: restant,
+        coutUnitaire: 0,
+        cout: 0,
+        chiffreAffaires: chiffre,
+        benefice: chiffre,
+      });
+    }
+  }
+  return sorties;
+}
+
+module.exports = { lister, affectations };

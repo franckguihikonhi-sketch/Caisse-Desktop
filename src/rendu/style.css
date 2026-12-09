@@ -6530,6 +6530,7 @@ body { overflow: hidden; }
 #vue-achats.actif,
 #vue-depenses.actif,
 #vue-benefices.actif,
+#vue-clotures.actif,
 #vue-stock.actif,
 #vue-articles.actif,
 #vue-clients.actif,
@@ -6832,3 +6833,82 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 
 .panneau-resultat .ligne-cloture.total .montant { color: var(--succes, #0a7d3f); }
 .panneau-resultat .ligne-cloture.total.alerte .montant { color: var(--danger, #c0392b); }
+
+/* ---------------------------------------------------------------------------
+   Ecran Cloture de periode.
+   --------------------------------------------------------------------------- */
+.clotures-page { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.clotures-page > * { flex: 0 0 auto; }
+
+.clotures-detail { display: flex; flex-direction: column; gap: 16px; }
+
+.ligne-periode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.ligne-periode:hover { border-color: #f58220; }
+.ligne-periode.active { border-color: #0b7f4d; background: rgba(11, 127, 77, 0.07); }
+.ligne-periode.rouverte { opacity: 0.75; }
+
+.etiquette-statut {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.etiquette-statut.fermee { background: rgba(11, 127, 77, 0.15); color: #0b7f4d; }
+.etiquette-statut.ouverte { background: rgba(245, 130, 32, 0.18); color: #a35200; }
+
+.panneau-cloture .ligne-cloture.total {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 2px solid var(--bord);
+  color: var(--texte);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.actions-cloture { margin-top: 12px; }
+
+/* La fiche de cloture suit la meme charpente que celle des depenses :
+   cadre fixe, zone centrale defilante, boutons toujours visibles. */
+.boite:has(.formulaire-cloture) {
+  display: flex;
+  overflow: hidden;
+  max-height: min(88vh, 860px);
+  padding: 0 22px;
+}
+
+.formulaire-cloture {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.formulaire-cloture h3,
+.formulaire-cloture .actions { position: static; flex: 0 0 auto; }
+
+.corps-cloture {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.apercu-cloture {
+  padding: 10px;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.06);
+}

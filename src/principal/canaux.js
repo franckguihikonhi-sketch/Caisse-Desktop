@@ -11,6 +11,7 @@ const clients = require('../donnees/clients');
 const fournisseurs = require('../donnees/fournisseurs');
 const achats = require('../donnees/achats');
 const depenses = require('../donnees/depenses');
+const clotures = require('../donnees/clotures');
 const caisse = require('../donnees/caisse');
 const stocks = require('../donnees/stocks');
 const inventaires = require('../donnees/inventaires');
@@ -251,6 +252,21 @@ function enregistrerCanaux(bd, session) {
   repondre('depenses:annuler', ({ id, motif }) => depenses.annuler(bd, id, motif, session.utilisateur.id),
     droit(P.ACHATS_GERER,
       (a, r) => ({ action: 'annulation', entite: 'depense', entiteId: r.id, resume: r.numero + ' annulee - ' + (a.motif || '') })));
+
+  // --- Cloture de periode ----------------------------------------------------
+  repondre('clotures:lister', (options) => clotures.lister(bd, options ?? {}), droit(P.RAPPORTS_BENEFICES));
+  repondre('clotures:lire', ({ id }) => clotures.lire(bd, id), droit(P.RAPPORTS_BENEFICES));
+  repondre('clotures:apercu', (options) => clotures.apercu(bd, options ?? {}), droit(P.RAPPORTS_BENEFICES));
+  repondre('clotures:periodeDe', ({ date } = {}) => clotures.periodeDe(bd, date), droit(P.RAPPORTS_BENEFICES));
+  repondre('clotures:cloturer', (donnees) =>
+    clotures.cloturer(bd, { ...donnees, utilisateur: session.utilisateur }), droit(P.CLOTURE_GERER,
+      (_a, r) => ({ action: 'cloture', entite: 'cloture', entiteId: r.id,
+        resume: r.numero + ' - periode ' + r.du + ' au ' + r.au,
+        details: r.totaux })));
+  repondre('clotures:rouvrir', ({ id, motif }) =>
+    clotures.rouvrir(bd, id, { motif, utilisateur: session.utilisateur }), droit(P.CLOTURE_ROUVRIR,
+      (a, r) => ({ action: 'reouverture', entite: 'cloture', entiteId: r.id,
+        resume: r.numero + ' rouverte - ' + (a.motif || '') })));
 
   // --- Ventes ----------------------------------------------------------------
   repondre('ventes:enregistrer', (commande) =>

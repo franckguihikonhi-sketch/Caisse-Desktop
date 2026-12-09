@@ -177,6 +177,11 @@ function lire(base, id) {
  * propose lui-meme : c'est le cas courant, l'exploitant tape un montant et
  * valide. La somme des lignes doit toujours egaler le montant paye.
  */
+/** Verrou de periode : chargement tardif, les deux modules se croisent. */
+function verrou() {
+  return require('./clotures');
+}
+
 function enregistrer(base, donnees = {}) {
   return base.transaction(() => {
     const montant = entier('Le montant de la depense', donnees.montant);
@@ -184,6 +189,11 @@ function enregistrer(base, donnees = {}) {
     if (!MODES.includes(mode)) throw new RangeError('Mode de reglement inconnu pour une depense.');
 
     const date = donnees.dateDepense || horodater();
+    verrou().verifierEcriture(base, date, {
+      forcer: donnees.forcerCloture, motif: donnees.motifCloture,
+      utilisateur: donnees.utilisateur ?? (donnees.utilisateurId ? { id: donnees.utilisateurId } : null),
+      operation: 'Cette depense',
+    });
     const libelle = texte(donnees.libelle);
     const beneficiaire = texte(donnees.beneficiaire, 80);
 
@@ -239,6 +249,10 @@ function annuler(base, id, motif, utilisateurId = null) {
     const depense = lire(base, id);
     if (!depense) throw new RangeError('Depense introuvable.');
     if (depense.annulee) throw new RangeError('Cette depense est deja annulee.');
+    verrou().verifierEcriture(base, depense.dateDepense, {
+      utilisateur: utilisateurId ? { id: utilisateurId } : null,
+      operation: 'L annulation de cette depense',
+    });
     const raison = exigerMotif(motif, "L'annulation de la depense " + depense.numero);
     base.prepare(
       "UPDATE depenses SET statut = 'annulee', annulee_le = ?, motif_annulation = ?, " +

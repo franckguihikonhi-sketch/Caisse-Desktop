@@ -197,6 +197,50 @@ window.caisse = {
  motDePasse:{problemes:(v,c)=>window.__politique.problemes(v,c),force:(v,c)=>window.__politique.force(v,c),longueurMin:window.__politique.LONGUEUR_MIN},
  parametres:{lire:()=>ok(parametres),ecrire:(v)=>{Object.assign(parametres,v||{});return ok(parametres);}},
  tableauDeBord:{lire:()=>ok(dash)},
+ clotures:(() => {
+  // Demonstration : une periode deja arretee, et de quoi en arreter d'autres.
+  const totauxDemo=(du,au)=>({ventesPeriode:1850000,chiffreAffairesStocke:720000,coutMarchandises:468000,
+    margeStock:252000,ventesSansAchatConnu:0,
+    depenses:{total:690000,matiere:521000,fonctionnement:169000,lignes:[]},
+    resultat:1850000-468000-690000,taux:37.4,affectations:42});
+  const affectationsDemo=[
+   {venteNumero:'V-0184',dateVente:'2026-08-14',achatNumero:'ACH-20260801-0001',dateAchat:'2026-08-01',reference:'FLAG',designation:'Flag 60 cl',quantiteStock:24,coutUnitaire:650,cout:15600,chiffreAffaires:24000,benefice:8400},
+   {venteNumero:'V-0191',dateVente:'2026-08-16',achatNumero:'ACH-20260801-0001',dateAchat:'2026-08-01',reference:'FLAG',designation:'Flag 60 cl',quantiteStock:12,coutUnitaire:650,cout:7800,chiffreAffaires:12000,benefice:4200},
+   {venteNumero:'V-0203',dateVente:'2026-08-21',achatNumero:'ACH-20260810-0002',dateAchat:'2026-08-10',reference:'EAU50',designation:'Eau minerale 50 cl',quantiteStock:48,coutUnitaire:150,cout:7200,chiffreAffaires:12000,benefice:4800}];
+  const parAchatDemo=[
+   {achatNumero:'ACH-20260801-0001',dateAchat:'2026-08-01',quantiteStock:36,cout:23400,chiffreAffaires:36000,benefice:12600,ventes:2},
+   {achatNumero:'ACH-20260810-0002',dateAchat:'2026-08-10',quantiteStock:48,cout:7200,chiffreAffaires:12000,benefice:4800,ventes:1}];
+  let suite=2;
+  const periodes=[{id:1,numero:'CLO-202608-001',du:'2026-08-01',au:'2026-08-31',statut:'fermee',methode:'fifo',
+    clotureLe:'2026-09-01T08:15:00',note:'Mois d aout',totaux:totauxDemo('2026-08-01','2026-08-31')}];
+  const detail=(p)=>({...p,affectations:p.statut==='fermee'?affectationsDemo:[],parAchat:p.statut==='fermee'?parAchatDemo:[]});
+  return {
+   lister:()=>ok(periodes.slice().sort((a,b)=>b.du.localeCompare(a.du))),
+   lire:({id})=>ok(detail(periodes.find(p=>p.id===id)||periodes[0])),
+   periodeDe:({date})=>ok(periodes.find(p=>p.statut==='fermee'&&date>=p.du&&date<=p.au)||null),
+   apercu:({du,au})=>repondre(()=>{
+     const debut=String(du||dash.date).slice(0,10), fin=String(au||debut).slice(0,10);
+     if(fin<debut) throw new Error('La date de fin doit suivre la date de debut.');
+     const conflit=periodes.find(p=>p.statut==='fermee'&&p.du<=fin&&p.au>=debut);
+     const t=totauxDemo(debut,fin);
+     return {du:debut,au:fin,methode:'fifo',
+       conflit:conflit?{numero:conflit.numero,du:conflit.du,au:conflit.au}:null,
+       affectations:affectationsDemo,nombreAffectations:affectationsDemo.length,
+       ventesPeriode:t.ventesPeriode,chiffreAffairesStocke:t.chiffreAffairesStocke,
+       coutMarchandises:t.coutMarchandises,margeStock:t.margeStock,
+       ventesSansAchatConnu:0,lignesSansAchatConnu:0,depenses:t.depenses,resultat:t.resultat,taux:t.taux};}),
+   cloturer:({du,au,note})=>repondre(()=>{
+     const debut=String(du||dash.date).slice(0,10), fin=String(au||debut).slice(0,10);
+     if(periodes.some(p=>p.statut==='fermee'&&p.du<=fin&&p.au>=debut)) throw new Error('La periode chevauche une cloture existante.');
+     const p={id:++suite,numero:'CLO-'+debut.slice(0,7).replace('-','')+'-00'+suite,du:debut,au:fin,statut:'fermee',
+       methode:'fifo',clotureLe:new Date().toISOString().slice(0,19),note:note||null,totaux:totauxDemo(debut,fin)};
+     periodes.push(p); return detail(p);}),
+   rouvrir:({id,motif})=>repondre(()=>{
+     const p=periodes.find(x=>x.id===id); if(!p) throw new Error('Cloture introuvable.');
+     if(!String(motif||'').trim()) throw new Error('Rouvrir une periode cloturee exige un motif obligatoire pour l historique.');
+     p.statut='rouverte'; p.rouverteLe=new Date().toISOString().slice(0,19); p.motifReouverture=motif;
+     return detail(p);}),
+  };})(),
  depenses:(() => {
   const postesDemo=[{code:'vivres',libelle:'Vivres frais',compte:'6022',matiere:true,ordre:1},
    {code:'viande',libelle:'Viande et poisson',compte:'6021',matiere:true,ordre:2},

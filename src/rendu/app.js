@@ -8,6 +8,7 @@ const VUES = {
   achats: { titre: 'Achats marchandises', module: () => Achats },
   depenses: { titre: 'Depenses de marche', module: () => Depenses },
   benefices: { titre: 'Benefices par facture d achat', module: () => Benefices },
+  clotures: { titre: 'Cloture de periode', module: () => Clotures },
   stock: { titre: 'Stock restant', module: () => Stock },
   articles: { titre: 'Articles', module: () => Articles },
   clients: { titre: 'Clients et credits', module: () => Clients },

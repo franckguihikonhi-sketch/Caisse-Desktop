@@ -55,6 +55,11 @@ function prixAchatPourUnite(article, uniteVente) {
  * le decompte du stock et la numerotation tiennent dans une seule transaction,
  * pour qu'une vente soit entiere ou inexistante.
  */
+/** Verrou de periode. Chargement tardif pour eviter un croisement de modules. */
+function verrou() {
+  return require('./clotures');
+}
+
 function enregistrer(base, {
   lignes,
   remiseGlobalePourcent = 0,
@@ -75,6 +80,10 @@ function enregistrer(base, {
 
   const transaction = base.transaction(() => {
     const sessionCaisse = caisse.exigerOuverte(base);
+    verrou().verifierEcriture(base, horodater(), {
+      utilisateur: utilisateurId ? { id: utilisateurId } : null,
+      operation: 'Cette vente',
+    });
     const lignesVerifiees = lignes.map((l) => {
       const article = articles.lireParReference(base, l.reference);
       if (!article) throw new RangeError('Article inconnu : ' + l.reference + '.');
@@ -783,6 +792,10 @@ function annuler(base, id, motif, utilisateurId = null) {
     const vente = base.prepare('SELECT * FROM ventes WHERE id = ?').get(id);
     if (!vente) throw new RangeError('Vente introuvable.');
     if (vente.annulee) throw new RangeError('Cette vente est deja annulee.');
+    verrou().verifierEcriture(base, vente.date_vente, {
+      utilisateur: utilisateurId ? { id: utilisateurId } : null,
+      operation: 'L annulation de cette vente',
+    });
     const retours = base.prepare("SELECT COUNT(*) AS n FROM retours_clients WHERE vente_id = ? AND statut = 'valide'").get(id).n;
     if (retours > 0) {
       throw new RangeError('Cette vente a deja un retour client. Annulez le retour avant d annuler toute la vente.');

@@ -64,6 +64,7 @@
       <button data-vue="achats" data-permission="achats:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /> <path d="M15 18H9" /> <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /> <circle cx="17" cy="18" r="2" /> <circle cx="7" cy="18" r="2" /></svg><span class="libelle-menu">Achats</span></button>
       <button data-vue="depenses" data-permission="achats:lire" data-restaurant="oui" hidden><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18" /> <path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" /> <path d="M5 7l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13" /> <path d="M10 12v5" /> <path d="M14 12v5" /></svg><span class="libelle-menu">Depenses</span></button>
       <button data-vue="benefices" data-permission="rapports:benefices"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></svg><span class="libelle-menu">Benefices</span></button>
+      <button data-vue="clotures" data-permission="rapports:benefices"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /> <path d="M8 2v4" /> <path d="M16 2v4" /> <path d="m9 16 2 2 4-4" /></svg><span class="libelle-menu">Cloture</span></button>
       <button data-vue="audit" data-permission="audit:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg><span class="libelle-menu">Audit</span></button>
       <button data-vue="stock" data-permission="stock:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></svg><span class="libelle-menu">Stock</span></button>
       <button data-vue="articles" data-permission="articles:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z" /> <path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193" /> <circle cx="10.5" cy="6.5" r=".5" fill="currentColor" /></svg><span class="libelle-menu">Articles</span></button>
@@ -225,6 +226,11 @@
           </table>
         </div>
       </div>
+    </div>
+
+    <!-- Cloture de periode -->
+    <div id="vue-clotures" class="vue">
+      <div class="clotures-page" id="contenu-clotures"></div>
     </div>
 
     <!-- Benefices -->
@@ -512,6 +518,7 @@
 <script src="achats.js"></script>
 <script src="depenses.js"></script>
 <script src="benefices.js"></script>
+<script src="clotures.js"></script>
 <script src="stock.js"></script>
 <script src="articles.js"></script>
 <script src="clients.js"></script>
