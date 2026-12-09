@@ -300,8 +300,14 @@ const Depenses = {
         ecart.className = reparti === paye ? 'aide ecart-ventilation' : 'aide alerte ecart-ventilation';
       };
 
+      // Pendant la frappe, deux demandes peuvent se croiser : celle de « 600 »
+      // peut revenir apres celle de « 6000 » et ecraser la bonne repartition
+      // par des montants qui ne correspondent a rien. Seule la derniere
+      // demande partie a le droit d'ecrire a l'ecran.
+      let demande = 0;
       const proposer = async () => {
         const montant = Number(champMontant.value) || 0;
+        const mienne = ++demande;
         if (montant <= 0) {
           lignes = [];
           dessiner();
@@ -311,6 +317,7 @@ const Depenses = {
           const proposition = await appeler(window.caisse.depenses.proposer({
             montant, libelle: champLibelle.value,
           }));
+          if (mienne !== demande) return;
           lignes = proposition.lignes.map((l) => ({ poste: l.poste, montant: l.montant }));
           origine.textContent = proposition.origine === 'libelle'
             ? 'Reparti d apres ce que vous avez ecrit.'
@@ -319,7 +326,7 @@ const Depenses = {
               : 'Aucun indice : tout est mis en vivres frais, corrigez si besoin.';
           dessiner();
         } catch (erreur) {
-          signaler(erreur.message);
+          if (mienne === demande) signaler(erreur.message);
         }
       };
 

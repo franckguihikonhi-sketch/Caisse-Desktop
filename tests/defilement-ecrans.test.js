@@ -83,14 +83,19 @@ test('une fiche de saisie longue coulisse sans perdre ses boutons', () => {
   assert.ok(/\.boite \.actions\s*\{[^}]*position:\s*sticky/.test(CSS),
     'Enregistrer ne doit jamais sortir de l ecran');
 
-  // Repartition d'une depense : la liste des postes coulisse chez elle.
-  assert.ok(declare('.ventilation', 'overflow-y', 'auto'),
-    'la liste des postes doit pouvoir coulisser');
-  assert.ok(declare('.ventilation', 'max-height', 'min('),
-    'sans hauteur maximale, la liste repousse les boutons hors de l ecran');
-  assert.ok(declare('.ventilation', 'overscroll-behavior', 'contain'));
-  assert.ok(declare('.ventilation', 'touch-action', 'pan-y'),
-    'un doigt doit pouvoir faire glisser la liste');
+  assert.ok(declare('.boite', 'touch-action', 'pan-y'),
+    'un doigt doit pouvoir faire glisser la fiche');
+});
+
+test('une fiche ne contient pas de second ascenseur qui piege le doigt', () => {
+  // Deux zones defilantes imbriquees : la molette restait prisonniere de la
+  // liste des postes et on n'atteignait plus « Enregistrer ».
+  assert.ok(declare('.ventilation', 'overflow', 'visible'),
+    'la liste des postes ne doit pas defiler chez elle');
+  assert.ok(!declare('.ventilation', 'max-height', 'min('),
+    'elle n a plus de hauteur maximale : c est la fiche entiere qui coulisse');
+  assert.ok(!declare('.ventilation', 'overscroll-behavior', 'contain'),
+    'le defilement doit pouvoir passer a la fiche');
 });
 
 test('les panneaux d un ecran ne se laissent pas comprimer', () => {
@@ -109,7 +114,8 @@ test('la repartition d une depense annonce ce qu elle attend', () => {
   assert.match(rendu, /Tapez le montant remis/);
   assert.ok(/\.formulaire-depense \.ventilation\s*\{[^}]*min-height/.test(CSS),
     'la zone de repartition garde une hauteur minimale');
-  assert.ok(declare('.ventilation', 'overflow-y', 'auto'), 'elle coulisse une fois remplie');
+  assert.ok(/\.formulaire-depense \.ventilation > \*\s*\{[^}]*flex:\s*0 0 auto/.test(CSS),
+    'aucune ligne ne doit etre ecrasee dans le cadre');
 });
 
 test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
