@@ -28,6 +28,22 @@ function modeActivite() {
   return App.parametres['activite.mode'] === 'restaurant' ? 'restaurant' : 'boutique';
 }
 
+/* Familles servies au bar : ce sont les seules marchandises qui passent par le
+   stock dans un maquis. Tout le reste (vivres, condiments, gaz) part en
+   depense de marche. La liste est reglable dans Reglages. */
+function famillesBar() {
+  return String(App.parametres['restaurant.familles_bar'] ?? '')
+    .split(',')
+    .map((f) => f.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function estBoisson(article) {
+  const famille = String(article?.categorie ?? '').trim().toLowerCase();
+  if (!famille) return false;
+  return famillesBar().includes(famille);
+}
+
 function appliquerActivite() {
   const mode = modeActivite();
   document.body.dataset.activite = mode;
@@ -36,6 +52,11 @@ function appliquerActivite() {
   if (titre) titre.textContent = restaurant ? 'Carte' : 'Articles';
   VUES.articles.titre = restaurant ? 'Carte et produits' : 'Articles';
   VUES.vente.titre = restaurant ? 'Prise de commande' : 'Vente';
+  // Au maquis, seules les boissons passent par le stock : l'onglet dit ce
+  // qu'il contient vraiment.
+  const titreAchats = $('.navigation button[data-vue="achats"] .libelle-menu');
+  if (titreAchats) titreAchats.textContent = restaurant ? 'Boissons' : 'Achats';
+  VUES.achats.titre = restaurant ? 'Boissons - entrees en stock' : 'Achats marchandises';
   const recherche = $('#champ-recherche');
   if (recherche) {
     recherche.placeholder = restaurant

@@ -6,6 +6,7 @@ const clients = require('./clients');
 const fournisseurs = require('./fournisseurs');
 const achats = require('./achats');
 const articles = require('./articles');
+const depenses = require('./depenses');
 
 function ventesDuJour(base, date = jour()) {
   const totaux = base.prepare(
@@ -161,6 +162,57 @@ function rentabiliteDuJour(base, date = jour()) {
   };
 }
 
+/* --- Resultat reel d'une periode --------------------------------------------
+   La marge classique compare le prix de vente au prix d'achat de l'article.
+   Elle ne vaut que pour ce qui passe par le stock : une biere achetee 650 et
+   vendue 1000 laisse 350. Un plat, lui, n'a pas de prix d'achat : la cuisine
+   achete des vivres au marche, en vrac, pour la journee entiere. Compter la
+   totalite du prix du plat comme un benefice est donc faux.
+
+   Le resultat se calcule autrement :
+       chiffre d'affaires net
+     - cout d'achat des marchandises vendues (les boissons sorties du stock)
+     - depenses de marche de la periode (les neuf postes)
+     = ce qui reste reellement a la maison.
+*/
+function partSansCoutAchat(base, debut, fin) {
+  return base.prepare(
+    'SELECT COALESCE(SUM(lignes_vente.total_ttc), 0) AS total FROM lignes_vente ' +
+      'JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
+      'WHERE date(ventes.date_vente) BETWEEN ? AND ? AND ventes.annulee = 0 ' +
+      'AND COALESCE(lignes_vente.prix_achat_unitaire, 0) <= 0'
+  ).get(debut, fin).total;
+}
+
+function resultatPeriode(base, { du = jour(), au = null } = {}) {
+  const debut = String(du).slice(0, 10);
+  const fin = String(au ?? du).slice(0, 10);
+  const rentabilite = rentabilitePeriode(base, debut, fin);
+  const ventilation = depenses.parPoste(base, { du: debut, au: fin });
+  const sansCout = partSansCoutAchat(base, debut, fin);
+
+  const chiffreAffaires = rentabilite.chiffreAffairesNet;
+  const coutMarchandises = rentabilite.coutRevient;
+  const resultat = chiffreAffaires - coutMarchandises - ventilation.total;
+  const taux = chiffreAffaires > 0 ? Math.round((resultat / chiffreAffaires) * 1000) / 10 : 0;
+
+  return {
+    du: debut,
+    au: fin,
+    chiffreAffaires,
+    coutMarchandises,
+    ventesSansCoutAchat: sansCout,
+    depenses: {
+      total: ventilation.total,
+      matiere: ventilation.matiere,
+      fonctionnement: ventilation.autres,
+      lignes: ventilation.lignes,
+    },
+    resultat,
+    taux,
+  };
+}
+
 function lire(base, { date = jour() } = {}) {
   const stockBas = articles.sousLeSeuil(base).slice(0, 8);
   const rupture = base.prepare('SELECT COUNT(*) AS n FROM articles WHERE actif = 1 AND stock <= 0').get().n;
@@ -182,6 +234,7 @@ function lire(base, { date = jour() } = {}) {
     caisse: caisse.etat(base),
     ventes: ventesDuJour(base, date),
     rentabilite: rentabiliteDuJour(base, date),
+    resultat: resultatPeriode(base, { du: date }),
     clients: clientsResume,
     fournisseurs: fournisseursResume,
     achats: achats.synthese(base, { date }),
@@ -197,6 +250,7 @@ function lire(base, { date = jour() } = {}) {
         margeNette: rentabiliteMois.margeNette,
         tauxMarge: rentabiliteMois.tauxMarge,
       },
+      resultatMois: resultatPeriode(base, { du: mois.debut, au: mois.fin }),
       stock: stockValorise,
       netCredits: clientsResume.solde - fournisseursResume.solde,
     },
@@ -205,4 +259,6 @@ function lire(base, { date = jour() } = {}) {
   };
 }
 
-module.exports = { lire, ventesParJour, bornesMois, ventesPeriode, rentabilitePeriode, valorisationStock };
+module.exports = {
+  lire, ventesParJour, bornesMois, ventesPeriode, rentabilitePeriode, resultatPeriode, valorisationStock,
+};

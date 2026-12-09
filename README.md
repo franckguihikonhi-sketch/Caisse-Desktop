@@ -543,6 +543,45 @@ Le **ratio matiere** — matiere achetee rapportee aux ventes — est affiche en
 tete d'ecran, en couleur : vert jusqu'a 38 %, orange jusqu'a 45 %, rouge
 au-dela. C'est la mesure qui dit si la maison gagne de l'argent.
 
+## Boissons d'un cote, marche de l'autre
+
+En mode restaurant, l'onglet **Achats** devient **Boissons** et ne propose plus
+que les articles des familles de bar (reglables dans *Reglages*, champ
+*Familles servies au bar* : Bieres, Sucreries, Boissons, Eaux, Vins, Alcools).
+
+| | Onglet **Boissons** | Onglet **Depenses** |
+|---|---|---|
+| Quoi | Bieres, sucreries, eaux : tout ce qui se revend tel quel | Vivres, viande, condiments, gaz, emballages, transport |
+| Stock | Oui, bouteille par bouteille | Non, charge directe |
+| Fournisseur | Nomme, avec dette et retours | Le marche |
+| Prix d'achat | Connu a l'unite | Connu en bloc, ventile par poste |
+
+Garder le stock des boissons est ce qui permet de voir, a la fermeture, qu'il
+manque huit bouteilles dans le frigo.
+
+## Le resultat reel, pas la marge des plats
+
+La marge classique compare le prix de vente au prix d'achat de l'article. Elle
+ne vaut que pour le stock : une biere achetee 650 et vendue 1 000 laisse 350.
+Un plat, lui, n'a pas de prix d'achat a l'unite — la cuisine achete des vivres
+en vrac. Compter 2 500 F de benefice sur un attieke poisson serait faux.
+
+Le tableau de bord du maquis remplace donc les cartes *Marge du jour* et
+*Benefice du mois* par **Resultat du jour** et **Resultat du mois**, et ajoute
+un panneau detaille :
+
+```
+Chiffre d'affaires                 135 000
+Achat des boissons vendues        - 38 500
+Depenses de marche                - 52 000
+   dont matiere                     39 000
+   dont fonctionnement              13 000
+Resultat                            44 500
+```
+
+C'est ce chiffre, et non la marge article, qui dit ce qui reste a la maison.
+Une journee negative affiche un avertissement.
+
 ## Vocabulaire du mode restaurant
 
 Quand **Type d'activite** est regle sur *Restaurant*, le mot **piece** devient

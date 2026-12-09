@@ -129,6 +129,45 @@ const TableauBord = {
     return panneau;
   },
 
+  /** Le compte du patron, pose a plat : d'ou vient l'argent, ou il part. */
+  panneauResultat(jour, mois) {
+    const ligne = (texte, montant, classe = '') => creer('div', { classe: 'ligne-cloture ' + classe }, [
+      creer('span', { texte }),
+      creer('span', { classe: 'montant', texte: formater(montant) }),
+    ]);
+    const panneau = creer('div', { classe: 'panneau panneau-dashboard panneau-resultat' }, [
+      creer('h3', { texte: 'Resultat du jour' }),
+      creer('p', {
+        classe: 'aide',
+        texte: 'Ce qui entre, moins ce qui sort. Les plats n ont pas de prix d achat article par article : '
+          + 'c est le marche du jour qui les paie.',
+      }),
+      ligne('Chiffre d affaires', jour.chiffreAffaires),
+      ligne('Achat des boissons vendues', -jour.coutMarchandises),
+      ligne('Depenses de marche', -jour.depenses.total),
+      creer('div', { classe: 'ligne-cloture detail-resultat' }, [
+        creer('span', { texte: 'dont matiere (vivres, viande, condiments, boissons)' }),
+        creer('span', { classe: 'montant', texte: formater(jour.depenses.matiere) }),
+      ]),
+      creer('div', { classe: 'ligne-cloture detail-resultat' }, [
+        creer('span', { texte: 'dont fonctionnement (gaz, emballages, transport...)' }),
+        creer('span', { classe: 'montant', texte: formater(jour.depenses.fonctionnement) }),
+      ]),
+      ligne('Resultat', jour.resultat, jour.resultat < 0 ? 'total alerte' : 'total'),
+    ]);
+    if (mois) {
+      panneau.append(ligne('Resultat depuis le 1er du mois', mois.resultat,
+        mois.resultat < 0 ? 'alerte' : ''));
+    }
+    if (jour.resultat < 0) {
+      panneau.append(creer('p', {
+        classe: 'aide alerte',
+        texte: 'La journee coute plus qu elle ne rapporte : verifiez les achats du marche et les prix de vente.',
+      }));
+    }
+    return panneau;
+  },
+
   afficher(d) {
     const zone = $('#contenu-tableau-bord');
     vider(zone);
@@ -150,18 +189,33 @@ const TableauBord = {
       : 'Ouvrir avant les encaissements';
 
     const proprietaire = d.proprietaire ?? { mois: {}, stock: {} };
+    // Au maquis, la marge d'un plat n'existe pas : la cuisine achete au marche,
+    // pas article par article. C'est le resultat (ventes moins achats moins
+    // depenses) qui dit ce qui reste a la maison.
+    const restaurant = modeActivite() === 'restaurant';
+    const resultatJour = d.resultat ?? null;
+    const resultatMois = proprietaire.resultatMois ?? null;
+
+    const carteBenefice = (titre, valeurs, detail, icone) => carte(
+      titre, formater(valeurs ?? 0), detail, (valeurs ?? 0) < 0 ? 'alerte carte-marge' : 'carte-marge', icone
+    );
+
     zone.append(creer('div', { classe: 'grille-indicateurs grille-tableau-bord' }, [
       carte('Caisse', etatCaisse, detailCaisse, d.caisse.ouverte ? 'succes carte-caisse' : 'alerte carte-caisse', '₣'),
       carte('Ventes du jour', formater(d.ventes.total), d.ventes.nombre + ' ticket(s)', 'carte-ventes', 'V'),
-      carte('Marge du jour', formater(d.rentabilite?.margeNette ?? 0),
-        'Taux ' + pourcentage(d.rentabilite?.tauxMarge ?? 0),
-        (d.rentabilite?.margeNette ?? 0) < 0 ? 'alerte carte-marge' : 'carte-marge', 'M'),
+      restaurant
+        ? carteBenefice('Resultat du jour', resultatJour?.resultat ?? 0,
+          'Ventes moins achats et depenses - ' + pourcentage(resultatJour?.taux ?? 0), 'R')
+        : carteBenefice('Marge du jour', d.rentabilite?.margeNette ?? 0,
+          'Taux ' + pourcentage(d.rentabilite?.tauxMarge ?? 0), 'M'),
       carte('Encaisse', formater(d.ventes.encaisse), 'Hors ventes a credit', 'carte-encaisse', 'E'),
       carte('Ventes du mois', formater(proprietaire.mois?.ventes ?? 0),
         (proprietaire.mois?.tickets ?? 0) + ' ticket(s) depuis le 1er', 'carte-mois', 'Σ'),
-      carte('Benefice du mois', formater(proprietaire.mois?.margeNette ?? 0),
-        'Taux ' + pourcentage(proprietaire.mois?.tauxMarge ?? 0),
-        (proprietaire.mois?.margeNette ?? 0) < 0 ? 'alerte carte-marge' : 'carte-marge', 'B'),
+      restaurant
+        ? carteBenefice('Resultat du mois', resultatMois?.resultat ?? 0,
+          'Depenses de marche deduites - ' + pourcentage(resultatMois?.taux ?? 0), 'B')
+        : carteBenefice('Benefice du mois', proprietaire.mois?.margeNette ?? 0,
+          'Taux ' + pourcentage(proprietaire.mois?.tauxMarge ?? 0), 'B'),
       carte('Valeur achat stock', formater(proprietaire.stock?.valeurAchat ?? 0),
         (proprietaire.stock?.unitesStock ?? 0) + ' ' + motPieces() + ' en stock', 'carte-stock-valeur', '▣'),
       carte('Net credits', formater(proprietaire.netCredits ?? 0),
@@ -221,6 +275,7 @@ const TableauBord = {
     }
 
     panneaux.append(syntheseProprietaire, ventes, stock, top);
+    if (restaurant && resultatJour) panneaux.prepend(this.panneauResultat(resultatJour, resultatMois));
     zone.append(this.graphiques(d), panneaux);
   },
 };

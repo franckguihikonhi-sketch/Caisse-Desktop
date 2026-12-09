@@ -60,9 +60,13 @@ articles.push(
 const dash = { date:'2026-09-21',
  caisse:{ouverte:true,session:{fondOuverture:50000},resume:{totalTheorique:185000}},
  ventes:{total:135000,nombre:18,credit:25000,encaisse:110000,parMode:[{mode:'especes',nombre:9,total:65000},{mode:'mobile',nombre:5,total:33000},{mode:'carte',nombre:2,total:12000},{mode:'credit',nombre:2,total:25000}]},
- rentabilite:{margeNette:36500,tauxMarge:27}, clients:{solde:25000,nombre:1}, fournisseurs:{solde:80000,nombre:1}, achats:{total:92000,nombre:2},
+ rentabilite:{margeNette:36500,tauxMarge:27},
+ resultat:{du:'2026-09-21',au:'2026-09-21',chiffreAffaires:135000,coutMarchandises:38500,ventesSansCoutAchat:62000,
+  depenses:{total:52000,matiere:39000,fonctionnement:13000,lignes:[]},resultat:44500,taux:33}, clients:{solde:25000,nombre:1}, fournisseurs:{solde:80000,nombre:1}, achats:{total:92000,nombre:2},
  stock:{alertes:[articles[2]],rupture:0,valorisation:{valeurAchat:524000,valeurVente:719500,unitesStock:164,margePotentielle:195500}},
- proprietaire:{mois:{ventes:2750000,tickets:385,encaisse:2510000,credit:240000,margeNette:742000,tauxMarge:27},stock:{valeurAchat:524000,valeurVente:719500,unitesStock:164,margePotentielle:195500},netCredits:-55000},
+ proprietaire:{mois:{ventes:2750000,tickets:385,encaisse:2510000,credit:240000,margeNette:742000,tauxMarge:27},
+  resultatMois:{du:'2026-09-01',au:'2026-09-21',chiffreAffaires:2750000,coutMarchandises:812000,ventesSansCoutAchat:1230000,
+   depenses:{total:1045000,matiere:792000,fonctionnement:253000,lignes:[]},resultat:893000,taux:32.5},stock:{valeurAchat:524000,valeurVente:719500,unitesStock:164,margePotentielle:195500},netCredits:-55000},
  topArticles:[{designation:'Riz parfume sac 25 kg',quantite:5,total:75000},{designation:'Eau minerale 50 cl',quantite:42,total:10500},{designation:'Huile vegetale 1 L',quantite:8,total:9600},{designation:'Savon de Marseille',quantite:14,total:4550},{designation:'Pain',quantite:20,total:4000}],
  serieVentes: ${JSON.stringify(serie)} };
 const rolesDemo = [

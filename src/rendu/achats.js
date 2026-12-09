@@ -8,10 +8,19 @@ const Achats = {
   async activer() {
     const actions = $('#actions-vue');
     vider(actions);
+    const maquis = modeActivite() === 'restaurant';
     actions.append(
-      creer('button', { classe: 'bouton', texte: 'Nouvel achat', sur: { click: () => this.nouveau() } }),
+      creer('button', {
+        classe: 'bouton',
+        texte: maquis ? 'Entree de boissons' : 'Nouvel achat',
+        sur: { click: () => this.nouveau() },
+      }),
       creer('button', { classe: 'bouton discret espace-gauche', texte: 'Nouveau fournisseur', sur: { click: () => this.nouveauFournisseur() } }),
-      creer('button', { classe: 'bouton discret espace-gauche', texte: 'Nouvel article', sur: { click: () => this.nouvelArticle() } }),
+      creer('button', {
+        classe: 'bouton discret espace-gauche',
+        texte: maquis ? 'Nouvelle boisson' : 'Nouvel article',
+        sur: { click: () => this.nouvelArticle() },
+      }),
       creer('button', { classe: 'bouton discret espace-gauche', texte: 'Actualiser', sur: { click: () => this.charger() } })
     );
     await this.charger();
@@ -25,7 +34,10 @@ const Achats = {
     ]);
     this.achats = achats;
     this.fournisseurs = fournisseurs;
-    this.articles = articles;
+    // Au maquis, on ne receptionne en stock que les boissons : proposer les
+    // plats ici n'aurait aucun sens, ils ne sont jamais achetes a l'unite.
+    this.tousArticles = articles;
+    this.articles = modeActivite() === 'restaurant' ? articles.filter(estBoisson) : articles;
     this.afficher();
   },
 
@@ -127,9 +139,16 @@ const Achats = {
       return;
     }
     if (this.articles.length === 0) {
+      const maquis = modeActivite() === 'restaurant';
       return ouvrirBoite((fermer) => creer('div', {}, [
-        creer('h3', { texte: 'Aucun article' }),
-        creer('p', { texte: 'Creez les articles avant de receptionner les achats afin que le stock puisse etre mis a jour.' }),
+        creer('h3', { texte: maquis ? 'Aucune boisson' : 'Aucun article' }),
+        creer('p', {
+          texte: maquis
+            ? 'Seules les boissons entrent en stock. Creez vos bieres et sucreries dans une famille '
+              + 'de bar (' + (App.parametres['restaurant.familles_bar'] || 'Bieres, Sucreries...')
+              + '), reglable dans Reglages. Les vivres du marche se saisissent dans l onglet Depenses.'
+            : 'Creez les articles avant de receptionner les achats afin que le stock puisse etre mis a jour.',
+        }),
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Fermer', sur: { click: () => fermer(null) } }),
           creer('button', { classe: 'bouton', texte: 'Creer un article', sur: { click: async () => { fermer(null); await this.nouvelArticle(); } } }),

@@ -6809,3 +6809,26 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   background-color: rgba(245, 130, 32, 0.85);
 }
 .corps-depense::-webkit-scrollbar-thumb:hover { background-color: #f58220; }
+
+/* ---------------------------------------------------------------------------
+   Resultat du jour (mode restaurant).
+   Le compte du patron pose a plat : ce qui entre, ce qui sort, ce qui reste.
+   La ligne de resultat se detache, les sous-totaux restent discrets.
+   --------------------------------------------------------------------------- */
+.panneau-resultat .ligne-cloture.detail-resultat {
+  padding-left: 16px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.panneau-resultat .ligne-cloture.total {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 2px solid var(--bord);
+  color: var(--texte);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.panneau-resultat .ligne-cloture.total .montant { color: var(--succes, #0a7d3f); }
+.panneau-resultat .ligne-cloture.total.alerte .montant { color: var(--danger, #c0392b); }
