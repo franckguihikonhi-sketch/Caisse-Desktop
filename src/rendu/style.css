@@ -6560,3 +6560,52 @@ body { overflow: hidden; }
 }
 
 #vue-vente .familles-vente .onglet-famille { flex: 0 0 auto; }
+
+/* ---------------------------------------------------------------------------
+   Barre de gauche coulissante.
+   Sur un petit ecran, ou avec beaucoup d'onglets, les derniers boutons
+   passaient sous le bord bas de la fenetre : « Reglages » devenait
+   inatteignable. La liste des onglets coulisse donc comme la carte du poste
+   de vente. L'entete (nom de la boutique) et le pied (compte connecte,
+   fermeture de session) restent toujours visibles : on ne doit jamais avoir a
+   chercher comment fermer sa session.
+   --------------------------------------------------------------------------- */
+.barre-laterale {
+  height: 100%;
+  max-height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.marque { flex: 0 0 auto; }
+.bascule-menu { flex: 0 0 auto; }
+.pied-laterale { flex: 0 0 auto; }
+
+.navigation {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Meme ascenseur orange que la carte, pour qu'on le reconnaisse du premier
+   coup d'oeil. */
+.navigation { scrollbar-width: auto; scrollbar-color: rgba(245, 130, 32, 0.8) transparent; }
+.navigation::-webkit-scrollbar { width: 12px; }
+.navigation::-webkit-scrollbar-track {
+  margin: 6px 0;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.14);
+}
+.navigation::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+  background-color: rgba(245, 130, 32, 0.85);
+}
+.navigation::-webkit-scrollbar-thumb:hover { background-color: #f58220; }
+
+/* Menu reduit : l'ascenseur mangerait la moitie de la colonne de 66 px. */
+body.menu-reduit .navigation { scrollbar-width: thin; }
+body.menu-reduit .navigation::-webkit-scrollbar { width: 6px; }

@@ -1,0 +1,87 @@
+'use strict';
+
+/* Rien ne doit sortir de l'ecran sans moyen d'y revenir.
+   Deux pannes d'usage reelles sont a l'origine de ces regles : le bouton
+   « Enregistrer » d'une fiche article hors de vue, puis les derniers onglets
+   de la barre de gauche (« Fichier », « Reglages ») passes sous le bord bas
+   sur un petit ecran. A chaque fois la reponse est la meme : la zone trop
+   longue coulisse chez elle, les reperes fixes ne bougent pas. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const CSS = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8');
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'index.html'), 'utf8');
+
+/** Dernier bloc de declarations pour un selecteur : c'est lui qui gagne. */
+function reglesDe(selecteur) {
+  const motif = new RegExp(
+    '(?:^|\\n)[^\\n{}]*?' + selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+      '[^\\n{}]*\\{([^}]*)\\}', 'g');
+  const trouves = [...CSS.matchAll(motif)].map((m) => m[1]);
+  assert.ok(trouves.length > 0, 'aucune regle pour ' + selecteur);
+  return trouves;
+}
+
+/** Le selecteur declare-t-il quelque part cette propriete avec cette valeur ? */
+function declare(selecteur, propriete, valeur) {
+  return reglesDe(selecteur).some((bloc) => {
+    const ligne = new RegExp(propriete + '\\s*:\\s*([^;]+)');
+    const trouve = bloc.match(ligne);
+    return trouve && trouve[1].trim().startsWith(valeur);
+  });
+}
+
+test('la barre de gauche coulisse, entete et pied restent en place', () => {
+  // La barre elle-meme ne depasse pas la fenetre.
+  assert.ok(declare('.barre-laterale', 'height', '100%'));
+  assert.ok(declare('.barre-laterale', 'max-height', '100vh'));
+  assert.ok(declare('.barre-laterale', 'overflow', 'hidden'));
+
+  // Seule la liste des onglets coulisse.
+  assert.ok(declare('.navigation', 'overflow-y', 'auto'),
+    'la liste des onglets doit pouvoir coulisser');
+  assert.ok(declare('.navigation', 'min-height', '0'),
+    'sans min-height nul, une colonne flex refuse de coulisser');
+  assert.ok(declare('.navigation', 'overscroll-behavior', 'contain'),
+    'le defilement ne doit pas deborder sur la page');
+
+  // Le compte connecte et la fermeture de session restent toujours visibles.
+  assert.ok(declare('.pied-laterale', 'flex', '0 0 auto'),
+    'le pied de la barre ne doit jamais partir au defilement');
+  assert.ok(declare('.marque', 'flex', '0 0 auto'));
+});
+
+test('tous les onglets de la barre sont atteignables', () => {
+  const barre = HTML.slice(HTML.indexOf('<nav class="navigation">'), HTML.indexOf('</nav>'));
+  const onglets = [...barre.matchAll(/data-vue="([a-zA-Z]+)"/g)].map((m) => m[1]);
+  assert.ok(onglets.length >= 13, 'la barre doit porter tous les onglets');
+  // Les deux derniers sont ceux qui tombaient sous le bord de l'ecran.
+  assert.ok(onglets.includes('fichier'), 'l onglet Fichier doit rester dans la barre');
+  assert.ok(onglets.includes('reglages'));
+  assert.ok(onglets.includes('utilisateurs'));
+  for (const vue of onglets) {
+    assert.ok(HTML.includes('id="vue-' + vue + '"'), 'ecran manquant pour l onglet ' + vue);
+  }
+});
+
+test('le poste de vente garde son panneau d encaissement sous les yeux', () => {
+  assert.ok(declare('.resultats', 'overflow-y', 'auto'),
+    'la liste des plats coulisse');
+  assert.ok(declare('.lignes-panier', 'overflow-y', 'auto'),
+    'la note en cours coulisse');
+  assert.ok(/#bouton-encaisser[^{]*\{[^}]*position:\s*sticky/.test(CSS),
+    'le bouton d encaissement doit rester colle en bas');
+});
+
+test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
+  assert.ok(/#ecran-application\s*\{[^}]*height:\s*100vh/.test(CSS));
+  assert.ok(/body\s*\{\s*overflow:\s*hidden/.test(CSS));
+  // Chaque vue qui n'organise pas elle-meme son defilement doit en recevoir un.
+  const vues = [...HTML.matchAll(/id="vue-([a-zA-Z]+)"/g)].map((m) => m[1]);
+  const servies = new Set([...CSS.matchAll(/#vue-([a-zA-Z]+)\.actif/g)].map((m) => m[1]));
+  const oubliees = vues.filter((v) => v !== 'vente' && !servies.has(v));
+  assert.deepEqual(oubliees, [], 'Ecrans sans defilement : ' + oubliees.join(', '));
+});
