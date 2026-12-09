@@ -135,6 +135,21 @@ Le dossier technique des donnees reste volontairement `caisse-desktop` afin de
 conserver les bases deja installees, meme si le nom visible de l'application est
 `Ivoire-Gestion`.
 
+### Trois facons de livrer, dont deux sans installation
+
+| Fichier | Ce que c'est | Quand le prendre |
+|---|---|---|
+| `Ivoire-Gestion-Setup-...exe` | Installateur classique, raccourci bureau | Poste de travail definitif |
+| `Ivoire-Gestion-Portable-Dossier-x64.zip` | **Le dossier de l'application, tel quel** : on decompresse, on double-clique sur `Ivoire-Gestion.exe` | Cle USB, poste sans droits d'installation, antivirus strict |
+| `Ivoire-Gestion-Portable-...exe` | Auto-extracteur en un seul fichier | Depannage rapide, quand il n'est pas bloque |
+
+Le `.exe` portable est pratique mais fragile : c'est une archive qui se
+redeploie dans `%TEMP%` a chaque lancement, et beaucoup d'antivirus refusent ce
+procede sans rien dire. **Le zip du dossier n'a pas ce defaut** : les fichiers
+sont deja la, rien ne s'extrait, rien ne s'installe. Les donnees restent dans
+`%APPDATA%\\caisse-desktop` dans les trois cas, donc on peut passer de l'un a
+l'autre sans rien perdre.
+
 ## Installation dans plusieurs entreprises
 
 L'installateur ne contient pas une base commune et ne se connecte a aucun serveur

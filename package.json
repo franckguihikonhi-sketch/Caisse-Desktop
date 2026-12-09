@@ -63,7 +63,9 @@
       "artifactName": "Ivoire-Gestion-Setup-${version}-${arch}.${ext}"
     },
     "portable": {
-      "artifactName": "Ivoire-Gestion-Portable-${version}-${arch}.${ext}"
+      "artifactName": "Ivoire-Gestion-Portable-${version}-${arch}.${ext}",
+      "unpackDirName": "IvoireGestion",
+      "requestExecutionLevel": "user"
     },
     "afterPack": "scripts/apres-empaquetage.js",
     "asar": true

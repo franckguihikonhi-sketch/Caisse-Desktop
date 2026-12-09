@@ -51,9 +51,14 @@ jobs:
       - name: Build executable Windows non installe
         run: npm run dist:windows:dir
 
+      # Vraie version portable : le dossier de l'application, tel quel.
+      # Contrairement au .exe portable (un auto-extracteur que certains
+      # antivirus bloquent et qui se redeploie dans %TEMP% a chaque lancement),
+      # il suffit de decompresser ce dossier et de double-cliquer sur
+      # Ivoire-Gestion.exe. Rien ne s'installe, rien ne s'extrait.
       - name: Zipper le dossier executable
         shell: pwsh
-        run: Compress-Archive -Path release/win-unpacked/* -DestinationPath release/Ivoire-Gestion-Windows-x64.zip -Force
+        run: Compress-Archive -Path release/win-unpacked/* -DestinationPath release/Ivoire-Gestion-Portable-Dossier-x64.zip -Force
 
       - name: Build installateur et portable
         id: installateur
@@ -90,7 +95,9 @@ jobs:
           # meme installateur : elle passe la ou l'executable est refuse.
           $zip = Join-Path (Resolve-Path release) 'Ivoire-Gestion-Installateur-Windows.zip'
           Compress-Archive -Path ($exe | ForEach-Object { $_.FullName }) -DestinationPath $zip -Force
+          $dossier = Join-Path (Resolve-Path release) 'Ivoire-Gestion-Portable-Dossier-x64.zip'
           $chemins = @($exe | ForEach-Object { $_.FullName }) + @($zip)
+          if (Test-Path $dossier) { $chemins += $dossier }
           $exe | ForEach-Object { Write-Host ("A publier : " + $_.Name + "  " + [math]::Round($_.Length / 1MB) + " Mo") }
           gh release delete derniere-version --yes --cleanup-tag 2>$null
           gh release create derniere-version $chemins `
@@ -102,6 +109,13 @@ jobs:
 
           Si votre reseau ou votre antivirus refuse le telechargement d'un .exe,
           prenez Ivoire-Gestion-Installateur-Windows.zip et decompressez-le.
+
+          Version portable, sans aucune installation :
+          prenez Ivoire-Gestion-Portable-Dossier-x64.zip, decompressez le dossier
+          ou vous voulez (cle USB comprise) et double-cliquez sur Ivoire-Gestion.exe.
+          C'est la version a utiliser si Ivoire-Gestion-Portable-0.1.0-x64.exe refuse
+          de demarrer : ce dernier est un auto-extracteur, souvent bloque par les
+          antivirus.
 
           Construit depuis le commit ${{ github.sha }}." `
             --latest
