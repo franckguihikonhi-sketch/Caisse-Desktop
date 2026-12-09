@@ -240,6 +240,19 @@ test('le ratio previent quand la matiere derape', () => {
   assert.match(ratio.appreciation, /Alerte/);
 });
 
+test('sans depense, le ratio ne dit pas que tout va bien', () => {
+  const { base, patron } = maquis();
+  ventes.enregistrer(base, {
+    lignes: [{ reference: 'KED', quantite: 2 }],
+    paiement: { mode: 'especes', montantRecu: 10000 },
+    utilisateurId: patron.id,
+  });
+  const ratio = depenses.ratioMatiere(base, {});
+  assert.equal(ratio.ratio, null, 'un ratio de 0 % ferait croire a tort que la matiere est maitrisee');
+  assert.match(ratio.appreciation, /Aucune depense/);
+  assert.equal(ratio.totalDepenses, 0);
+});
+
 test('sans vente, le ratio ne raconte pas n importe quoi', () => {
   const { base, patron } = maquis();
   depenses.enregistrer(base, { montant: 10000, libelle: 'tomates', utilisateurId: patron.id });

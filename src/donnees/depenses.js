@@ -329,11 +329,16 @@ function ratioMatiere(base, { du = null, au = null } = {}) {
         'WHERE annulee = 0 AND substr(date_vente, 1, 10) BETWEEN ? AND ?'
     )
     .get(resume.du, resume.au).total;
-  const ratio = ventes > 0 ? Math.round((resume.matiere / ventes) * 1000) / 10 : null;
-  const appreciation = ratio === null ? 'Pas encore de vente sur la periode'
-    : ratio <= 38 ? 'Bon : la matiere reste maitrisee'
-      : ratio <= 45 ? 'A surveiller : la matiere pese lourd'
-        : 'Alerte : achats trop chers, portions trop larges ou fuite';
+  // Sans depense saisie, un ratio de 0 % afficherait « Bon » alors qu'on ne
+  // sait simplement rien encore. On le dit, plutot que de rassurer a tort.
+  const ratio = resume.total > 0 && ventes > 0
+    ? Math.round((resume.matiere / ventes) * 1000) / 10
+    : null;
+  const appreciation = resume.total === 0 ? 'Aucune depense saisie sur la periode'
+    : ventes === 0 ? 'Pas encore de vente sur la periode'
+      : ratio <= 38 ? 'Bon : la matiere reste maitrisee'
+        : ratio <= 45 ? 'A surveiller : la matiere pese lourd'
+          : 'Alerte : achats trop chers, portions trop larges ou fuite';
   return {
     du: resume.du,
     au: resume.au,

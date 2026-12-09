@@ -93,6 +93,14 @@ test('une fiche de saisie longue coulisse sans perdre ses boutons', () => {
     'un doigt doit pouvoir faire glisser la liste');
 });
 
+test('les panneaux d un ecran ne se laissent pas comprimer', () => {
+  // Dans une colonne flex qui defile, un panneau retrecit par defaut et rogne
+  // son contenu : les boutons de periode passaient sous le bord du panneau.
+  assert.ok(/\.depenses-page > \*\s*\{[^}]*flex:\s*0 0 auto/.test(CSS),
+    'chaque panneau doit garder sa hauteur naturelle');
+  assert.ok(declare('.depenses-entete', 'overflow', 'visible'));
+});
+
 test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
   assert.ok(/#ecran-application\s*\{[^}]*height:\s*100vh/.test(CSS));
   assert.ok(/body\s*\{\s*overflow:\s*hidden/.test(CSS));

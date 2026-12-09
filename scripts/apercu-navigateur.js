@@ -238,9 +238,9 @@ window.caisse = {
        return {origine:'habitudes',montant:total,lignes:V.repartir(total,cle).map(l=>({...l,libelle:libelle||null,automatique:true}))};}
      return {origine:'defaut',montant:total,lignes:[{poste:'vivres',montant:total,libelle:libelle||null,automatique:true}]};}),
    ratio:()=>{const r=resumer();const ca=dash.ventes.total;
-     const ratio=ca>0?Math.round(r.matiere/ca*1000)/10:null;
+     const ratio=(ca>0&&r.total>0)?Math.round(r.matiere/ca*1000)/10:null;
      return ok({du:r.du,au:r.au,chiffreAffaires:ca,matiere:r.matiere,autresCharges:r.autres,totalDepenses:r.total,ratio:ratio,
-       appreciation:ratio===null?'Pas encore de vente sur la periode':ratio<=38?'Bon : la matiere reste maitrisee':ratio<=45?'A surveiller : la matiere pese lourd':'Alerte : achats trop chers, portions trop larges ou fuite'});},
+       appreciation:r.total===0?'Aucune depense saisie sur la periode':ratio===null?'Pas encore de vente sur la periode':ratio<=38?'Bon : la matiere reste maitrisee':ratio<=45?'A surveiller : la matiere pese lourd':'Alerte : achats trop chers, portions trop larges ou fuite'});},
    enregistrer:(d)=>repondre(()=>{
      const total=Number(d&&d.montant)||0;
      if(total<=0) throw new Error('Le montant de la depense doit etre un montant entier superieur a zero.');

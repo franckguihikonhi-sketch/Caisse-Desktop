@@ -32,14 +32,23 @@ const Depenses = {
     await this.charger();
   },
 
-  /** Bornes de la periode affichee. */
+  /**
+   * Bornes de la periode affichee, en date locale. Les fiches sont datees a
+   * l'heure du poste : comparer avec une date universelle ferait disparaitre
+   * la depense du matin sur un fuseau decale.
+   */
+  jourLocal(date) {
+    const deux = (n) => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + deux(date.getMonth() + 1) + '-' + deux(date.getDate());
+  },
+
   bornes() {
     const aujourdhui = new Date();
-    const fin = aujourdhui.toISOString().slice(0, 10);
+    const fin = this.jourLocal(aujourdhui);
     if (this.periode === 'jour') return { du: fin, au: fin };
     const depart = new Date(aujourdhui);
     depart.setDate(depart.getDate() - (this.periode === 'semaine' ? 6 : 29));
-    return { du: depart.toISOString().slice(0, 10), au: fin };
+    return { du: this.jourLocal(depart), au: fin };
   },
 
   async charger() {
@@ -195,6 +204,14 @@ const Depenses = {
     const postes = this.postes;
     await ouvrirBoite((fermer) => {
       const message = creer('div', { classe: 'message' });
+      // Une erreur qu'on ne voit pas donne l'impression que rien ne marche :
+      // on la ramene toujours sous les yeux.
+      const signaler = (texte) => {
+        afficherMessage(message, texte);
+        if (typeof message.scrollIntoView === 'function') {
+          message.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      };
       const champMontant = creer('input', {
         attributs: { type: 'number', min: '1', step: '1', required: 'required', placeholder: '12000' },
       });
@@ -294,7 +311,7 @@ const Depenses = {
               : 'Aucun indice : tout est mis en vivres frais, corrigez si besoin.';
           dessiner();
         } catch (erreur) {
-          afficherMessage(message, erreur.message);
+          signaler(erreur.message);
         }
       };
 
@@ -304,14 +321,15 @@ const Depenses = {
       const valider = async () => {
         const montant = Number(champMontant.value) || 0;
         if (montant <= 0) {
-          afficherMessage(message, 'Indiquez le montant remis.');
+          signaler('Indiquez d abord le montant remis.');
+          champMontant.focus();
           return;
         }
         if (lignes.length === 0) await proposer();
         lignes = lignes.filter((l) => Number(l.montant) > 0);
         dessiner();
         if (total() !== montant) {
-          afficherMessage(message, 'La ventilation doit faire exactement ' + formater(montant) + '.');
+          signaler('La ventilation doit faire exactement ' + formater(montant) + '.');
           return;
         }
         try {
@@ -324,7 +342,7 @@ const Depenses = {
           }));
           fermer(fiche);
         } catch (erreur) {
-          afficherMessage(message, erreur.message);
+          signaler(erreur.message);
         }
       };
 

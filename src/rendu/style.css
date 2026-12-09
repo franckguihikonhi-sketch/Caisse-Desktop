@@ -6744,3 +6744,25 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 /* Un doigt doit pouvoir faire glisser le contenu, pas seulement la molette. */
 .boite,
 .ventilation { touch-action: pan-y; }
+
+/* ---------------------------------------------------------------------------
+   Ecran Depenses : rien ne doit etre rogne.
+   Dans une colonne flex qui defile, les panneaux se laissent comprimer par
+   defaut : les boutons de periode passaient sous le bord du panneau. On leur
+   interdit de retrecir, chacun garde sa hauteur naturelle.
+   --------------------------------------------------------------------------- */
+.depenses-page > * { flex: 0 0 auto; }
+
+.depenses-entete { overflow: visible; row-gap: 12px; }
+
+.depenses-entete > div:first-child { flex: 1 1 320px; min-width: 260px; }
+
+.periode-depenses { flex: 0 0 auto; align-self: center; }
+
+/* Le message d'erreur d'une fiche doit sauter aux yeux, pas se cacher entre
+   deux champs. */
+.boite .message.visible {
+  position: sticky;
+  bottom: 68px;
+  z-index: 1;
+}
