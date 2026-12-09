@@ -29,6 +29,52 @@ let bd = null;
 let baseActive = null;
 let derniereSauvegardeAuto = null;
 
+/* --- Journal de demarrage ----------------------------------------------------
+   « Rien ne se passe » est le pire des symptomes : l'application meurt avant
+   d'avoir une fenetre pour le dire. On ecrit donc chaque demarrage dans un
+   fichier texte, a cote des donnees, et toute erreur non rattrapee y atterrit
+   avec sa pile. Le fichier se lit dans le bloc-notes et se renvoie par
+   message : c'est lui qui remplace le « ca ne marche pas ». */
+function cheminJournalDemarrage() {
+  try {
+    return path.join(app.getPath('userData'), 'journal-demarrage.txt');
+  } catch (_erreur) {
+    return path.join(process.env.APPDATA || process.cwd(), 'caisse-desktop', 'journal-demarrage.txt');
+  }
+}
+
+function noterDemarrage(texte) {
+  try {
+    const fichier = cheminJournalDemarrage();
+    fs.mkdirSync(path.dirname(fichier), { recursive: true });
+    // On garde le fichier court : seules les 200 dernieres lignes servent.
+    let avant = '';
+    if (fs.existsSync(fichier)) {
+      avant = fs.readFileSync(fichier, 'utf8').split('\n').slice(-200).join('\n');
+    }
+    fs.writeFileSync(fichier, avant + new Date().toISOString() + '  ' + texte + '\n');
+  } catch (_erreur) {
+    // Un journal impossible a ecrire ne doit jamais empecher de vendre.
+  }
+}
+
+process.on('uncaughtException', (erreur) => {
+  noterDemarrage('ERREUR NON RATTRAPEE : ' + (erreur?.stack || erreur?.message || erreur));
+  try {
+    dialog.showErrorBox(
+      'Ivoire-Gestion n a pas pu demarrer',
+      String(erreur?.message || erreur) + '\n\nDetail ecrit dans :\n' + cheminJournalDemarrage()
+    );
+  } catch (_erreur) {
+    // Pas d'interface disponible : le journal suffira.
+  }
+  app.exit(1);
+});
+
+process.on('unhandledRejection', (raison) => {
+  noterDemarrage('PROMESSE REJETEE : ' + (raison?.stack || raison));
+});
+
 function informationsBase() {
   baseActive = configurationBase.resoudreBase(app);
   return baseActive;
@@ -617,6 +663,12 @@ function canauxCatalogueBases() {
 
 app.whenReady().then(() => {
   configurationBase.appliquerCheminUserDataStable(app);
+  noterDemarrage(
+    'Demarrage - version ' + app.getVersion() +
+    ' - electron ' + process.versions.electron +
+    ' - executable ' + process.execPath +
+    (process.env.PORTABLE_EXECUTABLE_DIR ? ' - portable depuis ' + process.env.PORTABLE_EXECUTABLE_DIR : '')
+  );
 
   try {
     const info = informationsBase();
@@ -647,6 +699,7 @@ app.whenReady().then(() => {
   }
   creerFenetre();
   construireMenu();
+  noterDemarrage('Fenetre ouverte sur la base ' + baseActive.chemin);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) creerFenetre();

@@ -135,6 +135,21 @@ Le dossier technique des donnees reste volontairement `caisse-desktop` afin de
 conserver les bases deja installees, meme si le nom visible de l'application est
 `Ivoire-Gestion`.
 
+### Quand l'application ne demarre pas
+
+Chaque lancement s'ecrit dans :
+
+```text
+%APPDATA%\\caisse-desktop\\journal-demarrage.txt
+```
+
+On y trouve la date, la version, le chemin de l'executable, s'il s'agit d'un
+lancement portable, et surtout la pile de toute erreur qui tue l'application
+avant l'ouverture de la fenetre. Si rien ne se passe au double-clic, ce fichier
+est la premiere chose a lire. S'il est vide ou inexistant, l'executable n'a
+meme pas demarre : antivirus, blocage de l'auto-extraction, ou fichier
+incomplet au telechargement.
+
 ### Trois facons de livrer, dont deux sans installation
 
 | Fichier | Ce que c'est | Quand le prendre |
