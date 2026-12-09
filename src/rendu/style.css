@@ -6695,3 +6695,52 @@ body.menu-reduit .navigation::-webkit-scrollbar { width: 6px; }
 .aide.alerte { color: #e2574c; font-weight: 600; }
 
 tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
+
+/* ---------------------------------------------------------------------------
+   Repartition d'une depense : la liste des postes coulisse chez elle.
+   Avec sept ou huit postes, la fiche devenait plus haute que l'ecran et les
+   dernieres lignes passaient sous les boutons. La liste defile donc dans son
+   propre cadre : le montant reste visible en haut, « Enregistrer » en bas.
+   --------------------------------------------------------------------------- */
+.ventilation {
+  max-height: min(38vh, 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.ventilation { scrollbar-width: auto; scrollbar-color: rgba(245, 130, 32, 0.8) transparent; }
+.ventilation::-webkit-scrollbar { width: 12px; }
+.ventilation::-webkit-scrollbar-track { margin: 4px 0; border-radius: 8px; background: rgba(0, 0, 0, 0.12); }
+.ventilation::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+  background-color: rgba(245, 130, 32, 0.85);
+}
+.ventilation::-webkit-scrollbar-thumb:hover { background-color: #f58220; }
+
+/* Le total reparti reste sous les yeux pendant qu'on corrige les lignes. */
+.boite .ecart-ventilation {
+  position: sticky;
+  bottom: 0;
+  margin: 8px -22px 0;
+  padding: 8px 22px;
+  background: var(--fond-panneau);
+}
+
+/* Sur un ecran bas, la boite prend toute la hauteur disponible plutot que de
+   rogner le formulaire. */
+.boite { max-height: min(92vh, 900px); }
+
+@media (max-height: 720px) {
+  .ventilation { max-height: 30vh; }
+}
+
+/* Un doigt doit pouvoir faire glisser le contenu, pas seulement la molette. */
+.boite,
+.ventilation { touch-action: pan-y; }

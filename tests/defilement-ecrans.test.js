@@ -76,6 +76,23 @@ test('le poste de vente garde son panneau d encaissement sous les yeux', () => {
     'le bouton d encaissement doit rester colle en bas');
 });
 
+test('une fiche de saisie longue coulisse sans perdre ses boutons', () => {
+  // Boite de dialogue : titre colle en haut, boutons colles en bas.
+  assert.ok(declare('.boite', 'overflow-y', 'auto'));
+  assert.ok(/\.boite h3\s*\{[^}]*position:\s*sticky/.test(CSS), 'le titre doit rester en haut');
+  assert.ok(/\.boite \.actions\s*\{[^}]*position:\s*sticky/.test(CSS),
+    'Enregistrer ne doit jamais sortir de l ecran');
+
+  // Repartition d'une depense : la liste des postes coulisse chez elle.
+  assert.ok(declare('.ventilation', 'overflow-y', 'auto'),
+    'la liste des postes doit pouvoir coulisser');
+  assert.ok(declare('.ventilation', 'max-height', 'min('),
+    'sans hauteur maximale, la liste repousse les boutons hors de l ecran');
+  assert.ok(declare('.ventilation', 'overscroll-behavior', 'contain'));
+  assert.ok(declare('.ventilation', 'touch-action', 'pan-y'),
+    'un doigt doit pouvoir faire glisser la liste');
+});
+
 test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
   assert.ok(/#ecran-application\s*\{[^}]*height:\s*100vh/.test(CSS));
   assert.ok(/body\s*\{\s*overflow:\s*hidden/.test(CSS));

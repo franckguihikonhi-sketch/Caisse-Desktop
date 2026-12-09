@@ -264,7 +264,7 @@ const Depenses = {
         majEcart();
       };
 
-      const ecart = creer('p', { classe: 'aide' });
+      const ecart = creer('p', { classe: 'aide ecart-ventilation' });
       const majEcart = () => {
         const paye = Number(champMontant.value) || 0;
         const reparti = total();
@@ -272,7 +272,7 @@ const Depenses = {
           ? 'Reparti : ' + formater(reparti) + ' — la ventilation tombe juste.'
           : 'Reparti : ' + formater(reparti) + ' sur ' + formater(paye) + ' payes. Ecart de ' +
             formater(Math.abs(paye - reparti)) + '.';
-        ecart.className = reparti === paye ? 'aide' : 'aide alerte';
+        ecart.className = reparti === paye ? 'aide ecart-ventilation' : 'aide alerte ecart-ventilation';
       };
 
       const proposer = async () => {
@@ -308,6 +308,8 @@ const Depenses = {
           return;
         }
         if (lignes.length === 0) await proposer();
+        lignes = lignes.filter((l) => Number(l.montant) > 0);
+        dessiner();
         if (total() !== montant) {
           afficherMessage(message, 'La ventilation doit faire exactement ' + formater(montant) + '.');
           return;
