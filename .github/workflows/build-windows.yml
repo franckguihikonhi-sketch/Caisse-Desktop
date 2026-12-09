@@ -56,9 +56,13 @@ jobs:
       # antivirus bloquent et qui se redeploie dans %TEMP% a chaque lancement),
       # il suffit de decompresser ce dossier et de double-cliquer sur
       # Ivoire-Gestion.exe. Rien ne s'installe, rien ne s'extrait.
-      - name: Zipper le dossier executable
+      #
+      # L'archive est fabriquee par electron-builder (cible « zip », qui passe
+      # par 7-Zip) et non par Compress-Archive : l'archive PowerShell refusait
+      # de s'ouvrir sur le poste du client.
+      - name: Zipper le dossier executable (secours)
         shell: pwsh
-        run: Compress-Archive -Path release/win-unpacked/* -DestinationPath release/Ivoire-Gestion-Portable-Dossier-x64.zip -Force
+        run: Compress-Archive -Path release/win-unpacked/* -DestinationPath release/secours-dossier.zip -Force
 
       - name: Build installateur et portable
         id: installateur
@@ -95,9 +99,31 @@ jobs:
           # meme installateur : elle passe la ou l'executable est refuse.
           $zip = Join-Path (Resolve-Path release) 'Ivoire-Gestion-Installateur-Windows.zip'
           Compress-Archive -Path ($exe | ForEach-Object { $_.FullName }) -DestinationPath $zip -Force
+          # Archive du dossier portable : celle d'electron-builder si elle
+          # existe, sinon celle de secours.
           $dossier = Join-Path (Resolve-Path release) 'Ivoire-Gestion-Portable-Dossier-x64.zip'
+          $builder = Get-ChildItem release -Filter '*-win.zip' -File -ErrorAction SilentlyContinue |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if ($builder) {
+            Copy-Item $builder.FullName $dossier -Force
+          } elseif (Test-Path (Join-Path (Resolve-Path release) 'secours-dossier.zip')) {
+            Copy-Item (Join-Path (Resolve-Path release) 'secours-dossier.zip') $dossier -Force
+          }
           $chemins = @($exe | ForEach-Object { $_.FullName }) + @($zip)
-          if (Test-Path $dossier) { $chemins += $dossier }
+          if (Test-Path $dossier) {
+            $chemins += $dossier
+            # Taille exacte annoncee : un telechargement interrompu se repere
+            # en comparant la taille du fichier recu.
+            $tailleDossier = [math]::Round((Get-Item $dossier).Length / 1MB)
+            Write-Host ("Dossier portable : $tailleDossier Mo")
+            # Verification immediate : une archive illisible ne doit pas partir.
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $test = [System.IO.Compression.ZipFile]::OpenRead($dossier)
+            $entrees = $test.Entries.Count
+            $test.Dispose()
+            Write-Host ("Archive lisible : $entrees fichiers")
+            if ($entrees -lt 10) { Write-Error "Archive du dossier portable suspecte." ; exit 1 }
+          }
           $exe | ForEach-Object { Write-Host ("A publier : " + $_.Name + "  " + [math]::Round($_.Length / 1MB) + " Mo") }
           gh release delete derniere-version --yes --cleanup-tag 2>$null
           gh release create derniere-version $chemins `
@@ -113,6 +139,9 @@ jobs:
           Version portable, sans aucune installation :
           prenez Ivoire-Gestion-Portable-Dossier-x64.zip, decompressez le dossier
           ou vous voulez (cle USB comprise) et double-cliquez sur Ivoire-Gestion.exe.
+          Si Windows dit que l'archive est impossible a ouvrir, c'est que le
+          telechargement s'est interrompu : comparez la taille du fichier recu avec
+          celle annoncee sur cette page, et recommencez.
           C'est la version a utiliser si Ivoire-Gestion-Portable-0.1.0-x64.exe refuse
           de demarrer : ce dernier est un auto-extracteur, souvent bloque par les
           antivirus.

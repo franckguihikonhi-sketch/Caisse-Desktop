@@ -39,8 +39,14 @@ test('la livraison Windows propose un vrai dossier portable', () => {
   const flux = fs.readFileSync(
     path.join(__dirname, '..', '.github', 'workflows', 'build-windows.yml'), 'utf8'
   );
+  const pathPackage = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8');
   assert.match(flux, /Ivoire-Gestion-Portable-Dossier-x64\.zip/,
     'le dossier de l application doit etre publie, pas seulement l auto-extracteur');
-  assert.match(flux, /if \(Test-Path \$dossier\) \{ \$chemins \+= \$dossier \}/,
-    'le zip du dossier doit rejoindre les fichiers publies');
+  assert.match(flux, /\$chemins \+= \$dossier/, 'le zip du dossier doit rejoindre les fichiers publies');
+  assert.match(flux, /ZipFile\]::OpenRead/,
+    'une archive illisible ne doit jamais etre publiee : on l ouvre avant d envoyer');
+  assert.match(
+    pathPackage, /"zip"/,
+    'electron-builder doit fabriquer l archive, Compress-Archive produisait un zip illisible'
+  );
 });
