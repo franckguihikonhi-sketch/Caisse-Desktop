@@ -186,18 +186,16 @@ test('la saisie d une entree de boissons ne parle ni d article ni de plats', () 
   assert.match(commun, /libelleUnite\('piece', Math\.abs\(stock\), article\)/);
 });
 
-test('la boite Aucune boisson propose de reclasser ce qui existe deja', () => {
+test('la boite Aucune boisson ne propose jamais de reclasser un plat', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'achats.js'), 'utf8');
 
-  // On regarde d abord ce que le gerant possede deja, au lieu de l envoyer
-  // creer un doublon.
-  assert.match(ecran, /const candidats = \(this\.tousArticles \?\? \[\]\)\.filter\(\(a\) => !estBoisson\(a\)\)/);
-  assert.match(ecran, /Classer en boisson/);
-  assert.match(ecran, /Articles\.editer\(a, \{ boisson: true \}\)/);
-  assert.match(ecran, /reclassez-le plutot que d en creer un double/);
-
-  // Les familles de bar du moment sont nommees dans le message.
+  // Offrir de « classer en boisson » une brochette n a aucun sens : l ecran
+  // ne receptionne que des boissons deja creees.
+  assert.doesNotMatch(ecran, /Classer en boisson/);
+  assert.doesNotMatch(ecran, /candidats/);
+  assert.match(ecran, /Aucune boisson enregistree/);
+  assert.match(ecran, /Cet ecran ne receptionne que des boissons deja creees/);
   assert.match(ecran, /Vos familles de bar sont : /);
 });
