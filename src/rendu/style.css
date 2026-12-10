@@ -643,6 +643,15 @@ input:focus, select:focus {
   border-left: 5px solid var(--or);
 }
 .achats-entete h3 { margin: 4px 0 6px; font-size: 22px; }
+/* Les actions se posent sous le titre du panneau : le geste principal doit
+   etre sous les yeux, pas a l'autre bout de la barre du haut. */
+.actions-dans-panneau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
 .resume-achats {
   min-width: 560px;
   display: grid;

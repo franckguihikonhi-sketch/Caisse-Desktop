@@ -131,3 +131,27 @@ test('creer une boisson depuis l onglet Boissons part deja reglee pour le stock'
   assert.match(achatsEcran, /n apparaitra pas dans Boissons/);
   assert.match(achatsEcran, /Corriger la famille/);
 });
+
+test('l onglet Boissons porte le bouton d entree en stock dans le panneau', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const racine = path.join(__dirname, '..', 'src', 'rendu');
+  const ecran = fs.readFileSync(path.join(racine, 'achats.js'), 'utf8');
+  const html = fs.readFileSync(path.join(racine, 'index.html'), 'utf8');
+
+  // Le panneau accueille les actions, pas seulement la barre du haut.
+  assert.match(html, /id="actions-achats"/);
+  assert.match(ecran, /const dansPanneau = \$\('#actions-achats'\)/);
+  assert.match(ecran, /dansPanneau\.append\(\.\.\.this\.boutonsAction\(\)\)/);
+  assert.match(ecran, /actions\.append\(\.\.\.this\.boutonsAction\(\)\)/);
+
+  // Les titres figes du HTML se traduisent au maquis.
+  assert.match(html, /id="titre-ecran-achats"/);
+  assert.match(ecran, /Livraisons de boissons et stock du bar/);
+  assert.match(ecran, /Entrees de boissons/);
+  assert.match(ecran, /Livraisons deja enregistrees/);
+
+  // L etat vide ne renvoie plus vers un bouton qui n existe pas au maquis.
+  assert.match(ecran, /Aucune livraison enregistree\. Cliquez sur « Entree de boissons »/);
+  assert.doesNotMatch(ecran, /texte: 'Aucun achat enregistre\. Cliquez sur Nouvel achat\.'/);
+});

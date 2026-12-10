@@ -5,11 +5,14 @@ const Achats = {
   fournisseurs: [],
   articles: [],
 
-  async activer() {
-    const actions = $('#actions-vue');
-    vider(actions);
+  /* Les boutons d'action vivaient uniquement dans la barre du haut, a l'autre
+     bout de l'ecran. Au maquis, le gerant ouvrait « Boissons » et ne voyait
+     qu'un historique vide : rien ne disait ou saisir une livraison. On pose
+     donc les memes actions DANS le panneau, sous le titre, la ou le regard
+     tombe. La barre du haut les garde pour qui a l'habitude. */
+  boutonsAction() {
     const maquis = modeActivite() === 'restaurant';
-    actions.append(
+    return [
       creer('button', {
         classe: 'bouton',
         texte: maquis ? 'Entree de boissons' : 'Nouvel achat',
@@ -21,8 +24,41 @@ const Achats = {
         texte: maquis ? 'Nouvelle boisson' : 'Nouvel article',
         sur: { click: () => this.nouvelArticle() },
       }),
-      creer('button', { classe: 'bouton discret espace-gauche', texte: 'Actualiser', sur: { click: () => this.charger() } })
-    );
+      creer('button', { classe: 'bouton discret espace-gauche', texte: 'Actualiser', sur: { click: () => this.charger() } }),
+    ];
+  },
+
+  async activer() {
+    const maquis = modeActivite() === 'restaurant';
+
+    // L'ecran disait « Achats fournisseurs lies au stock » meme au maquis :
+    // le titre de l'onglet et celui du panneau ne parlaient pas la meme langue.
+    const surTitre = $('#sur-titre-achats');
+    if (surTitre) surTitre.textContent = maquis ? 'Entrees de boissons' : 'Reception marchandise';
+    const titreEcran = $('#titre-ecran-achats');
+    if (titreEcran) titreEcran.textContent = maquis
+      ? 'Livraisons de boissons et stock du bar'
+      : 'Achats fournisseurs lies au stock';
+    const aide = $('#aide-achats');
+    if (aide) {
+      aide.textContent = maquis
+        ? 'Bouteilles ou casiers : chaque livraison validee monte le stock du bar et, si elle est a credit, '
+          + 'cree la dette du depot. Les vivres du marche ne passent pas ici, mais dans l onglet Depenses.'
+        : 'Pieces ou cartons : chaque achat valide les ajoute automatiquement au stock et cree la dette fournisseur correspondante.';
+    }
+
+    const titreHistorique = $('#titre-historique-achats');
+    if (titreHistorique) titreHistorique.textContent = maquis
+      ? 'Livraisons deja enregistrees'
+      : 'Historique des achats';
+
+    const dansPanneau = $('#actions-achats');
+    if (dansPanneau) { vider(dansPanneau); dansPanneau.append(...this.boutonsAction()); }
+
+    const actions = $('#actions-vue');
+    vider(actions);
+    actions.append(...this.boutonsAction());
+
     await this.charger();
   },
 
@@ -47,7 +83,13 @@ const Achats = {
     vider(corps);
     if (this.achats.length === 0) {
       corps.append(creer('tr', {}, [
-        creer('td', { classe: 'vide', texte: 'Aucun achat enregistre. Cliquez sur Nouvel achat.', attributs: { colspan: '10' } }),
+        creer('td', {
+          classe: 'vide',
+          texte: modeActivite() === 'restaurant'
+            ? 'Aucune livraison enregistree. Cliquez sur « Entree de boissons » en haut de l ecran.'
+            : 'Aucun achat enregistre. Cliquez sur « Nouvel achat » en haut de l ecran.',
+          attributs: { colspan: '10' },
+        }),
       ]));
       return;
     }
