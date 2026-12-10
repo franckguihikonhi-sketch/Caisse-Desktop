@@ -108,3 +108,26 @@ test('une base ancienne retrouve seule les colonnes du mode restaurant', () => {
   assert.ok(colonnes.includes('suivi_stock'));
   assert.ok(colonnes.includes('categorie'));
 });
+
+test('creer une boisson depuis l onglet Boissons part deja reglee pour le stock', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const racine = path.join(__dirname, '..', 'src', 'rendu');
+  const achatsEcran = fs.readFileSync(path.join(racine, 'achats.js'), 'utf8');
+  const articlesEcran = fs.readFileSync(path.join(racine, 'articles.js'), 'utf8');
+
+  // La fiche sait d ou elle est ouverte.
+  assert.match(achatsEcran, /Articles\.editer\(null, maquis \? \{ boisson: true \} : \{\}\)/);
+  assert.match(articlesEcran, /boissonSeule/);
+  assert.match(articlesEcran, /texte: 'Famille de bar'|'Famille de bar'/);
+
+  // Une boisson suit toujours son stock, meme au maquis ou les plats non.
+  assert.match(
+    articlesEcran,
+    /suivi\.checked = article \? article\.suiviStock !== false : \(!restaurant \|\| Boolean\(valeursParDefaut\.boisson\)\)/
+  );
+
+  // Famille hors bar : on previent au lieu de laisser la boisson introuvable.
+  assert.match(achatsEcran, /n apparaitra pas dans Boissons/);
+  assert.match(achatsEcran, /Corriger la famille/);
+});

@@ -123,9 +123,37 @@ const Achats = {
     if (cree) await this.charger();
   },
 
+  /* Creer une boisson depuis cet onglet, c'est forcement creer quelque chose
+     qui entre en stock : la fiche s'ouvre deja reglee pour ca. Et si la
+     famille saisie n'est pas une famille de bar, on le dit tout de suite,
+     plutot que de laisser la boisson introuvable au moment de la livraison. */
   async nouvelArticle() {
-    const cree = await Articles.editer(null);
-    if (cree) await this.charger();
+    const maquis = modeActivite() === 'restaurant';
+    const cree = await Articles.editer(null, maquis ? { boisson: true } : {});
+    if (!cree) return;
+
+    if (maquis && !estBoisson(cree)) {
+      await ouvrirBoite((fermer) => creer('div', {}, [
+        creer('h3', { texte: cree.designation + ' n apparaitra pas dans Boissons' }),
+        creer('p', {
+          texte: 'Sa famille « ' + (cree.categorie || 'aucune') + ' » n est pas une famille de bar : '
+            + 'elle restera dans la Carte, sans entrer en stock. Les familles de bar sont : '
+            + (App.parametres['restaurant.familles_bar'] || 'Bieres, Sucreries...')
+            + ', reglables dans Reglages.',
+        }),
+        creer('div', { classe: 'actions' }, [
+          creer('button', {
+            classe: 'bouton discret', texte: 'Laisser ainsi',
+            attributs: { type: 'button' }, sur: { click: () => fermer(null) },
+          }),
+          creer('button', {
+            classe: 'bouton', texte: 'Corriger la famille', attributs: { type: 'button' },
+            sur: { click: async () => { fermer(null); await Articles.editer(cree, { boisson: true }); } },
+          }),
+        ]),
+      ]));
+    }
+    await this.charger();
   },
 
   async nouveau() {

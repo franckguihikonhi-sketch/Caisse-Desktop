@@ -311,16 +311,42 @@ const Articles = {
       // Famille de la carte : Bieres, Sucreries, Grillades, Plats du jour...
       const listeFamilles = creer('datalist', { attributs: { id: 'familles-articles' } },
         (this.categoriesConnues ?? []).map((nom) => creer('option', { attributs: { value: nom } })));
-      const categorie = champ('categorie', restaurant ? 'Famille de la carte' : 'Famille (facultative)', {
-        type: 'text', list: 'familles-articles', autocomplete: 'off',
-        placeholder: restaurant ? 'Bieres, Grillades, Plats...' : 'Rayon ou famille',
-        value: article?.categorie ?? '',
-      });
+      /* Ouverte depuis l'onglet Boissons, la fiche ne propose que des familles
+         de bar : une boisson rangee ailleurs disparaitrait de cet onglet et ne
+         pourrait plus etre receptionnee. */
+      const boissonSeule = Boolean(valeursParDefaut.boisson) && restaurant;
+      const famillesBarConnues = (typeof famillesBar === 'function' ? famillesBar() : [])
+        .map((f) => f.charAt(0).toUpperCase() + f.slice(1));
+      if (boissonSeule) {
+        vider(listeFamilles);
+        for (const nom of famillesBarConnues) {
+          listeFamilles.append(creer('option', { attributs: { value: nom } }));
+        }
+      }
+      const categorie = champ(
+        'categorie',
+        boissonSeule ? 'Famille de bar' : (restaurant ? 'Famille de la carte' : 'Famille (facultative)'),
+        {
+          type: 'text', list: 'familles-articles', autocomplete: 'off',
+          placeholder: boissonSeule
+            ? (famillesBarConnues[0] ?? 'Bieres')
+            : (restaurant ? 'Bieres, Grillades, Plats...' : 'Rayon ou famille'),
+          value: article?.categorie ?? valeursParDefaut.categorie ?? '',
+        }
+      );
       categorie.bloc.append(listeFamilles);
+      if (boissonSeule) {
+        categorie.bloc.append(creer('p', {
+          classe: 'aide',
+          texte: 'Seules ces familles entrent en stock et apparaissent dans l onglet Boissons : '
+            + (famillesBarConnues.join(', ') || 'aucune famille de bar reglee')
+            + '. La liste se modifie dans Reglages.',
+        }));
+      }
 
       // Un plat prepare se vend sans rayon a decompter.
       const suivi = creer('input', { attributs: { type: 'checkbox', name: 'suiviStock' } });
-      suivi.checked = article ? article.suiviStock !== false : !restaurant;
+      suivi.checked = article ? article.suiviStock !== false : (!restaurant || Boolean(valeursParDefaut.boisson));
       const suiviBloc = creer('label', { classe: 'case-a-cocher' }, [
         suivi,
         creer('span', { texte: 'Suivre le stock de cet article' }),
@@ -380,7 +406,11 @@ const Articles = {
       };
 
       const formulaire = creer('form', { sur: { submit: (e) => { e.preventDefault(); enregistrer(); } } }, [
-        creer('h3', { texte: article ? 'Modifier ' + article.designation : 'Nouvel article' }),
+        creer('h3', {
+          texte: article
+            ? 'Modifier ' + article.designation
+            : (boissonSeule ? 'Nouvelle boisson' : 'Nouvel article'),
+        }),
         erreur,
         reference.bloc,
         ...(restaurant ? [] : [code.bloc, attribuer, verdictCode]),

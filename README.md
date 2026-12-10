@@ -657,6 +657,22 @@ que les articles des familles de bar (reglables dans *Reglages*, champ
 Garder le stock des boissons est ce qui permet de voir, a la fermeture, qu'il
 manque huit bouteilles dans le frigo.
 
+### Creer une boisson : une seule porte, deja reglee
+
+Deux boutons menent a la meme fiche, mais ils ne la remplissent pas pareil.
+
+Depuis **Boissons > Nouvelle boisson**, la fiche s'ouvre **reglee pour le
+stock** : le titre dit « Nouvelle boisson », le champ s'appelle « Famille de
+bar » et ne propose que les familles reglees comme telles, et la case
+« Suivre le stock » est cochee d'office — une boisson a toujours un rayon.
+Si la famille saisie n'en est pas une, le logiciel le dit aussitot :
+*« Flag n'apparaitra pas dans Boissons »*, avec un bouton **Corriger la
+famille**. Avant, la boisson partait dans la Carte et restait introuvable au
+moment de la livraison, sans un mot.
+
+Depuis **Carte > Nouveau produit**, la fiche reste generale : c'est la qu'on
+cree les plats, avec le suivi de stock decoche.
+
 ## Le resultat reel, pas la marge des plats
 
 La marge classique compare le prix de vente au prix d'achat de l'article. Elle
