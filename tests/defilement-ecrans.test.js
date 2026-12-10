@@ -74,6 +74,10 @@ test('le poste de vente garde son panneau d encaissement sous les yeux', () => {
     'la note en cours coulisse');
   assert.ok(/#bouton-encaisser[^{]*\{[^}]*position:\s*sticky/.test(CSS),
     'le bouton d encaissement doit rester colle en bas');
+  // La commande passe avant le pave de paiement : elle garde un plancher de
+  // lignes visibles, sinon on ne relit plus ce qui a ete envoye en cuisine.
+  assert.ok(/#vue-vente \.lignes-panier\s*\{[^}]*min-height:\s*1\d\dpx/.test(CSS),
+    'la liste des plats commandes doit garder une hauteur minimale');
 });
 
 test('une fiche de saisie longue coulisse sans perdre ses boutons', () => {

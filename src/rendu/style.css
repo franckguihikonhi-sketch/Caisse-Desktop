@@ -7021,3 +7021,57 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   border-radius: 12px;
   background: rgba(127, 127, 127, 0.06);
 }
+
+/* ---------------------------------------------------------------------------
+   Voir la commande, pas seulement le total
+   Dans un maquis, ce qu'on relit sans arret c'est la liste des plats envoyes.
+   Elle etait ecrasee entre un afficheur de total geant et un pave de paiement
+   qui gardait toute sa hauteur. On rend la place a la commande : l'afficheur
+   maigrit, la zone de paiement se comprime et coulisse si besoin, et la liste
+   du ticket garde un plancher de lignes visibles.
+   --------------------------------------------------------------------------- */
+
+#vue-vente .pos-entete-panier { padding-top: 10px; padding-bottom: 10px; }
+
+#vue-vente .pos-afficheur-total { padding: 6px 10px; border-radius: 11px; }
+#vue-vente .pos-afficheur-total span { margin-bottom: 0; font-size: 9px; }
+
+#vue-vente .pos-afficheur-total strong {
+  font-size: clamp(19px, 1.55vw, 26px);
+}
+
+/* La commande passe avant le pave de paiement : elle garde un plancher. */
+#vue-vente .lignes-panier {
+  flex: 1 1 auto;
+  min-height: 168px;
+}
+
+/* Le paiement cede la hauteur en trop et coulisse plutot que de manger la
+   commande. Le bouton Encaisser reste colle en bas, il est deja sticky. */
+#vue-vente .totaux {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#vue-vente .totaux .ligne { padding-top: 4px; padding-bottom: 4px; }
+#vue-vente .totaux .ligne.total { padding-top: 6px; padding-bottom: 6px; }
+#vue-vente .modes { margin-bottom: 8px; }
+#vue-vente .modes button { min-height: 36px; }
+
+/* Fenetre courte : on resserre encore, la commande reste prioritaire. */
+@media (max-height: 820px) {
+  #vue-vente .pos-afficheur-total strong { font-size: clamp(17px, 1.3vw, 22px); }
+  #vue-vente .lignes-panier { min-height: 132px; }
+  #vue-vente .modes button { min-height: 32px; font-size: 12px; }
+}
+
+/* Lignes du ticket resserrees : une ligne de moins perdue en marges, c'est un
+   plat de plus visible sans toucher a l'ascenseur. */
+#vue-vente .ligne-panier { margin-bottom: 6px; padding: 7px 10px; }
+#vue-vente .ligne-panier .designation { font-size: 13.5px; }
+
+/* Le bandeau Comptoir / + Table n'a plus a porter le plan : il se resserre. */
+#vue-vente .bandeau-notes { padding: 6px 12px; }
+#vue-vente .onglet-note { padding: 5px 11px; }
