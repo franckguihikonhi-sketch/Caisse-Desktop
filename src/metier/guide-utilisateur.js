@@ -62,6 +62,29 @@ const GUIDE_UTILISATEUR = [
     ],
   },
   {
+    id: 'tables-salle',
+    titre: 'Tables de la salle : occuper et liberer',
+    resume: 'Voir toute la salle, ouvrir une table d un clic, et la liberer en encaissant.',
+    motsCles: ['table', 'salle', 'note', 'addition', 'maquis', 'restaurant', 'liberer', 'occupee'],
+    etapes: [
+      'Dans Reglages, ecrivez les tables de la salle : Table 1-12, Terrasse 1-4, Bar.',
+      'Dans Vente, toutes les tables s affichent : vertes quand elles sont libres, rouges avec le montant quand elles sont occupees.',
+      'Cliquez une table verte pour l ouvrir, ajoutez les plats et les boissons, puis envoyez en cuisine et au bar.',
+      'Quand les clients partent, ouvrez leur table et encaissez : la table repasse au vert aussitot.',
+      'S ils sont partis sans payer, utilisez Abandonner et donnez le motif : la table se libere sans rien vendre.',
+    ],
+    vigilance: [
+      'Une table ne se libere que par l encaissement ou par un abandon motive : on ne peut pas la vider en douce.',
+      'Tant qu une table est occupee, son nom ne peut pas etre reutilise : deux additions sur la meme table seraient introuvables.',
+      'La pastille orange sur une table compte ce qui attend encore de partir en cuisine ou au bar.',
+      'Laissez le reglage des tables vide si vous preferez ouvrir chaque table en tapant son nom.',
+    ],
+    actions: [
+      { libelle: 'Vente', vue: 'vente', permission: 'vente:encaisser' },
+      { libelle: 'Reglages', vue: 'reglages', permission: 'parametres:gerer' },
+    ],
+  },
+  {
     id: 'credits-clients-fournisseurs',
     titre: 'Credits clients et dettes fournisseurs',
     resume: 'Suivre les creances clients, les plafonds de credit, les reglements et les dettes fournisseur.',

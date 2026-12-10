@@ -114,22 +114,29 @@ const Vente = {
       attributs: { type: 'button', title: 'Vente directe, payee tout de suite' },
       sur: { click: () => this.quitterNote() },
     }));
-    for (const note of this.notesOuvertes) {
-      onglets.append(creer('button', {
-        classe: 'onglet-note' + (this.noteActive?.id === note.id ? ' actif' : ''),
-        attributs: { type: 'button' },
-        sur: { click: () => this.ouvrirNote(note.id) },
-      }, [
-        creer('span', { classe: 'nom-note', texte: note.libelle }),
-        creer('span', { classe: 'total-note', texte: formater(note.totalTtc) }),
-      ]));
+    const places = this.planDeSalle();
+    // Sans plan declare, on garde les onglets : seules les tables occupees
+    // s'affichent, et on ouvre une table en tapant son nom.
+    if (places.length === 0) {
+      for (const note of this.notesOuvertes) {
+        onglets.append(creer('button', {
+          classe: 'onglet-note' + (this.noteActive?.id === note.id ? ' actif' : ''),
+          attributs: { type: 'button' },
+          sur: { click: () => this.ouvrirNote(note.id) },
+        }, [
+          creer('span', { classe: 'nom-note', texte: note.libelle }),
+          creer('span', { classe: 'total-note', texte: formater(note.totalTtc) }),
+        ]));
+      }
     }
     onglets.append(creer('button', {
       classe: 'onglet-note ajout', texte: '+ Table',
-      attributs: { type: 'button', title: 'Ouvrir une nouvelle table' },
+      attributs: { type: 'button', title: 'Ouvrir une table au nom libre' },
       sur: { click: () => this.nouvelleNote() },
     }));
     bandeau.append(onglets);
+
+    if (places.length > 0) bandeau.append(this.construirePlanDeSalle(places));
 
     if (this.noteActive) {
       bandeau.append(creer('div', { classe: 'actions-note' }, [
@@ -147,6 +154,86 @@ const Vente = {
         creer('button', { classe: 'mini-action', texte: 'Separer l addition', attributs: { type: 'button' }, sur: { click: () => this.separerNote() } }),
         creer('button', { classe: 'mini-action danger', texte: 'Abandonner', attributs: { type: 'button' }, sur: { click: () => this.abandonnerNote() } }),
       ]));
+    }
+  },
+
+  /* --- Plan de salle --------------------------------------------------------
+     Les tables sont un simple reglage ("Table 1-12"), pas une donnee de la
+     base. Une table dont le nom porte une note ouverte est occupee ; toutes
+     les autres sont libres. Encaisser la note libere donc la table d'un seul
+     geste, et il n'existe aucun moyen de rendre une table libre sans que
+     l'argent soit passe en caisse. */
+
+  planDeSalle() {
+    if (typeof PlanSalle === 'undefined') return [];
+    const tables = PlanSalle.listerTables(App.parametres?.['restaurant.tables']);
+    if (tables.length === 0) return [];
+    return PlanSalle.construirePlan({ tables, notes: this.notesOuvertes });
+  },
+
+  construirePlanDeSalle(places) {
+    const resume = PlanSalle.resumerPlan(places);
+    const plan = creer('div', { classe: 'plan-salle' });
+
+    plan.append(creer('div', { classe: 'resume-salle' }, [
+      creer('span', {
+        classe: 'etat-salle',
+        texte: resume.libres + ' table' + (resume.libres > 1 ? 's' : '') + ' libre'
+          + (resume.libres > 1 ? 's' : '') + ' sur ' + resume.total,
+      }),
+      creer('span', {
+        classe: 'encours-salle',
+        texte: resume.occupees > 0
+          ? 'A encaisser : ' + formater(resume.encaisse)
+          : 'Salle vide',
+      }),
+    ]));
+
+    const grille = creer('div', { classe: 'grille-tables' });
+    for (const place of places) {
+      const classes = ['table-salle', place.occupee ? 'occupee' : 'libre'];
+      if (!place.auPlan) classes.push('hors-plan');
+      if (place.occupee && this.noteActive?.id === place.noteId) classes.push('actif');
+      if (place.aEnvoyer > 0) classes.push('en-attente');
+
+      grille.append(creer('button', {
+        classe: classes.join(' '),
+        attributs: {
+          type: 'button',
+          title: place.occupee
+            ? place.libelle + ' : ' + place.nombreArticles + ' article(s), '
+              + formater(place.total) + '. Encaissez pour liberer la table.'
+            : place.libelle + ' est libre. Cliquez pour ouvrir la table.',
+        },
+        sur: {
+          click: () => (place.occupee
+            ? this.ouvrirNote(place.noteId)
+            : this.ouvrirTable(place.libelle)),
+        },
+      }, [
+        creer('span', { classe: 'nom-table', texte: place.libelle }),
+        creer('span', {
+          classe: 'etat-table',
+          texte: place.occupee ? formater(place.total) : 'Libre',
+        }),
+        ...(place.aEnvoyer > 0
+          ? [creer('span', { classe: 'pastille-table', texte: String(place.aEnvoyer) })]
+          : []),
+      ]));
+    }
+    plan.append(grille);
+    return plan;
+  },
+
+  /** Ouvre une table du plan sans rien demander : son nom est deja connu. */
+  async ouvrirTable(libelle) {
+    try {
+      const note = await appeler(window.caisse.notes.ouvrir({ libelle }));
+      await this.chargerNotes();
+      await this.ouvrirNote(note.id);
+      annoncer(note.libelle + ' ouverte.', 'succes');
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
     }
   },
 
@@ -1067,9 +1154,13 @@ const Vente = {
           })),
         }));
 
+      // La table se libere par l'encaissement, et seulement par la : on le dit
+      // a haute voix pour que la salle sache qu'elle peut y asseoir du monde.
+      const tableLiberee = this.noteActive?.libelle ?? null;
       this.noteActive = null;
       this.reinitialiser();
       await this.chargerNotes();
+      if (tableLiberee) annoncer(tableLiberee + ' est encaissee et de nouveau libre.', 'succes');
       await this.rechercher($('#champ-recherche').value);
       await this.afficherTicket(vente);
     } catch (erreur) {

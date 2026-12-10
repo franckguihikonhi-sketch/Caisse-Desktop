@@ -1,0 +1,139 @@
+'use strict';
+
+/* Plan de salle : la liste des tables, leur etat, et surtout la liberation
+   d'une table par l'encaissement. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const plan = require('../src/metier/plan-salle');
+const { ouvrir: ouvrirBase, PARAMETRES_PAR_DEFAUT } = require('../src/donnees/base');
+const articles = require('../src/donnees/articles');
+const caisse = require('../src/donnees/caisse');
+const notes = require('../src/donnees/notes');
+const utilisateurs = require('../src/donnees/utilisateurs');
+
+function maquis() {
+  const base = ouvrirBase(':memory:');
+  const patron = utilisateurs.authentifier(base, 'CIV', 'CIV');
+  caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: patron.id });
+  articles.creer(base, {
+    reference: 'BIE', designation: 'Biere 66', prixUnitaire: 1000, prixAchatPiece: 700,
+    stock: 50, seuilAlerte: 2, tauxTva: 18, categorie: 'Bieres',
+  });
+  return { base, patron };
+}
+
+test('un intervalle Table 1-12 donne douze tables, dans l ordre', () => {
+  const tables = plan.listerTables('Table 1-12');
+  assert.equal(tables.length, 12);
+  assert.equal(tables[0], 'Table 1');
+  assert.equal(tables[11], 'Table 12');
+});
+
+test('on melange intervalles et noms, sans doublon ni casse trompeuse', () => {
+  const tables = plan.listerTables('Table 1-3, Terrasse 1-2, Bar, table 2, BAR');
+  assert.deepEqual(tables, ['Table 1', 'Table 2', 'Table 3', 'Terrasse 1', 'Terrasse 2', 'Bar']);
+});
+
+test('sans reglage, il n y a pas de plan : on ouvre les tables au nom libre', () => {
+  assert.deepEqual(plan.listerTables(''), []);
+  assert.deepEqual(plan.listerTables(null), []);
+});
+
+test('une salle neuve est entierement libre', () => {
+  const places = plan.construirePlan({ tables: 'Table 1-4', notes: [] });
+  assert.equal(places.length, 4);
+  assert.ok(places.every((p) => !p.occupee));
+  assert.equal(plan.resumerPlan(places).libres, 4);
+  assert.equal(plan.resumerPlan(places).encaisse, 0);
+});
+
+test('la table qui porte une note ouverte est occupee, avec son montant', () => {
+  const ouverte = { id: 7, numero: 'N-1', libelle: 'Table 2', statut: 'ouverte', totalTtc: 4500, nombreArticles: 3, aEnvoyer: 1 };
+  const places = plan.construirePlan({ tables: 'Table 1-3', notes: [ouverte] });
+
+  const table2 = places.find((p) => p.libelle === 'Table 2');
+  assert.equal(table2.occupee, true);
+  assert.equal(table2.noteId, 7);
+  assert.equal(table2.total, 4500);
+  assert.equal(table2.aEnvoyer, 1);
+
+  assert.equal(places.find((p) => p.libelle === 'Table 1').occupee, false);
+  const resume = plan.resumerPlan(places);
+  assert.equal(resume.occupees, 1);
+  assert.equal(resume.libres, 2);
+  assert.equal(resume.encaisse, 4500);
+});
+
+test('une note au nom non declare reste visible, signalee hors plan', () => {
+  const emporter = { id: 9, libelle: 'A emporter', statut: 'ouverte', totalTtc: 2000, nombreArticles: 1, aEnvoyer: 0 };
+  const places = plan.construirePlan({ tables: 'Table 1-2', notes: [emporter] });
+  assert.equal(places.length, 3);
+  const hors = places.find((p) => p.libelle === 'A emporter');
+  assert.equal(hors.auPlan, false);
+  assert.equal(hors.occupee, true);
+});
+
+test('une note deja payee ne retient plus sa table', () => {
+  const payee = { id: 4, libelle: 'Table 1', statut: 'payee', totalTtc: 9000, nombreArticles: 2, aEnvoyer: 0 };
+  const places = plan.construirePlan({ tables: 'Table 1-2', notes: [payee] });
+  assert.ok(places.every((p) => !p.occupee));
+});
+
+test('encaisser la note libere la table du plan, et le nom redevient ouvrable', () => {
+  const { base, patron } = maquis();
+  const note = notes.ouvrir(base, { libelle: 'Table 2', utilisateurId: patron.id });
+  notes.ajouterLigne(base, note.id, { reference: 'BIE', quantite: 2, utilisateurId: patron.id });
+
+  const occupee = plan.construirePlan({
+    tables: 'Table 1-4', notes: notes.lister(base, { statut: 'ouverte' }),
+  });
+  assert.equal(occupee.find((p) => p.libelle === 'Table 2').occupee, true);
+
+  notes.encaisser(base, note.id, { paiement: { mode: 'especes', montantRecu: 2000 }, utilisateurId: patron.id });
+
+  const apres = plan.construirePlan({
+    tables: 'Table 1-4', notes: notes.lister(base, { statut: 'ouverte' }),
+  });
+  assert.ok(apres.every((p) => !p.occupee), 'la table doit etre libre apres encaissement');
+
+  // Et le nom est de nouveau disponible pour les clients suivants.
+  const suivante = notes.ouvrir(base, { libelle: 'Table 2', utilisateurId: patron.id });
+  assert.equal(suivante.statut, 'ouverte');
+  base.close();
+});
+
+test('abandonner une note libere aussi la table, mais exige un motif', () => {
+  const { base, patron } = maquis();
+  const note = notes.ouvrir(base, { libelle: 'Table 5', utilisateurId: patron.id });
+  notes.ajouterLigne(base, note.id, { reference: 'BIE', quantite: 1, utilisateurId: patron.id });
+
+  assert.throws(() => notes.annuler(base, note.id, '', patron.id), /motif|Motif/i);
+  notes.annuler(base, note.id, 'Partis sans payer', patron.id);
+
+  const places = plan.construirePlan({
+    tables: 'Table 1-6', notes: notes.lister(base, { statut: 'ouverte' }),
+  });
+  assert.ok(places.every((p) => !p.occupee));
+  base.close();
+});
+
+test('le plan est un reglage livre par defaut, modifiable dans Reglages', () => {
+  assert.equal(PARAMETRES_PAR_DEFAUT['restaurant.tables'], 'Table 1-12');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'index.html'), 'utf8');
+  assert.match(html, /name="restaurant\.tables"/, 'le reglage doit avoir son champ');
+  assert.match(html, /metier\/plan-salle\.js/, 'l ecran de vente doit charger le plan de salle');
+});
+
+test('l ecran de vente dessine le plan et n ouvre une table que par son nom', () => {
+  const vente = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
+  assert.match(vente, /construirePlanDeSalle/);
+  assert.match(vente, /ouvrirTable\(/, 'cliquer une table libre doit l ouvrir sans redemander son nom');
+  assert.match(vente, /de nouveau libre/, 'l encaissement doit annoncer que la table est liberee');
+  const style = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8');
+  assert.match(style, /\.table-salle\.libre/);
+  assert.match(style, /\.table-salle\.occupee/);
+});

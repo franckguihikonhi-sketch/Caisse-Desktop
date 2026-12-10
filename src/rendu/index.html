@@ -420,6 +420,10 @@
             <label>Familles servies au bar (separees par des virgules)
               <input type="text" name="restaurant.familles_bar" placeholder="Bieres, Sucreries, Boissons">
             </label>
+            <label>Tables de la salle
+              <input type="text" name="restaurant.tables" id="champ-tables-salle" placeholder="Table 1-12, Terrasse 1-4, Bar">
+            </label>
+            <p class="aide" id="aide-tables-salle">Ecrivez un intervalle comme Table 1-12 : les douze tables apparaissent dans l ecran de vente, vertes quand elles sont libres. Laissez vide pour ouvrir les tables au nom libre.</p>
             <label>Taux de TVA par defaut (%)
               <input type="number" name="tva.taux_par_defaut" min="0" step="0.5" required>
             </label>
@@ -525,6 +529,7 @@
 <script src="fournisseurs.js"></script>
 <script src="journal.js"></script>
 <script src="audit.js"></script>
+<script src="../metier/plan-salle.js"></script>
 <script src="../metier/guide-utilisateur.js"></script>
 <script src="aide.js"></script>
 <script src="connexion.js"></script>

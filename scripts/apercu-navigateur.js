@@ -8,6 +8,7 @@ const path = require('node:path');
 const racine = path.resolve(__dirname, '..');
 const rendu = path.join(racine, 'src', 'rendu');
 const assets = path.join(racine, 'assets');
+const metier = path.join(racine, 'src', 'metier');
 const port = Number(process.env.PORT || 4173);
 
 const mime = (f) => f.endsWith('.html') ? 'text/html; charset=utf-8'
@@ -45,7 +46,8 @@ const ok = (v) => Promise.resolve({ ok: true, valeur: v });
 const u = { id:1, nom:'Administrateur CIV', identifiant:'CIV', role:'administrateur', roleLibelle:'Administrateur',
   permissions:['dashboard:lire','vente:encaisser','vente:annuler','vente:retour','achats:lire','achats:gerer','rapports:benefices','rapports:exports','audit:lire','stock:lire','stock:mouvement','inventaire:gerer','articles:lire','articles:gerer','clients:lire','clients:gerer','fournisseurs:lire','fournisseurs:gerer','caisse:journal','caisse:gerer','parametres:gerer','utilisateurs:gerer','base:gerer'] };
 const parametres = { 'boutique.nom':'KS-MARKET','boutique.adresse':'Abidjan','boutique.telephone':'+225 00 00 00 00','boutique.numeroContribuable':'DEMO','tva.taux_par_defaut':'18','impression.largeur_mm':'58','impression.taille_police':'12','impression.mode':'texte','impression.silencieuse':'non','securite.verrouillage_minutes':'10',
-  'activite.mode':'restaurant','restaurant.familles_bar':'Bieres, Sucreries, Boissons, Eaux, Vins, Alcools' };
+  'activite.mode':'restaurant','restaurant.familles_bar':'Bieres, Sucreries, Boissons, Eaux, Vins, Alcools',
+  'restaurant.tables':'Table 1-12' };
 const articles = [
  {id:1,reference:'RIZ-25',designation:'Riz parfume sac 25 kg',prixUnitaire:15000,tauxTva:18,stock:30,seuilAlerte:5,codeBarres:'6180000000012',piecesParCarton:1,prixAchatPiece:12000,ventePiece:true,venteCarton:false,actif:true,stockLibelle:'30 pieces',conditionnement:'Piece'},
  {id:2,reference:'EAU-50',designation:'Eau minerale 50 cl',prixUnitaire:250,tauxTva:18,stock:126,seuilAlerte:24,codeBarres:'6180000000029',piecesParCarton:12,prixCarton:2800,prixAchatPiece:175,prixAchatCarton:2100,ventePiece:true,venteCarton:true,actif:true,stockLibelle:'10 cartons + 6 pieces',conditionnement:'Carton de 12'},
@@ -369,9 +371,11 @@ const serveur = http.createServer((req, res) => {
     let f = !url || url === 'index.html' ? path.join(rendu, 'index.html')
       : url.startsWith('assets/') ? path.join(assets, url.slice(7))
       : url.startsWith('../../assets/') ? path.join(assets, url.slice(13))
+      : url.startsWith('../metier/') ? path.join(metier, url.slice(10))
+      : url.startsWith('metier/') ? path.join(metier, url.slice(7))
       : path.join(rendu, url);
     f = path.resolve(f);
-    if (!f.startsWith(rendu) && !f.startsWith(assets)) { res.writeHead(403); return res.end('non'); }
+    if (!f.startsWith(rendu) && !f.startsWith(assets) && !f.startsWith(metier)) { res.writeHead(403); return res.end('non'); }
     if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end('introuvable'); }
     let corps = fs.readFileSync(f);
     if (f.endsWith(path.join('src','rendu','index.html'))) {

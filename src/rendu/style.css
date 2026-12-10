@@ -5415,6 +5415,89 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 .onglet-note .total-note { font-size: 11.5px; opacity: 0.85; }
 .onglet-note.ajout { border-style: dashed; font-weight: 800; }
 
+/* Plan de salle : on voit la salle entiere, pas seulement les tables prises.
+   Vert = libre, rouge = occupee avec le montant de l'ardoise. */
+.plan-salle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.resume-salle {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--texte-doux);
+  font-weight: 700;
+}
+
+.resume-salle .encours-salle { color: var(--accent); }
+
+.grille-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+
+.table-salle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.table-salle .nom-table { font-size: 12.5px; font-weight: 800; }
+.table-salle .etat-table { font-size: 11.5px; opacity: 0.85; }
+
+.table-salle.libre {
+  border-color: rgba(32, 184, 120, 0.55);
+  background: rgba(32, 184, 120, 0.12);
+}
+
+.table-salle.libre .etat-table { color: #20b878; }
+
+.table-salle.occupee {
+  border-color: rgba(214, 69, 69, 0.6);
+  background: rgba(214, 69, 69, 0.14);
+}
+
+.table-salle.occupee .etat-table { font-weight: 800; }
+
+.table-salle.hors-plan { border-style: dashed; }
+
+.table-salle.actif {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.table-salle:hover { border-color: var(--accent); }
+
+/* Pastille : ce qui attend encore de partir en cuisine ou au bar. */
+.table-salle .pastille-table {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 9px;
+  background: #d58512;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
 .actions-note {
   display: flex;
   flex-wrap: wrap;

@@ -18,6 +18,9 @@ const PARAMETRES_PAR_DEFAUT = {
   'activite.mode': 'boutique',
   // Familles servies au bar : tout le reste part en cuisine.
   'restaurant.familles_bar': 'Bieres, Sucreries, Boissons, Eaux, Vins, Alcools',
+  // Tables de la salle, separees par des virgules. "Table 1-12" vaut douze
+  // tables. Vide = pas de plan de salle, on ouvre les tables au nom libre.
+  'restaurant.tables': 'Table 1-12',
   // Impression du ticket : largeur du rouleau, taille du texte, mode de rendu.
   'impression.largeur_mm': '58',
   'impression.taille_police': '12',

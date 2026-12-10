@@ -524,6 +524,41 @@ rupture refuse le paiement sans fermer la table.
 **Comptoir** reste disponible a tout moment pour une vente payee immediatement :
 les deux fonctionnent cote a cote.
 
+## Plan de salle : voir les tables libres
+
+Un bandeau qui n'affiche que les tables prises ne dit rien de la salle. Le plan
+de salle renverse la vue : **toutes** les tables sont a l'ecran, en vert quand
+elles sont libres, en rouge avec le montant de l'ardoise quand elles sont
+occupees.
+
+Les tables ne sont pas une donnee de la base, seulement un reglage ecrit une
+fois pour toutes dans *Reglages > Tables de la salle* :
+
+```
+Table 1-12, Terrasse 1-4, Bar
+```
+
+`Table 1-12` vaut douze tables : on n'ecrit pas douze fois le meme mot. Laisser
+le champ vide supprime le plan et rend les anciens onglets, pour qui prefere
+ouvrir chaque table en tapant son nom.
+
+| Ce qu'on voit | Ce que ca veut dire |
+| --- | --- |
+| Table verte, « Libre » | Personne. Un clic ouvre la table, sans rien demander : son nom est deja connu. |
+| Table rouge avec un montant | Occupee. Un clic rouvre son addition. |
+| Pastille orange | Ce qui attend encore de partir en cuisine ou au bar. |
+| Cadre en pointilles | Une note ouverte a un nom absent du plan (« A emporter ») : elle reste visible, jamais perdue. |
+
+**Liberer une table, c'est l'encaisser.** Il n'existe pas de bouton « liberer » :
+on ne doit pas pouvoir rendre une table disponible sans que l'argent soit passe
+en caisse. Au moment du paiement, la vente est creee, le stock sort, la caisse
+encaisse, et la table repasse au vert dans le meme geste, avec un message qui le
+dit. Si les clients sont partis sans payer, **Abandonner** libere la table
+contre un motif obligatoire, sans rien vendre.
+
+Tant qu'une table est occupee, son nom est refuse a une seconde note : deux
+additions sur la meme table seraient introuvables au moment de payer.
+
 ## Essayer sans installer : l'apercu navigateur
 
 ```
