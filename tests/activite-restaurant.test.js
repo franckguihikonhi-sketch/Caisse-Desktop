@@ -143,7 +143,9 @@ test('l onglet Boissons porte le bouton d entree en stock dans le panneau', () =
   assert.match(html, /id="actions-achats"/);
   assert.match(ecran, /const dansPanneau = \$\('#actions-achats'\)/);
   assert.match(ecran, /dansPanneau\.append\(\.\.\.this\.boutonsAction\(\)\)/);
-  assert.match(ecran, /actions\.append\(\.\.\.this\.boutonsAction\(\)\)/);
+  // Une seule serie : la barre du haut ne doit pas reafficher les memes boutons.
+  assert.doesNotMatch(ecran, /actions\.append\(\.\.\.this\.boutonsAction\(\)\)/);
+  assert.strictEqual((ecran.match(/this\.boutonsAction\(\)/g) || []).length, 1);
 
   // Les titres figes du HTML se traduisent au maquis.
   assert.match(html, /id="titre-ecran-achats"/);

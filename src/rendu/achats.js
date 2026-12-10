@@ -9,7 +9,7 @@ const Achats = {
      bout de l'ecran. Au maquis, le gerant ouvrait « Boissons » et ne voyait
      qu'un historique vide : rien ne disait ou saisir une livraison. On pose
      donc les memes actions DANS le panneau, sous le titre, la ou le regard
-     tombe. La barre du haut les garde pour qui a l'habitude. */
+     tombe, et nulle part ailleurs. */
   boutonsAction() {
     const maquis = modeActivite() === 'restaurant';
     return [
@@ -52,12 +52,14 @@ const Achats = {
       ? 'Livraisons deja enregistrees'
       : 'Historique des achats';
 
-    const dansPanneau = $('#actions-achats');
-    if (dansPanneau) { vider(dansPanneau); dansPanneau.append(...this.boutonsAction()); }
-
+    /* Une seule serie de boutons : celle du panneau, sous le titre. Les avoir
+       aussi dans la barre du haut n'apportait rien et faisait douter — on ne
+       sait plus lequel est le bon. La barre du haut reste donc vide ici. */
     const actions = $('#actions-vue');
     vider(actions);
-    actions.append(...this.boutonsAction());
+
+    const dansPanneau = $('#actions-achats');
+    if (dansPanneau) { vider(dansPanneau); dansPanneau.append(...this.boutonsAction()); }
 
     await this.charger();
   },
