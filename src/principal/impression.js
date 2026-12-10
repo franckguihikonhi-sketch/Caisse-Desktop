@@ -6,7 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { BrowserWindow } = require('electron');
 
-const { construireTicket } = require('../metier/ticket');
+const { construireTicket, libellePaiement } = require('../metier/ticket');
 const { construirePage, FORMATS } = require('../metier/etiquettes');
 const monnaie = require('../metier/monnaie');
 const reglagesImpression = require('../metier/impression-reglages');
@@ -189,6 +189,19 @@ function dateLisible(valeur) {
   return Number.isNaN(date.getTime()) ? String(valeur ?? '') : date.toLocaleString('fr-FR');
 }
 
+/* Montant remis et monnaie rendue : ce que le client a tendu, ce qu'on lui a
+   rendu. Absent du papier, ce couple ne se verifie plus apres coup. */
+function lignesMonnaie(vente) {
+  const recu = Number(vente.paiement?.montantRecu);
+  if (!Number.isFinite(recu) || recu <= 0) return '';
+  const du = Number(vente.montantNet ?? vente.panier.totalTtc) || 0;
+  const rendu = Number.isFinite(Number(vente.paiement?.rendu))
+    ? Number(vente.paiement.rendu)
+    : Math.max(0, recu - du);
+  return '<div><span>Montant remis</span><strong>' + echapper(monnaie.formater(recu)) + '</strong></div>' +
+    '<div><span>Monnaie rendue</span><strong>' + echapper(monnaie.formater(rendu)) + '</strong></div>';
+}
+
 function pageFactureVente(vente, boutique) {
   const lignes = vente.panier.lignes.map((ligne) => (
     '<tr>' +
@@ -227,13 +240,14 @@ function pageFactureVente(vente, boutique) {
       '<div class="bloc grille"><div><strong>Client</strong><br>' + echapper(client) + '</div>' +
         '<div><strong>Date</strong><br>' + echapper(dateLisible(vente.date)) + '</div>' +
         '<div><strong>Caissier</strong><br>' + echapper(vente.caissier || '') + '</div>' +
-        '<div><strong>Paiement</strong><br>' + echapper(vente.paiement?.mode || '') + '</div></div>' +
+        '<div><strong>Paiement</strong><br>' + echapper(libellePaiement(vente.paiement?.mode)) + '</div></div>' +
       '<table><thead><tr><th>Article</th><th>Unite</th><th class="nombre">Qte</th><th class="nombre">Prix</th><th class="nombre">Remise</th><th class="nombre">Total</th></tr></thead><tbody>' + lignes + '</tbody></table>' +
       '<div class="totaux">' +
         '<div><span>Total brut</span><strong>' + echapper(monnaie.formater(vente.panier.totalBrut)) + '</strong></div>' +
         '<div><span>Remise</span><strong>' + echapper(monnaie.formater(vente.panier.remise)) + '</strong></div>' +
         '<div><span>TVA</span><strong>' + echapper(monnaie.formater(vente.panier.totalTva)) + '</strong></div>' +
         '<div class="net"><span>Total net</span><strong>' + echapper(monnaie.formater(vente.montantNet ?? vente.panier.totalTtc)) + '</strong></div>' +
+        lignesMonnaie(vente) +
       '</div>' +
       '<div class="pied">Document genere par Ivoire-Gestion. Merci pour votre confiance.</div>' +
     '</body></html>';

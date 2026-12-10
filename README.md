@@ -232,6 +232,30 @@ Ce mode n'utilise pas Internet. Il exige seulement que les postes voient le meme
 partage Windows local ; si le reseau local ou le poste qui partage le dossier est
 eteint, les autres postes ne peuvent pas acceder a cette base partagee.
 
+## Ce que porte le ticket
+
+Le ticket thermique 58 mm (32 caracteres) tient en une colonne : l'entete de
+la boutique, le numero, la date et le caissier, les lignes achetees, le total,
+puis le reglement :
+
+```
+TOTAL                    32 000 F
+--------------------------------
+Regle en                 Especes
+Montant remis            50 000 F
+Monnaie rendue           18 000 F
+```
+
+Ces trois lignes ne sont pas decoratives : sans elles, le client ne peut pas
+verifier sa monnaie et le caissier n'a aucune preuve de ce qu'il a rendu.
+C'est la premiere source de dispute au comptoir.
+
+La monnaie est **recalculee au moment d'imprimer** a partir du montant remis et
+du total du : un ticket qui recopierait l'ecran pourrait mentir. Un reglement
+par carte, mobile money ou a credit affiche seulement son mode, sans ligne de
+monnaie. Le detail des taxes, lui, reste hors du ticket : la facture A4 est la
+pour ca, et elle porte desormais le meme couple remis/rendu.
+
 ## Verifier
 
 ```sh

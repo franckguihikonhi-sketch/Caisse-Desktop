@@ -3,7 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calculer } = require('../src/metier/panier');
-const { construireTicket, justifier, LARGEUR } = require('../src/metier/ticket');
+const ticket = require('../src/metier/ticket');
+const { construireTicket, justifier, LARGEUR } = ticket;
 
 const BOUTIQUE = { nom: 'Chez Awa', adresse: 'Abidjan', telephone: '07 00 00 00 00' };
 
@@ -30,20 +31,24 @@ test('une designation trop longue est coupee, pas renvoyee a la ligne', () => {
   assert.ok(long.endsWith('1 000 F'));
 });
 
-test('le ticket porte le total et la remise sans bloc taxes ni paiement', () => {
+test('le ticket porte le total et la remise, sans detail de taxes', () => {
   const texte = ticketExemple().join('\n');
   assert.match(texte, /TOTAL {2,}5 025 F/);
   assert.match(texte, /Remise {2,}-450 F/);
+  // Le detail des taxes n'a rien a faire sur un ticket de maquis.
   assert.doesNotMatch(texte, /HT 18 %/);
   assert.doesNotMatch(texte, /TVA 18 %/);
-  assert.doesNotMatch(texte, /Especes/);
-  assert.doesNotMatch(texte, /Monnaie rendue/);
+  // Le reglement, lui, doit figurer : c'est ce qui permet de verifier sa monnaie.
+  assert.match(texte, /Regle en {2,}Especes/);
+  assert.match(texte, /Montant remis {2,}6 000 F/);
+  assert.match(texte, /Monnaie rendue {2,}975 F/);
 });
 
-test('aucun mode de paiement ne s imprime sur le ticket', () => {
+test('un reglement sans especes dit son mode, sans ligne de monnaie', () => {
   const carte = ticketExemple({ mode: 'carte' }).join('\n');
-  assert.doesNotMatch(carte, /Monnaie rendue/);
-  assert.doesNotMatch(carte, /Carte bancaire/);
+  assert.match(carte, /Regle en {2,}Carte bancaire/);
+  assert.doesNotMatch(carte, /Monnaie rendue/, 'on ne rend pas de monnaie sur une carte');
+  assert.doesNotMatch(carte, /Montant remis/);
 });
 
 test('le ticket credit porte les factures ouvertes du debiteur', () => {
@@ -73,4 +78,44 @@ test('le ticket credit porte les factures ouvertes du debiteur', () => {
   assert.match(texte, /V-20260920-0001 {2,}1 200 F/);
   assert.match(texte, /V-20260922-0003 {2,}600 F/);
   assert.match(texte, /Dette totale {2,}1 800 F/);
+});
+
+test('le ticket dit comment on a paye, ce qui a ete remis et la monnaie rendue', () => {
+  const vente = ticket.venteExemple();
+  vente.paiement = { mode: 'especes', montantRecu: 5000, rendu: 2500 };
+  const lignes = ticket.construireTicket({ boutique: { nom: 'Chez Kelly' }, vente });
+  const texte = lignes.join('\n');
+
+  assert.match(texte, /Regle en\s+Especes/);
+  assert.match(texte, /Montant remis\s+5 000 F/);
+  assert.match(texte, /Monnaie rendue\s+2 500 F/);
+  // Les trois lignes arrivent apres le total, jamais avant.
+  assert.ok(texte.indexOf('TOTAL') < texte.indexOf('Montant remis'));
+});
+
+test('la monnaie du ticket est recalculee, jamais recopiee de l ecran', () => {
+  const vente = ticket.venteExemple();
+  // L'ecran annonce un rendu absurde : le papier ne doit pas le relayer.
+  vente.paiement = { mode: 'especes', montantRecu: 3000, rendu: undefined };
+  const texte = ticket.construireTicket({ boutique: { nom: 'Chez Kelly' }, vente }).join('\n');
+  assert.match(texte, /Monnaie rendue\s+500 F/, '3 000 F remis pour 2 500 F dus font 500 F');
+});
+
+test('un paiement sans especes affiche son mode sans parler de monnaie', () => {
+  for (const [mode, attendu] of [['mobile', 'Mobile money'], ['carte', 'Carte bancaire'], ['credit', 'A credit']]) {
+    const vente = ticket.venteExemple();
+    vente.paiement = { mode };
+    const texte = ticket.construireTicket({ boutique: { nom: 'Chez Kelly' }, vente }).join('\n');
+    assert.ok(texte.includes(attendu), 'mode absent du ticket : ' + attendu);
+    assert.ok(!texte.includes('Monnaie rendue'), 'pas de monnaie a rendre en ' + mode);
+  }
+});
+
+test('la facture A4 porte aussi le remis et le rendu', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'principal', 'impression.js'), 'utf8');
+  assert.match(source, /Montant remis/);
+  assert.match(source, /Monnaie rendue/);
+  assert.match(source, /libellePaiement\(vente\.paiement\?\.mode\)/);
 });

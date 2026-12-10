@@ -39,6 +39,22 @@ function dateLisible(iso) {
   );
 }
 
+/** Le mode de paiement, ecrit comme le client le comprend. */
+const LIBELLES_PAIEMENT = {
+  especes: 'Especes',
+  mobile: 'Mobile money',
+  carte: 'Carte bancaire',
+  credit: 'A credit',
+  cheque: 'Cheque',
+  virement: 'Virement',
+};
+
+function libellePaiement(mode) {
+  const code = String(mode ?? '').trim().toLowerCase();
+  if (!code) return 'Paiement';
+  return LIBELLES_PAIEMENT[code] ?? (code.charAt(0).toUpperCase() + code.slice(1));
+}
+
 function construireTicket({ boutique, vente }) {
   const lignes = [];
   const pousser = (t) => lignes.push(t);
@@ -72,6 +88,25 @@ function construireTicket({ boutique, vente }) {
     pousser(justifier('Remise', '-' + formater(vente.panier.remise)));
   }
   pousser(justifier('TOTAL', formater(vente.panier.totalTtc)));
+
+  /* Comment on a paye, et la monnaie rendue. Sans ces trois lignes, le client
+     ne peut pas verifier sa monnaie et le caissier n'a aucune preuve de ce
+     qu'il a rendu : c'est la premiere source de dispute au comptoir. */
+  const paiement = vente.paiement ?? {};
+  pousser(separateur());
+  pousser(justifier('Regle en', libellePaiement(paiement.mode)));
+
+  const recu = Number(paiement.montantRecu);
+  if (Number.isFinite(recu) && recu > 0) {
+    const du = Number(vente.montantNet ?? vente.panier.totalTtc) || 0;
+    // On recalcule la monnaie plutot que de croire l'ecran : un ticket qui
+    // ment sur le rendu est pire qu'un ticket muet.
+    const rendu = Number.isFinite(Number(paiement.rendu))
+      ? Number(paiement.rendu)
+      : Math.max(0, recu - du);
+    pousser(justifier('Montant remis', formater(recu)));
+    pousser(justifier('Monnaie rendue', formater(rendu)));
+  }
 
   const facturesCredit = vente.creditClient?.factures ?? [];
   if (facturesCredit.length > 0) {
@@ -111,9 +146,9 @@ function venteExemple() {
       ],
       totalBrut: 2500, remise: 0, totalHt: 2119, totalTva: 381, totalTtc: 2500,
     },
-    paiement: { mode: 'especes' },
+    paiement: { mode: 'especes', montantRecu: 5000, rendu: 2500 },
     montantNet: 2500,
   };
 }
 
-module.exports = { construireTicket, venteExemple, centrer, justifier, LARGEUR };
+module.exports = { construireTicket, venteExemple, centrer, justifier, libellePaiement, LARGEUR };
