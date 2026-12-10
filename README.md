@@ -253,6 +253,15 @@ decompte le stock, et qu'une planche d'etiquettes sort bien en PDF.
 Il ecrit `verification-caisse.png`, `verification-ticket.png` et
 `verification-etiquettes.png`.
 
+### Audit de A a Z
+
+Deux tests passent le logiciel entier en revue, plutot que brique par brique :
+
+| Test | Ce qu'il verifie |
+| --- | --- |
+| `tests/tous-les-onglets.test.js` | Chaque onglet de la barre mene a un ecran qui existe, charge par la page, dont le module sait s'activer ; chaque permission d'onglet est une vraie permission ; **chaque appel `window.caisse.*` des ecrans aboutit a un canal reellement enregistre** cote processus principal. C'est ce qui attrape le bouton qui appelle une fonction morte. |
+| `tests/parcours-complet.test.js` | Une soiree entiere sur une base jetable : reglages, comptes, carte, facture du brasseur, ouverture de caisse, deux tables, bons de cuisine et de bar, addition separee, encaissement especes/mobile/credit, reglement de la creance, depenses de marche, casse et inventaire, tableau de bord, benefices, journal, cloture, verrou souple force avec motif, reouverture, audit, fermeture de caisse a zero d'ecart. |
+
 ## Comment c'est bati
 
 ```
@@ -688,6 +697,12 @@ Ce qui ne change pas :
   rien n'est migre, et repasser en mode boutique remet le vocabulaire d'avant ;
 - **les cartons** : une caisse de bieres reste un carton, pas un plat. Un stock
   de 13 unites par 6 s'affiche `2 cartons + 1 plat`.
+
+Au maquis, l'onglet **Vente** s'appelle **Commande** : on ne vend pas un
+article, on prend une commande a une table. Le titre de l'ecran devient
+« Prise de commande », **Articles** devient **Carte** et **Achats** devient
+**Boissons**. Aucun onglet n'est supprime : seuls les mots changent, et
+revenir en mode boutique remet les anciens.
 
 ## Onglet Utilisateurs
 

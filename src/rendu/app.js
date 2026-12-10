@@ -52,6 +52,9 @@ function appliquerActivite() {
   const titre = $('.navigation button[data-vue="articles"] .libelle-menu');
   if (titre) titre.textContent = restaurant ? 'Carte' : 'Articles';
   VUES.articles.titre = restaurant ? 'Carte et produits' : 'Articles';
+  // Au maquis on ne « vend » pas, on prend une commande : l'onglet le dit.
+  const titreVente = $('.navigation button[data-vue="vente"] .libelle-menu');
+  if (titreVente) titreVente.textContent = restaurant ? 'Commande' : 'Vente';
   VUES.vente.titre = restaurant ? 'Prise de commande' : 'Vente';
   // Au maquis, seules les boissons passent par le stock : l'onglet dit ce
   // qu'il contient vraiment.
