@@ -113,6 +113,10 @@ async function ouvrirVue(nom) {
   for (const vue of $$('.vue')) vue.classList.toggle('actif', vue.id === 'vue-' + nom);
   $('#titre-vue').textContent = VUES[nom].titre;
   vider($('#actions-vue'));
+  // Le plan de salle vit dans l'entete, a cote du titre : il doit disparaitre
+  // des qu'on quitte la prise de commande.
+  const planEntete = $('#plan-salle-entete');
+  if (planEntete) { vider(planEntete); planEntete.hidden = true; }
 
   try {
     await VUES[nom].module().activer();

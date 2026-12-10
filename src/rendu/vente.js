@@ -84,6 +84,7 @@ const Vente = {
     if (!bandeau) return;
     if (!this.modeRestaurant()) {
       bandeau.hidden = true;
+      this.masquerPlanDeSalle();
       this.notesOuvertes = [];
       this.noteActive = null;
       return;
@@ -135,8 +136,7 @@ const Vente = {
       sur: { click: () => this.nouvelleNote() },
     }));
     bandeau.append(onglets);
-
-    if (places.length > 0) bandeau.append(this.construirePlanDeSalle(places));
+    this.afficherPlanDeSalle(places);
 
     if (this.noteActive) {
       bandeau.append(creer('div', { classe: 'actions-note' }, [
@@ -171,6 +171,27 @@ const Vente = {
     return PlanSalle.construirePlan({ tables, notes: this.notesOuvertes });
   },
 
+  masquerPlanDeSalle() {
+    const hote = $('#plan-salle-entete');
+    if (!hote) return;
+    vider(hote);
+    hote.hidden = true;
+  },
+
+  /* Le plan s'affiche dans l'entete, sur la ligne du titre : la colonne du
+     panier garde ainsi toute sa hauteur pour les plats commandes. */
+  afficherPlanDeSalle(places) {
+    const hote = $('#plan-salle-entete');
+    if (!hote) return;
+    vider(hote);
+    if (!places || places.length === 0) {
+      hote.hidden = true;
+      return;
+    }
+    hote.hidden = false;
+    hote.append(this.construirePlanDeSalle(places));
+  },
+
   construirePlanDeSalle(places) {
     const resume = PlanSalle.resumerPlan(places);
     const plan = creer('div', { classe: 'plan-salle' });
@@ -178,14 +199,11 @@ const Vente = {
     plan.append(creer('div', { classe: 'resume-salle' }, [
       creer('span', {
         classe: 'etat-salle',
-        texte: resume.libres + ' table' + (resume.libres > 1 ? 's' : '') + ' libre'
-          + (resume.libres > 1 ? 's' : '') + ' sur ' + resume.total,
+        texte: resume.libres + '/' + resume.total + ' libres',
       }),
       creer('span', {
         classe: 'encours-salle',
-        texte: resume.occupees > 0
-          ? 'A encaisser : ' + formater(resume.encaisse)
-          : 'Salle vide',
+        texte: resume.occupees > 0 ? formater(resume.encaisse) : 'Salle vide',
       }),
     ]));
 

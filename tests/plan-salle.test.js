@@ -133,6 +133,12 @@ test('l ecran de vente dessine le plan et n ouvre une table que par son nom', ()
   assert.match(vente, /construirePlanDeSalle/);
   assert.match(vente, /ouvrirTable\(/, 'cliquer une table libre doit l ouvrir sans redemander son nom');
   assert.match(vente, /de nouveau libre/, 'l encaissement doit annoncer que la table est liberee');
+  assert.match(vente, /plan-salle-entete/, 'le plan doit se dessiner dans l entete, pas dans la colonne du panier');
+  assert.match(vente, /masquerPlanDeSalle/, 'le plan doit disparaitre hors du mode restaurant');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'index.html'), 'utf8');
+  assert.match(html, /id="plan-salle-entete"/, 'l entete doit reserver la place du plan');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'app.js'), 'utf8');
+  assert.match(app, /plan-salle-entete/, 'changer d ecran doit vider le plan de l entete');
   const style = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8');
   assert.match(style, /\.table-salle\.libre/);
   assert.match(style, /\.table-salle\.occupee/);
