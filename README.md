@@ -680,6 +680,19 @@ Resultat                            44 500
 C'est ce chiffre, et non la marge article, qui dit ce qui reste a la maison.
 Une journee negative affiche un avertissement.
 
+### Ce que l'onglet Benefices couvre, et ce qu'il ne couvre pas
+
+L'onglet **Benefices** raisonne par facture d'achat : il oppose le cout d'une
+facture a ce que les articles de cette facture ont rapporte une fois vendus.
+Au maquis, cela ne concerne donc **que les boissons** : un plat n'entre jamais
+par une facture d'achat, il sort des depenses de marche. Un bandeau orange le
+dit en toutes lettres en haut de l'ecran, avec un bouton qui ouvre **Cloture**,
+seul endroit ou le resultat complet se lit.
+
+Le filtre de dates porte sur la **date des factures d'achat**, pas sur la date
+des ventes : c'est ecrit « Facturees du … au … », parce que « Achats du » se
+lisait comme une periode de vente et faisait croire a un ecran vide.
+
 ## Cloture de periode
 
 Tant qu'une periode n'est pas arretee, le benefice par facture d'achat se

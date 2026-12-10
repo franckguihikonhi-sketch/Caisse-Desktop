@@ -108,3 +108,45 @@ test('le rapport benefices peut etre limite a une facture choisie', () => {
   assert.equal(selectionSansVente.resume.lignes, 0);
   assert.deepEqual(new Set(selectionSansVente.facturesDisponibles.map((f) => f.id)), new Set([achatVendu.id, achatSansVente.id]));
 });
+
+test('au maquis, l ecran dit qu il ne couvre que les boissons et renvoie vers Cloture', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'benefices.js'), 'utf8');
+
+  assert.match(ecran, /modeActivite\(\) === 'restaurant'/,
+    'l avertissement ne doit paraitre qu au maquis');
+  assert.match(ecran, /ne couvre que les boissons/);
+  assert.match(ecran, /ouvrirVue\('clotures'\)/,
+    'le patron doit pouvoir sauter au resultat complet');
+
+  // Le filtre porte sur la date des factures d achat, pas sur celle des ventes.
+  assert.match(ecran, /texte: 'Facturees du'/);
+  assert.ok(!ecran.includes("texte: 'Achats du'"), 'le libelle ambigu doit disparaitre');
+
+  // Des colonnes dites en francais de tous les jours.
+  for (const colonne of ['Achete', 'Deja vendu', 'Coute', 'Rapporte']) {
+    assert.ok(ecran.includes("texte: '" + colonne + "'"), 'colonne manquante : ' + colonne);
+  }
+});
+
+test('un plat sans facture d achat ne peut pas apparaitre dans les benefices', () => {
+  const base = ouvrir(':memory:');
+  const admin = utilisateurs.authentifier(base, 'CIV', 'CIV');
+  caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: admin.id });
+  articles.creer(base, {
+    reference: 'KED', designation: 'Kedjenou', prixUnitaire: 6000, prixAchatPiece: 0,
+    stock: 0, suiviStock: false, tauxTva: 18, categorie: 'Plats',
+  });
+  ventes.enregistrer(base, {
+    lignes: [{ reference: 'KED', quantite: 2 }],
+    paiement: { mode: 'especes', montantRecu: 12000 }, utilisateurId: admin.id,
+  });
+
+  const rapport = benefices.lister(base);
+  assert.equal(rapport.factures.length, 0,
+    'sans facture d achat, le plat n a pas de cout a opposer a sa vente');
+  assert.equal(rapport.resume.chiffreAffaires, 0,
+    'cet ecran ne doit pas compter un chiffre dont il ignore le cout');
+  base.close();
+});

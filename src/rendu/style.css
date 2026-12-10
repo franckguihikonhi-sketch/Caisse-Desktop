@@ -7124,3 +7124,20 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 /* Le bandeau Comptoir / + Table n'a plus a porter le plan : il se resserre. */
 #vue-vente .bandeau-notes { padding: 6px 12px; }
 #vue-vente .onglet-note { padding: 5px 11px; }
+
+
+/* Benefices : au maquis, cet ecran ne voit que les boissons. Le dire haut et
+   clair evite de prendre une moitie de rentabilite pour le resultat du soir. */
+.avertissement-benefices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 12px;
+  border-left: 4px solid #f58220;
+  background: rgba(245, 130, 32, 0.09);
+}
+
+.avertissement-benefices strong { font-size: 13.5px; }
+.avertissement-benefices .aide { flex: 1 1 320px; margin: 0; min-width: 0; }
+.avertissement-benefices .bouton { flex: 0 0 auto; }

@@ -46,7 +46,10 @@ const Benefices = {
 
     actions.append(
       creer('label', { classe: 'etiquette-en-ligne selection-facture-benefice', texte: 'Facture' }, [facture]),
-      creer('label', { classe: 'etiquette-en-ligne espace-gauche', texte: 'Achats du' }, [depuis]),
+      creer('label', {
+        classe: 'etiquette-en-ligne espace-gauche', texte: 'Facturees du',
+        attributs: { title: 'Date de la facture d achat, pas date de vente' },
+      }, [depuis]),
       creer('label', { classe: 'etiquette-en-ligne espace-gauche', texte: 'au' }, [jusqua]),
       creer('button', { classe: 'bouton discret espace-gauche', texte: 'Actualiser', sur: { click: () => this.charger() } })
     );
@@ -91,22 +94,52 @@ const Benefices = {
       ? 'La facture choisie dans le menu deroulant est affichee seule.'
       : "Toutes les factures d'achat avec articles vendus sont affichees.";
 
+    const restaurant = modeActivite() === 'restaurant';
+
     zone.append(creer('section', { classe: 'benefices-hero' }, [
       creer('div', {}, [
         creer('span', { classe: 'libelle-doux', texte: 'Rentabilite reelle' }),
-        creer('h3', { texte: 'Benefice par article vendu et par facture d achat' }),
+        creer('h3', {
+          texte: restaurant
+            ? 'Benefice sur les boissons achetees en facture'
+            : 'Benefice par article vendu et par facture d achat',
+        }),
         creer('p', {
           classe: 'aide',
-          texte: "Chaque ligne apparait uniquement si l'article achete a effectivement ete vendu. Le benefice est calcule a partir du cout d'achat de la facture et du chiffre d'affaires vendu.",
+          texte: "Une ligne n'apparait que si l'article achete a ete vendu : ce qui dort en stock ne"
+            + " fabrique aucun benefice. Le calcul prend le cout d'achat de la facture et"
+            + ' ce que la vente a rapporte.',
         }),
         creer('p', { classe: 'aide benefices-selection-info', texte: detailSelection }),
       ]),
       creer('div', { classe: 'benefices-kpis' }, [
-        this.carte('Chiffre vendu', formater(resume.chiffreAffaires), resume.lignes + ' article(s) vendu(s)', 'ca'),
-        this.carte('Cout achat', formater(resume.coutAchat), resume.factures + ' facture(s)', 'cout'),
+        this.carte('Ce que la vente a rapporte', formater(resume.chiffreAffaires),
+          resume.lignes + (resume.lignes > 1 ? ' articles vendus' : ' article vendu'), 'ca'),
+        this.carte('Ce que l achat a coute', formater(resume.coutAchat),
+          resume.factures + (resume.factures > 1 ? ' factures' : ' facture'), 'cout'),
         this.carte('Benefice', formater(resume.benefice), 'Marge ' + this.pourcentage(resume.margePourcent), resume.benefice >= 0 ? 'gain' : 'perte'),
       ]),
     ]));
+
+    /* Au maquis, cet ecran ne voit que ce qui est entre par une facture, donc
+       les boissons. Les plats n'ont pas de facture d'achat : les croire absents
+       de la rentabilite serait un contresens, et le patron doit savoir ou lire
+       son vrai resultat. */
+    if (restaurant) {
+      zone.append(creer('div', { classe: 'panneau avertissement-benefices' }, [
+        creer('strong', { texte: 'Ce tableau ne couvre que les boissons.' }),
+        creer('p', {
+          classe: 'aide',
+          texte: 'Les plats entrent par les depenses de marche, pas par une facture d achat :'
+            + ' ils ne peuvent pas apparaitre ici. Pour le resultat complet du maquis'
+            + ' — ventes moins boissons vendues moins marche — ouvrez Cloture.',
+        }),
+        creer('button', {
+          classe: 'bouton discret', texte: 'Ouvrir Cloture', attributs: { type: 'button' },
+          sur: { click: () => ouvrirVue('clotures') },
+        }),
+      ]));
+    }
 
     if (factures.length === 0) {
       zone.append(creer('div', { classe: 'panneau benefices-vide' }, [
@@ -152,11 +185,17 @@ const Benefices = {
           creer('table', { classe: 'benefices-table' }, [
             creer('thead', {}, [
               creer('tr', {}, [
-                creer('th', { texte: 'Article vendu' }),
-                creer('th', { texte: 'Achat net' }),
-                creer('th', { texte: 'Vendu' }),
-                creer('th', { classe: 'nombre', texte: 'Cout' }),
-                creer('th', { classe: 'nombre', texte: 'Vente' }),
+                creer('th', { texte: 'Article' }),
+                creer('th', {
+                  texte: 'Achete',
+                  attributs: { title: 'Quantite entree par cette facture, retours deduits' },
+                }),
+                creer('th', {
+                  texte: 'Deja vendu',
+                  attributs: { title: 'Part de cette facture qui est effectivement sortie' },
+                }),
+                creer('th', { classe: 'nombre', texte: 'Coute' }),
+                creer('th', { classe: 'nombre', texte: 'Rapporte' }),
                 creer('th', { classe: 'nombre', texte: 'Benefice' }),
                 creer('th', { classe: 'nombre', texte: 'Marge' }),
               ]),
