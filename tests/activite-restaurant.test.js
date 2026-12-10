@@ -157,3 +157,31 @@ test('l onglet Boissons porte le bouton d entree en stock dans le panneau', () =
   assert.match(ecran, /Aucune livraison enregistree\. Cliquez sur « Entree de boissons »/);
   assert.doesNotMatch(ecran, /texte: 'Aucun achat enregistre\. Cliquez sur Nouvel achat\.'/);
 });
+
+test('la saisie d une entree de boissons ne parle ni d article ni de plats', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const racine = path.join(__dirname, '..', 'src', 'rendu');
+  const ecran = fs.readFileSync(path.join(racine, 'achats.js'), 'utf8');
+  const commun = fs.readFileSync(path.join(racine, 'commun.js'), 'utf8');
+
+  // Le bouton de la boite « Aucune boisson » proposait de creer un article.
+  assert.match(ecran, /texte: maquis \? 'Creer une boisson' : 'Creer un article'/);
+
+  // Vocabulaire du formulaire de saisie.
+  assert.match(ecran, /maquis \? 'Entree de boissons' : 'Nouvel achat de marchandise'/);
+  assert.match(ecran, /maquis \? 'Boisson' : 'Article'/);
+  assert.match(ecran, /maquis \? 'Bon de livraison' : 'Document'/);
+  assert.match(ecran, /Valider la livraison et le stock/);
+  assert.match(ecran, /Choisissez une boisson\./);
+
+  // Un casier ne contient pas des plats : bouteilles et casiers au maquis.
+  assert.match(ecran, /motUnite\(unite, quantite = 1\)/);
+  assert.match(ecran, /'casiers' : 'casier'/);
+  assert.match(ecran, /'bouteilles' : 'bouteille'/);
+  assert.doesNotMatch(ecran, /motPieces\(\)/);
+
+  // formaterStock sait desormais qu une boisson se compte en bouteilles.
+  assert.match(commun, /function libelleUnite\(unite, quantite = 1, article = null\)/);
+  assert.match(commun, /libelleUnite\('piece', Math\.abs\(stock\), article\)/);
+});

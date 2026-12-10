@@ -48,8 +48,21 @@ function motPieces() {
   return estRestaurant() ? 'plat(s)' : 'piece(s)';
 }
 
-function libelleUnite(unite, quantite = 1) {
-  if (unite === 'carton') return quantite > 1 ? 'cartons' : 'carton';
+/*
+ * Au maquis, « piece » devient « plat » partout... sauf pour ce qui entre en
+ * stock, qui est toujours une boisson. Un casier de 24 ne contient pas
+ * 24 plats. Quand l'article est connu et que c'est une boisson, on compte donc
+ * en bouteilles et en casiers.
+ */
+function libelleUnite(unite, quantite = 1, article = null) {
+  // estBoisson vit dans app.js : en test unitaire, commun.js se charge seul.
+  const boisson = article != null && estRestaurant()
+    && typeof estBoisson === 'function' && estBoisson(article);
+  if (unite === 'carton') {
+    if (boisson) return Math.abs(quantite) > 1 ? 'casiers' : 'casier';
+    return Math.abs(quantite) > 1 ? 'cartons' : 'carton';
+  }
+  if (boisson) return Math.abs(quantite) > 1 ? 'bouteilles' : 'bouteille';
   return motPiece(quantite);
 }
 
@@ -72,12 +85,12 @@ function prixUnite(article, unite = 'piece') {
 function formaterStock(stockPieces, article) {
   const stock = Number(stockPieces ?? 0);
   const parCarton = piecesParCarton(article);
-  if (parCarton <= 1) return stock + ' ' + libelleUnite('piece', Math.abs(stock));
+  if (parCarton <= 1) return stock + ' ' + libelleUnite('piece', Math.abs(stock), article);
   const cartons = Math.floor(Math.abs(stock) / parCarton);
   const pieces = Math.abs(stock) % parCarton;
   const morceaux = [];
-  if (cartons > 0) morceaux.push(cartons + ' ' + libelleUnite('carton', cartons));
-  if (pieces > 0 || morceaux.length === 0) morceaux.push(pieces + ' ' + libelleUnite('piece', pieces));
+  if (cartons > 0) morceaux.push(cartons + ' ' + libelleUnite('carton', cartons, article));
+  if (pieces > 0 || morceaux.length === 0) morceaux.push(pieces + ' ' + libelleUnite('piece', pieces, article));
   return (stock < 0 ? '-' : '') + morceaux.join(' + ');
 }
 

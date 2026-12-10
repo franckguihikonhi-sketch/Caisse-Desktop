@@ -10,6 +10,17 @@ const Achats = {
      qu'un historique vide : rien ne disait ou saisir une livraison. On pose
      donc les memes actions DANS le panneau, sous le titre, la ou le regard
      tombe, et nulle part ailleurs. */
+  /* Sur cet ecran, au maquis, tout ce qui passe est une boisson : on ne
+     laisse jamais le vocabulaire generique parler de « plats » ou de
+     « marchandise ». */
+  maquis() { return modeActivite() === 'restaurant'; },
+
+  motUnite(unite, quantite = 1) {
+    if (!this.maquis()) return libelleUnite(unite, quantite);
+    if (unite === 'carton') return Math.abs(quantite) > 1 ? 'casiers' : 'casier';
+    return Math.abs(quantite) > 1 ? 'bouteilles' : 'bouteille';
+  },
+
   boutonsAction() {
     const maquis = modeActivite() === 'restaurant';
     return [
@@ -204,8 +215,10 @@ const Achats = {
     if (this.fournisseurs.length === 0) {
       const creerFournisseur = await confirmer(
         'Aucun fournisseur',
-        'Creez au moins un fournisseur avant de saisir un achat de marchandise.',
-        'Creer un fournisseur'
+        this.maquis()
+          ? 'Enregistrez d abord le depot qui vous livre, avant de saisir une entree de boissons.'
+          : 'Creez au moins un fournisseur avant de saisir un achat de marchandise.',
+        this.maquis() ? 'Creer le depot' : 'Creer un fournisseur'
       );
       if (creerFournisseur) await this.nouveauFournisseur();
       return;
@@ -223,12 +236,17 @@ const Achats = {
         }),
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Fermer', sur: { click: () => fermer(null) } }),
-          creer('button', { classe: 'bouton', texte: 'Creer un article', sur: { click: async () => { fermer(null); await this.nouvelArticle(); } } }),
+          creer('button', {
+            classe: 'bouton',
+            texte: maquis ? 'Creer une boisson' : 'Creer un article',
+            sur: { click: async () => { fermer(null); await this.nouvelArticle(); } },
+          }),
         ]),
       ]));
     }
 
     const achat = await ouvrirBoite((fermer) => {
+      const maquis = this.maquis();
       const lignes = [];
       const erreur = creer('p', { classe: 'message erreur' });
       const date = creer('input', { attributs: { type: 'date', value: new Date().toISOString().slice(0, 10), required: 'required' } });
@@ -262,10 +280,14 @@ const Achats = {
       const majUnites = () => {
         const a = articleChoisi();
         vider(unite);
-        unite.append(creer('option', { texte: 'Pieces', attributs: { value: 'piece' } }));
+        unite.append(creer('option', {
+          texte: maquis ? 'Bouteilles' : 'Pieces',
+          attributs: { value: 'piece' },
+        }));
         if (a && piecesParCarton(a) > 1) {
           unite.append(creer('option', {
-            texte: 'Cartons (' + piecesParCarton(a) + ' pieces)',
+            texte: (maquis ? 'Casiers (' : 'Cartons (') + piecesParCarton(a) + ' '
+              + this.motUnite('piece', piecesParCarton(a)) + ')',
             attributs: { value: 'carton' },
           }));
         }
@@ -279,15 +301,18 @@ const Achats = {
       const redessinerLignes = () => {
         vider(lignesZone);
         if (lignes.length === 0) {
-          lignesZone.append(creer('p', { classe: 'vide compacte', texte: 'Aucune marchandise ajoutee.' }));
+          lignesZone.append(creer('p', {
+            classe: 'vide compacte',
+            texte: maquis ? 'Aucune boisson ajoutee.' : 'Aucune marchandise ajoutee.',
+          }));
         }
         lignes.forEach((l, index) => {
           lignesZone.append(creer('div', { classe: 'ligne-achat-saisie' }, [
             creer('div', {}, [
               creer('strong', { texte: l.designation }),
-              creer('span', { texte: l.quantite + ' ' + libelleUnite(l.uniteAchat, l.quantite) + ' = ' + formaterStock(l.quantiteStock, l) }),
+              creer('span', { texte: l.quantite + ' ' + this.motUnite(l.uniteAchat, l.quantite) + ' = ' + l.quantiteStock + ' ' + this.motUnite('piece', l.quantiteStock) }),
             ]),
-            creer('span', { classe: 'montant', texte: formater(l.prixAchatUnitaire) + ' / ' + libelleUnite(l.uniteAchat) }),
+            creer('span', { classe: 'montant', texte: formater(l.prixAchatUnitaire) + ' / ' + this.motUnite(l.uniteAchat) }),
             creer('strong', { classe: 'montant', texte: formater(l.totalTtc) }),
             creer('button', {
               classe: 'retirer', texte: 'x', attributs: { type: 'button', title: 'Retirer la ligne' },
@@ -297,11 +322,12 @@ const Achats = {
         });
         const total = lignes.reduce((s, l) => s + l.totalTtc, 0);
         const pieces = lignes.reduce((s, l) => s + l.quantiteStock, 0);
-        totalZone.textContent = 'Total achat : ' + formater(total) + ' — Entree stock : ' + pieces + ' ' + motPieces();
+        totalZone.textContent = (maquis ? 'Total livraison : ' : 'Total achat : ') + formater(total)
+          + ' — Entree stock : ' + pieces + ' ' + this.motUnite('piece', pieces);
       };
       const ajouterLigne = () => {
         const a = articleChoisi();
-        if (!a) return afficherMessage(erreur, 'Choisissez un article.');
+        if (!a) return afficherMessage(erreur, maquis ? 'Choisissez une boisson.' : 'Choisissez un article.');
         const q = Number(quantite.value);
         const p = Number(prix.value);
         if (!Number.isInteger(q) || q <= 0) return afficherMessage(erreur, 'La quantite doit etre un entier positif.');
@@ -326,7 +352,11 @@ const Achats = {
         redessinerLignes();
       };
       const enregistrer = async () => {
-        if (lignes.length === 0) return afficherMessage(erreur, 'Ajoutez au moins une ligne de marchandise.');
+        if (lignes.length === 0) {
+          return afficherMessage(erreur, maquis
+            ? 'Ajoutez au moins une boisson livree.'
+            : 'Ajoutez au moins une ligne de marchandise.');
+        }
         try {
           const sauve = await appeler(window.caisse.achats.enregistrer({
             fournisseurId: Number(fournisseur.value),
@@ -358,29 +388,43 @@ const Achats = {
         classe: 'formulaire-achat',
         sur: { submit: (e) => { e.preventDefault(); enregistrer(); } },
       }, [
-        creer('h3', { texte: 'Nouvel achat de marchandise' }),
-        creer('p', { classe: 'aide', texte: 'Le stock sera augmente immediatement. Le paiement comptant exige une caisse ouverte ; le credit cree une dette fournisseur.' }),
+        creer('h3', { texte: maquis ? 'Entree de boissons' : 'Nouvel achat de marchandise' }),
+        creer('p', {
+          classe: 'aide',
+          texte: maquis
+            ? 'Le stock du bar monte immediatement. Payer comptant exige une caisse ouverte ; '
+              + 'a credit, la dette du depot est creee.'
+            : 'Le stock sera augmente immediatement. Le paiement comptant exige une caisse ouverte ; le credit cree une dette fournisseur.',
+        }),
         erreur,
         creer('div', { classe: 'grille-formulaire' }, [
-          creer('label', { texte: 'Date achat' }, [date]),
-          creer('label', { texte: 'Fournisseur' }, [fournisseur]),
-          creer('label', { texte: 'Document' }, [reference]),
+          creer('label', { texte: maquis ? 'Date de livraison' : 'Date achat' }, [date]),
+          creer('label', { texte: maquis ? 'Depot / fournisseur' : 'Fournisseur' }, [fournisseur]),
+          creer('label', { texte: maquis ? 'Bon de livraison' : 'Document' }, [reference]),
           creer('label', { texte: 'Mode de reglement' }, [mode]),
           creer('label', { texte: 'Echeance credit' }, [echeance]),
           creer('label', { texte: 'Note' }, [note]),
         ]),
         creer('div', { classe: 'ajout-ligne-achat' }, [
-          creer('label', { texte: 'Article' }, [article]),
+          creer('label', { texte: maquis ? 'Boisson' : 'Article' }, [article]),
           creer('label', { texte: 'Unite' }, [unite]),
           creer('label', { texte: 'Quantite' }, [quantite]),
           creer('label', { texte: 'Prix achat / unite' }, [prix]),
-          creer('button', { classe: 'bouton discret', texte: 'Ajouter ligne', attributs: { type: 'button' }, sur: { click: ajouterLigne } }),
+          creer('button', {
+            classe: 'bouton discret',
+            texte: maquis ? 'Ajouter la boisson' : 'Ajouter ligne',
+            attributs: { type: 'button' }, sur: { click: ajouterLigne },
+          }),
         ]),
         lignesZone,
         totalZone,
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
-          creer('button', { classe: 'bouton', texte: 'Valider achat et stock', attributs: { type: 'submit' } }),
+          creer('button', {
+            classe: 'bouton',
+            texte: maquis ? 'Valider la livraison et le stock' : 'Valider achat et stock',
+            attributs: { type: 'submit' },
+          }),
         ]),
       ]);
     });
@@ -421,7 +465,8 @@ const Achats = {
           total += q * l.prixAchatUnitaire;
           pieces += q * l.facteurStock;
         }
-        totalZone.textContent = 'Retour fournisseur : ' + formater(total) + ' — Sortie stock : ' + pieces + ' ' + motPieces();
+        totalZone.textContent = 'Retour fournisseur : ' + formater(total)
+          + ' — Sortie stock : ' + pieces + ' ' + this.motUnite('piece', pieces);
       };
 
       for (const l of lignesDisponibles) {
@@ -435,10 +480,10 @@ const Achats = {
         lignesZone.append(creer('div', { classe: 'ligne-retour-fournisseur' }, [
           creer('div', {}, [
             creer('strong', { texte: l.designation }),
-            creer('span', { texte: 'Achat : ' + l.quantite + ' ' + libelleUnite(l.uniteAchat, l.quantite) + ' — deja retourne : ' + l.quantiteRetournee }),
-            creer('span', { texte: 'Retour possible : ' + l.quantiteRetourable + ' ' + libelleUnite(l.uniteAchat, l.quantiteRetourable) + ' (' + formaterStock(l.quantiteStockRetourable, l) + ')' }),
+            creer('span', { texte: (this.maquis() ? 'Livre : ' : 'Achat : ') + l.quantite + ' ' + this.motUnite(l.uniteAchat, l.quantite) + ' — deja retourne : ' + l.quantiteRetournee }),
+            creer('span', { texte: 'Retour possible : ' + l.quantiteRetourable + ' ' + this.motUnite(l.uniteAchat, l.quantiteRetourable) + ' (' + l.quantiteStockRetourable + ' ' + this.motUnite('piece', l.quantiteStockRetourable) + ')' }),
           ]),
-          creer('span', { classe: 'montant', texte: formater(l.prixAchatUnitaire) + ' / ' + libelleUnite(l.uniteAchat) }),
+          creer('span', { classe: 'montant', texte: formater(l.prixAchatUnitaire) + ' / ' + this.motUnite(l.uniteAchat) }),
           creer('label', { texte: 'Quantite retour' }, [quantite]),
         ]));
       }
@@ -497,10 +542,10 @@ const Achats = {
       const lignes = creer('div', { classe: 'details-achats-lignes' });
       for (const l of achat.lignes) {
         const retourInfo = l.quantiteRetournee > 0
-          ? ' — retourne ' + l.quantiteRetournee + ' ' + libelleUnite(l.uniteAchat, l.quantiteRetournee)
+          ? ' — retourne ' + l.quantiteRetournee + ' ' + this.motUnite(l.uniteAchat, l.quantiteRetournee)
           : '';
         lignes.append(creer('div', { classe: 'ligne-cloture' }, [
-          creer('span', { texte: l.designation + ' — ' + l.quantite + ' ' + libelleUnite(l.uniteAchat, l.quantite) + ' (' + l.quantiteStockLibelle + ')' + retourInfo }),
+          creer('span', { texte: l.designation + ' — ' + l.quantite + ' ' + this.motUnite(l.uniteAchat, l.quantite) + ' (' + l.quantiteStockLibelle + ')' + retourInfo }),
           creer('span', { classe: 'montant', texte: formater(l.totalTtc) }),
         ]));
       }
