@@ -224,25 +224,75 @@ const Achats = {
       return;
     }
     if (this.articles.length === 0) {
-      const maquis = modeActivite() === 'restaurant';
-      return ouvrirBoite((fermer) => creer('div', {}, [
-        creer('h3', { texte: maquis ? 'Aucune boisson' : 'Aucun article' }),
-        creer('p', {
-          texte: maquis
-            ? 'Seules les boissons entrent en stock. Creez vos bieres et sucreries dans une famille '
-              + 'de bar (' + (App.parametres['restaurant.familles_bar'] || 'Bieres, Sucreries...')
-              + '), reglable dans Reglages. Les vivres du marche se saisissent dans l onglet Depenses.'
-            : 'Creez les articles avant de receptionner les achats afin que le stock puisse etre mis a jour.',
-        }),
-        creer('div', { classe: 'actions' }, [
+      const maquis = this.maquis();
+      if (!maquis) {
+        return ouvrirBoite((fermer) => creer('div', {}, [
+          creer('h3', { texte: 'Aucun article' }),
+          creer('p', { texte: 'Creez les articles avant de receptionner les achats afin que le stock puisse etre mis a jour.' }),
+          creer('div', { classe: 'actions' }, [
+            creer('button', { classe: 'bouton discret', texte: 'Fermer', sur: { click: () => fermer(null) } }),
+            creer('button', {
+              classe: 'bouton', texte: 'Creer un article',
+              sur: { click: async () => { fermer(null); await this.nouvelArticle(); } },
+            }),
+          ]),
+        ]));
+      }
+
+      /* Au maquis, « aucune boisson » veut dire deux choses tres differentes :
+         soit la carte est vide, soit — bien plus souvent — les boissons
+         existent mais sont rangees dans une famille qui n'est pas une famille
+         de bar. Dans ce second cas, envoyer l'utilisateur creer une boisson de
+         plus ne regle rien : il la recreerait en double. On lui montre donc ce
+         qu'il a deja, et on lui propose de le reclasser. */
+      const familles = (App.parametres['restaurant.familles_bar'] || 'Bieres, Sucreries...');
+      const candidats = (this.tousArticles ?? []).filter((a) => !estBoisson(a)).slice(0, 12);
+
+      return ouvrirBoite((fermer) => {
+        const boite = creer('div', { classe: 'boite-aucune-boisson' }, [
+          creer('h3', { texte: 'Aucune boisson en stock' }),
+          creer('p', {
+            texte: 'Seules les boissons rangees dans une famille de bar entrent en stock. '
+              + 'Vos familles de bar sont : ' + familles + ' (reglables dans Reglages). '
+              + 'Les vivres du marche se saisissent dans l onglet Depenses.',
+          }),
+        ]);
+
+        if (candidats.length > 0) {
+          boite.append(creer('p', {
+            classe: 'aide',
+            texte: 'Ces produits existent deja mais ne sont pas classes en boisson. '
+              + 'Si l un d eux en est une, reclassez-le plutot que d en creer un double :',
+          }));
+          const liste = creer('div', { classe: 'liste-reclasser' });
+          for (const a of candidats) {
+            liste.append(creer('div', { classe: 'ligne-cloture' }, [
+              creer('span', { texte: a.designation + ' — famille « ' + (a.categorie || 'aucune') + ' »' }),
+              creer('button', {
+                classe: 'bouton discret', texte: 'Classer en boisson',
+                attributs: { type: 'button' },
+                sur: {
+                  click: async () => {
+                    fermer(null);
+                    await Articles.editer(a, { boisson: true });
+                    await this.charger();
+                  },
+                },
+              }),
+            ]));
+          }
+          boite.append(liste);
+        }
+
+        boite.append(creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Fermer', sur: { click: () => fermer(null) } }),
           creer('button', {
-            classe: 'bouton',
-            texte: maquis ? 'Creer une boisson' : 'Creer un article',
+            classe: 'bouton', texte: 'Creer une boisson',
             sur: { click: async () => { fermer(null); await this.nouvelArticle(); } },
           }),
-        ]),
-      ]));
+        ]));
+        return boite;
+      });
     }
 
     const achat = await ouvrirBoite((fermer) => {

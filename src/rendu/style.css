@@ -645,6 +645,15 @@ input:focus, select:focus {
 .achats-entete h3 { margin: 4px 0 6px; font-size: 22px; }
 /* Les actions se posent sous le titre du panneau : le geste principal doit
    etre sous les yeux, pas a l'autre bout de la barre du haut. */
+/* Liste des produits a reclasser : une seule zone qui defile, jamais deux. */
+.liste-reclasser {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 10px 0 4px;
+  border: 1px solid var(--bord, #e3e8e5);
+  border-radius: 10px;
+  padding: 4px 10px;
+}
 .actions-dans-panneau {
   display: flex;
   flex-wrap: wrap;

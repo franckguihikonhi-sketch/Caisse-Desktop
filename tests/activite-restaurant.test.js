@@ -166,7 +166,7 @@ test('la saisie d une entree de boissons ne parle ni d article ni de plats', () 
   const commun = fs.readFileSync(path.join(racine, 'commun.js'), 'utf8');
 
   // Le bouton de la boite « Aucune boisson » proposait de creer un article.
-  assert.match(ecran, /texte: maquis \? 'Creer une boisson' : 'Creer un article'/);
+  assert.match(ecran, /texte: 'Creer une boisson'/);
 
   // Vocabulaire du formulaire de saisie.
   assert.match(ecran, /maquis \? 'Entree de boissons' : 'Nouvel achat de marchandise'/);
@@ -184,4 +184,20 @@ test('la saisie d une entree de boissons ne parle ni d article ni de plats', () 
   // formaterStock sait desormais qu une boisson se compte en bouteilles.
   assert.match(commun, /function libelleUnite\(unite, quantite = 1, article = null\)/);
   assert.match(commun, /libelleUnite\('piece', Math\.abs\(stock\), article\)/);
+});
+
+test('la boite Aucune boisson propose de reclasser ce qui existe deja', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'achats.js'), 'utf8');
+
+  // On regarde d abord ce que le gerant possede deja, au lieu de l envoyer
+  // creer un doublon.
+  assert.match(ecran, /const candidats = \(this\.tousArticles \?\? \[\]\)\.filter\(\(a\) => !estBoisson\(a\)\)/);
+  assert.match(ecran, /Classer en boisson/);
+  assert.match(ecran, /Articles\.editer\(a, \{ boisson: true \}\)/);
+  assert.match(ecran, /reclassez-le plutot que d en creer un double/);
+
+  // Les familles de bar du moment sont nommees dans le message.
+  assert.match(ecran, /Vos familles de bar sont : /);
 });
