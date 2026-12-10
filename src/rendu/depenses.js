@@ -130,40 +130,89 @@ const Depenses = {
     if (!this.resume || this.resume.lignes.length === 0) {
       corps.append(creer('tr', {}, [
         creer('td', {
-          classe: 'vide', attributs: { colspan: '5' },
+          classe: 'vide', attributs: { colspan: '4' },
           texte: 'Aucune depense sur la periode.',
         }),
       ]));
       return;
     }
-    for (const ligne of this.resume.lignes) {
-      corps.append(creer('tr', {}, [
+
+    /* Deux familles, jamais melangees : ce qui se mange et se boit d'un cote,
+       ce qui fait tourner le maquis de l'autre. C'est cette separation qui
+       donne le ratio matiere ; les melanger rendait le tableau illisible. */
+    const total = this.resume.total || 0;
+    const groupes = [
+      {
+        titre: 'Matiere',
+        explication: 'Ce qui part dans l assiette et dans le verre',
+        lignes: this.resume.lignes.filter((l) => l.matiere),
+        sousTotal: this.resume.matiere,
+      },
+      {
+        titre: 'Fonctionnement',
+        explication: 'Ce qui fait tourner le maquis sans se manger',
+        lignes: this.resume.lignes.filter((l) => !l.matiere),
+        sousTotal: this.resume.autres,
+      },
+    ];
+
+    for (const groupe of groupes) {
+      if (groupe.lignes.length === 0) continue;
+      const part = total > 0 ? Math.round((groupe.sousTotal / total) * 1000) / 10 : 0;
+
+      corps.append(creer('tr', { classe: 'groupe-poste' }, [
         creer('td', {}, [
-          creer('strong', { texte: ligne.libelle }),
-          creer('span', { classe: 'aide', texte: ligne.matiere ? ' matiere' : ' charge' }),
+          creer('strong', { texte: groupe.titre }),
+          creer('span', { classe: 'aide', texte: groupe.explication }),
         ]),
-        creer('td', { texte: ligne.compte ?? '-' }),
-        creer('td', { classe: 'nombre', texte: String(ligne.fiches) }),
-        creer('td', { classe: 'nombre montant', texte: formater(ligne.total) }),
-        creer('td', {}, [this.barre(ligne.part)]),
+        creer('td', { texte: '' }),
+        creer('td', { classe: 'nombre montant', texte: formater(groupe.sousTotal) }),
+        creer('td', { classe: 'nombre part-groupe', texte: part + ' %' }),
       ]));
+
+      for (const ligne of groupe.lignes) {
+        corps.append(creer('tr', { classe: 'ligne-poste' }, [
+          creer('td', {}, [
+            creer('strong', { texte: ligne.libelle }),
+            // Le numero de compte interesse le comptable, pas le patron : il
+            // reste lisible mais il ne mange plus une colonne entiere.
+            creer('span', {
+              classe: 'compte-poste',
+              texte: ligne.compte ? 'compte ' + ligne.compte : '',
+              attributs: ligne.compte
+                ? { title: 'Compte ' + ligne.compte + ' du plan SYSCOHADA' }
+                : {},
+            }),
+          ]),
+          creer('td', {
+            classe: 'nombre',
+            texte: ligne.fiches + (ligne.fiches > 1 ? ' fiches' : ' fiche'),
+          }),
+          creer('td', { classe: 'nombre montant', texte: formater(ligne.total) }),
+          creer('td', {}, [this.barre(ligne.part)]),
+        ]));
+      }
     }
+
     corps.append(creer('tr', { classe: 'total' }, [
-      creer('td', { texte: 'Total' }),
-      creer('td', { texte: '' }),
+      creer('td', { texte: 'Total sorti' }),
       creer('td', { texte: '' }),
       creer('td', { classe: 'nombre montant', texte: formater(this.resume.total) }),
-      creer('td', { texte: '' }),
+      creer('td', { classe: 'nombre part-groupe', texte: total > 0 ? '100 %' : '-' }),
     ]));
   },
 
+  /* Le pourcentage se lit a cote de la barre : ecrit dedans, il disparaissait
+     des que la part etait petite. */
   barre(part) {
     const contenant = creer('div', { classe: 'barre-part' });
-    contenant.append(creer('div', {
-      classe: 'remplissage',
-      attributs: { style: 'width:' + Math.max(2, Math.min(100, part)) + '%' },
-      texte: part + ' %',
-    }));
+    contenant.append(creer('div', { classe: 'rail' }, [
+      creer('div', {
+        classe: 'remplissage',
+        attributs: { style: 'width:' + Math.max(1, Math.min(100, part)) + '%' },
+      }),
+    ]));
+    contenant.append(creer('span', { classe: 'valeur-part', texte: part + ' %' }));
     return contenant;
   },
 

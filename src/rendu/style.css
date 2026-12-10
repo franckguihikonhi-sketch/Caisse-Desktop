@@ -6773,9 +6773,18 @@ body.menu-reduit .navigation::-webkit-scrollbar { width: 6px; }
 .carte-ratio.mauvais { border-color: #e2574c; box-shadow: inset 0 0 0 1px rgba(226, 87, 76, 0.35); }
 .carte-ratio.mauvais .valeur-ratio { color: #e2574c; }
 
+/* Part d'un poste : la barre montre, le chiffre dit. Le pourcentage est
+   ecrit a cote et non dedans, sinon une petite part le rendait illisible. */
 .barre-part {
-  min-width: 90px;
-  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 130px;
+}
+
+.barre-part .rail {
+  flex: 1 1 auto;
+  height: 10px;
   border-radius: 999px;
   background: rgba(127, 127, 127, 0.18);
   overflow: hidden;
@@ -6783,12 +6792,52 @@ body.menu-reduit .navigation::-webkit-scrollbar { width: 6px; }
 
 .barre-part .remplissage {
   height: 100%;
-  padding-left: 8px;
-  font-size: 11px;
-  line-height: 18px;
-  color: #ffffff;
-  white-space: nowrap;
+  border-radius: 999px;
   background: linear-gradient(90deg, #0b7f4d, #20b878);
+}
+
+.barre-part .valeur-part {
+  min-width: 46px;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Deux familles de depenses, visiblement separees : matiere d'abord, puis
+   fonctionnement. Chaque famille porte son sous-total. */
+#corps-postes-depense .groupe-poste td {
+  padding-top: 14px;
+  border-bottom: 1px solid var(--bord);
+  background: rgba(127, 127, 127, 0.05);
+  font-size: 12.5px;
+}
+
+#corps-postes-depense .groupe-poste strong {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11.5px;
+}
+
+#corps-postes-depense .groupe-poste .aide {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+}
+
+#corps-postes-depense .groupe-poste .part-groupe,
+#corps-postes-depense .total .part-groupe { font-weight: 800; }
+
+/* Les postes de la famille sont decales : on voit d'un coup d'oeil qu'ils
+   s'additionnent dans le sous-total du dessus. */
+#corps-postes-depense .ligne-poste td:first-child { padding-left: 22px; }
+
+#corps-postes-depense .compte-poste {
+  display: block;
+  margin-top: 1px;
+  color: var(--texte-doux);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .ligne-ventilation {

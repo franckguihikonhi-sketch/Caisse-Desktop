@@ -282,3 +282,48 @@ test('les montants absurdes sont refuses avant d entrer en base', () => {
     montant: 5000, modeReglement: 'troc', utilisateurId: patron.id,
   }), /Mode de reglement inconnu/);
 });
+
+test('la repartition par poste se lit en deux familles, matiere puis fonctionnement', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'depenses.js'), 'utf8');
+
+  // Deux blocs separes, chacun avec son sous-total : c'est cette separation
+  // qui donne le ratio matiere.
+  assert.match(ecran, /titre: 'Matiere'/);
+  assert.match(ecran, /titre: 'Fonctionnement'/);
+  assert.match(ecran, /sousTotal: this\.resume\.matiere/);
+  assert.match(ecran, /sousTotal: this\.resume\.autres/);
+
+  // Le numero de compte n'occupe plus une colonne : il passe sous le libelle.
+  assert.match(ecran, /compte-poste/);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'index.html'), 'utf8');
+  const entete = html.slice(html.indexOf('Repartition par poste'), html.indexOf('corps-postes-depense'));
+  assert.ok(!entete.includes('<th>Compte</th>'), 'le numero de compte ne merite pas une colonne entiere');
+  assert.ok(entete.includes('Part du total'), 'la colonne de part doit dire de quoi elle parle');
+
+  // Le pourcentage s'ecrit a cote de la barre, lisible meme a 1 %.
+  assert.match(ecran, /valeur-part/);
+});
+
+test('les deux familles couvrent toutes les lignes, sans en perdre une', () => {
+  const { base, patron } = maquis();
+  depenses.enregistrer(base, {
+    montant: 10000, libelle: 'poisson', utilisateurId: patron.id,
+    lignes: [{ poste: 'viande', montant: 10000 }],
+  });
+  depenses.enregistrer(base, {
+    montant: 4000, libelle: 'gaz', modeReglement: 'mobile', utilisateurId: patron.id,
+    lignes: [{ poste: 'energie', montant: 4000 }],
+  });
+
+  const resume = depenses.parPoste(base, {});
+  const matiere = resume.lignes.filter((l) => l.matiere);
+  const fonctionnement = resume.lignes.filter((l) => !l.matiere);
+  assert.equal(matiere.length + fonctionnement.length, resume.lignes.length);
+  assert.equal(matiere.reduce((s, l) => s + l.total, 0), resume.matiere);
+  assert.equal(fonctionnement.reduce((s, l) => s + l.total, 0), resume.autres);
+  assert.equal(resume.matiere + resume.autres, resume.total);
+  assert.equal(resume.lignes.reduce((s, l) => s + l.part, 0), 100);
+  base.close();
+});
