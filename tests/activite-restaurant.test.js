@@ -215,3 +215,51 @@ test('l ecran Boissons emploie un seul mot pour l operation : achat', () => {
   const restes = (visible.match(/'[^']*'/g) || []).filter((m) => /[Ll]ivraison|[Ll]ivre /.test(m));
   assert.deepStrictEqual(restes, [], 'texte visible encore en « livraison » : ' + restes.join(' | '));
 });
+
+test('reconnaitre une famille de bar malgre le pluriel et les accents', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'app.js'), 'utf8');
+
+  // App vit dans commun.js : on ne charge ici que les fonctions de famille.
+  const bac = {
+    console,
+    document: { body: { dataset: {} } },
+    App: { parametres: { 'restaurant.familles_bar': 'Bieres, Sucreries, Boissons, Eaux' } },
+  };
+  bac.globalThis = bac;
+  vm.createContext(bac);
+  const debut = code.indexOf('function famillesBar');
+  vm.runInContext(code.slice(debut, code.indexOf('function appliquerActivite')), bac);
+
+  const est = (famille) => vm.runInContext(
+    'estBoisson(' + JSON.stringify({ categorie: famille }) + ')', bac
+  );
+
+  // Le cas qui bloquait : « Boisson » au singulier, « Bière » avec accent.
+  assert.ok(est('Boissons'));
+  assert.ok(est('Boisson'));
+  assert.ok(est('Bieres'));
+  assert.ok(est('Biere'));
+  assert.ok(est('Bière'));
+  assert.ok(est(' bieres '));
+  assert.ok(est('Sucrerie'));
+
+  // Et ce qui n en est pas reste dehors.
+  assert.ok(!est('Brouchette'));
+  assert.ok(!est('Grillades'));
+  assert.ok(!est(''));
+});
+
+test('creer une boisson depuis la boite vide enchaine sur l achat', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'achats.js'), 'utf8');
+
+  assert.match(ecran, /const creee = await this\.nouvelArticle\(\);/);
+  assert.match(ecran, /if \(creee && this\.articles\.length > 0\) await this\.nouveau\(\);/);
+  // nouvelArticle doit rendre la boisson creee pour que l enchainement marche.
+  assert.match(ecran, /if \(!cree\) return null;/);
+  assert.match(ecran, /await this\.charger\(\);\n    return cree;/);
+});

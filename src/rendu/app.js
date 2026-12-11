@@ -38,10 +38,24 @@ function famillesBar() {
     .filter(Boolean);
 }
 
+/* La comparaison exacte faisait echouer des cas evidents : une « Biere »
+   rangee au singulier, des « Boissons » avec accent ou un espace en trop ne
+   retrouvaient pas leur famille, et la boisson disparaissait de l ecran
+   d achat sans explication. On compare donc sur une forme reduite : sans
+   accents, sans ponctuation, et sans le « s » du pluriel. */
+function reduireFamille(nom) {
+  const brut = String(nom ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+  return brut.endsWith('s') ? brut.slice(0, -1) : brut;
+}
+
 function estBoisson(article) {
-  const famille = String(article?.categorie ?? '').trim().toLowerCase();
+  const famille = reduireFamille(article?.categorie);
   if (!famille) return false;
-  return famillesBar().includes(famille);
+  return famillesBar().some((f) => reduireFamille(f) === famille);
 }
 
 function appliquerActivite() {

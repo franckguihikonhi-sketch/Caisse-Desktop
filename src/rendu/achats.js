@@ -186,7 +186,7 @@ const Achats = {
   async nouvelArticle() {
     const maquis = modeActivite() === 'restaurant';
     const cree = await Articles.editer(null, maquis ? { boisson: true } : {});
-    if (!cree) return;
+    if (!cree) return null;
 
     if (maquis && !estBoisson(cree)) {
       await ouvrirBoite((fermer) => creer('div', {}, [
@@ -210,6 +210,7 @@ const Achats = {
       ]));
     }
     await this.charger();
+    return cree;
   },
 
   async nouveau() {
@@ -261,7 +262,16 @@ const Achats = {
           creer('button', { classe: 'bouton discret', texte: 'Fermer', sur: { click: () => fermer(null) } }),
           creer('button', {
             classe: 'bouton', texte: 'Creer une boisson',
-            sur: { click: async () => { fermer(null); await this.nouvelArticle(); } },
+            /* On ne renvoie pas le gerant a l ecran vide : des que la boisson
+               existe, le formulaire d achat s ouvre dans la foulee. Un clic
+               sur « Achat de boissons » finit toujours sur un achat. */
+            sur: {
+              click: async () => {
+                fermer(null);
+                const creee = await this.nouvelArticle();
+                if (creee && this.articles.length > 0) await this.nouveau();
+              },
+            },
           }),
         ]),
       ]));
