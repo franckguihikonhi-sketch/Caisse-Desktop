@@ -59,7 +59,7 @@ function appliquerActivite() {
   // qu'il contient vraiment.
   const titreAchats = $('.navigation button[data-vue="achats"] .libelle-menu');
   if (titreAchats) titreAchats.textContent = restaurant ? 'Boissons' : 'Achats';
-  VUES.achats.titre = restaurant ? 'Boissons - entrees en stock' : 'Achats marchandises';
+  VUES.achats.titre = restaurant ? 'Boissons - achats et stock' : 'Achats marchandises';
   const recherche = $('#champ-recherche');
   if (recherche) {
     recherche.placeholder = restaurant

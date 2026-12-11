@@ -26,7 +26,7 @@ const Achats = {
     return [
       creer('button', {
         classe: 'bouton',
-        texte: maquis ? 'Entree de boissons' : 'Nouvel achat',
+        texte: maquis ? 'Achat de boissons' : 'Nouvel achat',
         sur: { click: () => this.nouveau() },
       }),
       creer('button', { classe: 'bouton discret espace-gauche', texte: 'Nouveau fournisseur', sur: { click: () => this.nouveauFournisseur() } }),
@@ -45,22 +45,22 @@ const Achats = {
     // L'ecran disait « Achats fournisseurs lies au stock » meme au maquis :
     // le titre de l'onglet et celui du panneau ne parlaient pas la meme langue.
     const surTitre = $('#sur-titre-achats');
-    if (surTitre) surTitre.textContent = maquis ? 'Entrees de boissons' : 'Reception marchandise';
+    if (surTitre) surTitre.textContent = maquis ? 'Achats de boissons' : 'Reception marchandise';
     const titreEcran = $('#titre-ecran-achats');
     if (titreEcran) titreEcran.textContent = maquis
-      ? 'Livraisons de boissons et stock du bar'
+      ? 'Achats de boissons et stock du bar'
       : 'Achats fournisseurs lies au stock';
     const aide = $('#aide-achats');
     if (aide) {
       aide.textContent = maquis
-        ? 'Bouteilles ou casiers : chaque livraison validee monte le stock du bar et, si elle est a credit, '
+        ? 'Bouteilles ou casiers : chaque achat valide monte le stock du bar et, s il est a credit, '
           + 'cree la dette du depot. Les vivres du marche ne passent pas ici, mais dans l onglet Depenses.'
         : 'Pieces ou cartons : chaque achat valide les ajoute automatiquement au stock et cree la dette fournisseur correspondante.';
     }
 
     const titreHistorique = $('#titre-historique-achats');
     if (titreHistorique) titreHistorique.textContent = maquis
-      ? 'Livraisons deja enregistrees'
+      ? 'Achats de boissons deja enregistres'
       : 'Historique des achats';
 
     /* Une seule serie de boutons : celle du panneau, sous le titre. Les avoir
@@ -99,7 +99,7 @@ const Achats = {
         creer('td', {
           classe: 'vide',
           texte: modeActivite() === 'restaurant'
-            ? 'Aucune livraison enregistree. Cliquez sur « Entree de boissons » en haut de l ecran.'
+            ? 'Aucun achat de boissons enregistre. Cliquez sur « Achat de boissons » en haut de l ecran.'
             : 'Aucun achat enregistre. Cliquez sur « Nouvel achat » en haut de l ecran.',
           attributs: { colspan: '10' },
         }),
@@ -148,11 +148,12 @@ const Achats = {
     const total = valides.reduce((s, a) => s + a.totalTtc, 0);
     const retours = valides.reduce((s, a) => s + (a.totalRetours ?? 0), 0);
     const credit = valides.reduce((s, a) => s + (a.detteSolde ?? 0), 0);
+    const maquis = this.maquis();
     zone.append(
-      this.carteResume('Achats', String(valides.length), 'receptions valides'),
+      this.carteResume('Achats', String(valides.length), maquis ? 'achats valides' : 'receptions valides'),
       this.carteResume('Montant net', formater(Math.max(0, total - retours)), 'apres retours'),
-      this.carteResume('Retours', formater(retours), 'marchandises renvoyees'),
-      this.carteResume('A payer', formater(credit), 'solde fournisseurs')
+      this.carteResume('Retours', formater(retours), maquis ? 'boissons renvoyees' : 'marchandises renvoyees'),
+      this.carteResume('A payer', formater(credit), maquis ? 'solde des depots' : 'solde fournisseurs')
     );
   },
 
@@ -216,7 +217,7 @@ const Achats = {
       const creerFournisseur = await confirmer(
         'Aucun fournisseur',
         this.maquis()
-          ? 'Enregistrez d abord le depot qui vous livre, avant de saisir une entree de boissons.'
+          ? 'Enregistrez d abord le depot qui vous livre, avant de saisir un achat de boissons.'
           : 'Creez au moins un fournisseur avant de saisir un achat de marchandise.',
         this.maquis() ? 'Creer le depot' : 'Creer un fournisseur'
       );
@@ -247,8 +248,8 @@ const Achats = {
       return ouvrirBoite((fermer) => creer('div', {}, [
         creer('h3', { texte: 'Aucune boisson enregistree' }),
         creer('p', {
-          texte: 'Cet ecran ne receptionne que des boissons deja creees. Creez d abord vos bieres, '
-            + 'sucreries et eaux, puis revenez saisir la livraison.',
+          texte: 'Cet ecran n achete que des boissons deja creees. Creez d abord vos bieres, '
+            + 'sucreries et eaux, puis revenez saisir l achat.',
         }),
         creer('p', {
           classe: 'aide',
@@ -343,7 +344,7 @@ const Achats = {
         });
         const total = lignes.reduce((s, l) => s + l.totalTtc, 0);
         const pieces = lignes.reduce((s, l) => s + l.quantiteStock, 0);
-        totalZone.textContent = (maquis ? 'Total livraison : ' : 'Total achat : ') + formater(total)
+        totalZone.textContent = 'Total achat : ' + formater(total)
           + ' — Entree stock : ' + pieces + ' ' + this.motUnite('piece', pieces);
       };
       const ajouterLigne = () => {
@@ -409,7 +410,7 @@ const Achats = {
         classe: 'formulaire-achat',
         sur: { submit: (e) => { e.preventDefault(); enregistrer(); } },
       }, [
-        creer('h3', { texte: maquis ? 'Entree de boissons' : 'Nouvel achat de marchandise' }),
+        creer('h3', { texte: maquis ? 'Achat de boissons' : 'Nouvel achat de marchandise' }),
         creer('p', {
           classe: 'aide',
           texte: maquis
@@ -419,7 +420,7 @@ const Achats = {
         }),
         erreur,
         creer('div', { classe: 'grille-formulaire' }, [
-          creer('label', { texte: maquis ? 'Date de livraison' : 'Date achat' }, [date]),
+          creer('label', { texte: maquis ? 'Date de l achat' : 'Date achat' }, [date]),
           creer('label', { texte: maquis ? 'Depot / fournisseur' : 'Fournisseur' }, [fournisseur]),
           creer('label', { texte: maquis ? 'Bon de livraison' : 'Document' }, [reference]),
           creer('label', { texte: 'Mode de reglement' }, [mode]),
@@ -443,7 +444,7 @@ const Achats = {
           creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
           creer('button', {
             classe: 'bouton',
-            texte: maquis ? 'Valider la livraison et le stock' : 'Valider achat et stock',
+            texte: maquis ? 'Valider l achat et le stock' : 'Valider achat et stock',
             attributs: { type: 'submit' },
           }),
         ]),
@@ -501,7 +502,7 @@ const Achats = {
         lignesZone.append(creer('div', { classe: 'ligne-retour-fournisseur' }, [
           creer('div', {}, [
             creer('strong', { texte: l.designation }),
-            creer('span', { texte: (this.maquis() ? 'Livre : ' : 'Achat : ') + l.quantite + ' ' + this.motUnite(l.uniteAchat, l.quantite) + ' — deja retourne : ' + l.quantiteRetournee }),
+            creer('span', { texte: 'Achat : ' + l.quantite + ' ' + this.motUnite(l.uniteAchat, l.quantite) + ' — deja retourne : ' + l.quantiteRetournee }),
             creer('span', { texte: 'Retour possible : ' + l.quantiteRetourable + ' ' + this.motUnite(l.uniteAchat, l.quantiteRetourable) + ' (' + l.quantiteStockRetourable + ' ' + this.motUnite('piece', l.quantiteStockRetourable) + ')' }),
           ]),
           creer('span', { classe: 'montant', texte: formater(l.prixAchatUnitaire) + ' / ' + this.motUnite(l.uniteAchat) }),

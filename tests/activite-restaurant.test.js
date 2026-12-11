@@ -149,12 +149,11 @@ test('l onglet Boissons porte le bouton d entree en stock dans le panneau', () =
 
   // Les titres figes du HTML se traduisent au maquis.
   assert.match(html, /id="titre-ecran-achats"/);
-  assert.match(ecran, /Livraisons de boissons et stock du bar/);
-  assert.match(ecran, /Entrees de boissons/);
-  assert.match(ecran, /Livraisons deja enregistrees/);
+  assert.match(ecran, /Achats de boissons et stock du bar/);
+  assert.match(ecran, /Achats de boissons deja enregistres/);
 
   // L etat vide ne renvoie plus vers un bouton qui n existe pas au maquis.
-  assert.match(ecran, /Aucune livraison enregistree\. Cliquez sur « Entree de boissons »/);
+  assert.match(ecran, /Aucun achat de boissons enregistre\. Cliquez sur « Achat de boissons »/);
   assert.doesNotMatch(ecran, /texte: 'Aucun achat enregistre\. Cliquez sur Nouvel achat\.'/);
 });
 
@@ -169,10 +168,10 @@ test('la saisie d une entree de boissons ne parle ni d article ni de plats', () 
   assert.match(ecran, /texte: 'Creer une boisson'/);
 
   // Vocabulaire du formulaire de saisie.
-  assert.match(ecran, /maquis \? 'Entree de boissons' : 'Nouvel achat de marchandise'/);
+  assert.match(ecran, /maquis \? 'Achat de boissons' : 'Nouvel achat de marchandise'/);
   assert.match(ecran, /maquis \? 'Boisson' : 'Article'/);
   assert.match(ecran, /maquis \? 'Bon de livraison' : 'Document'/);
-  assert.match(ecran, /Valider la livraison et le stock/);
+  assert.match(ecran, /Valider l achat et le stock/);
   assert.match(ecran, /Choisissez une boisson\./);
 
   // Un casier ne contient pas des plats : bouteilles et casiers au maquis.
@@ -196,6 +195,23 @@ test('la boite Aucune boisson ne propose jamais de reclasser un plat', () => {
   assert.doesNotMatch(ecran, /Classer en boisson/);
   assert.doesNotMatch(ecran, /candidats/);
   assert.match(ecran, /Aucune boisson enregistree/);
-  assert.match(ecran, /Cet ecran ne receptionne que des boissons deja creees/);
+  assert.match(ecran, /Cet ecran n achete que des boissons deja creees/);
   assert.match(ecran, /Vos familles de bar sont : /);
+});
+
+test('l ecran Boissons emploie un seul mot pour l operation : achat', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'achats.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'app.js'), 'utf8');
+
+  assert.match(ecran, /texte: maquis \? 'Achat de boissons' : 'Nouvel achat'/);
+  assert.match(app, /'Boissons - achats et stock'/);
+
+  // « Livraison » ne subsiste que pour nommer le document papier.
+  const visible = ecran.replace(/'Bon de livraison'/g, '').replace(/numero facture \/ bon livraison/g, '');
+  // Seules les chaines affichees comptent : les commentaires du code peuvent
+  // encore raconter l histoire du changement.
+  const restes = (visible.match(/'[^']*'/g) || []).filter((m) => /[Ll]ivraison|[Ll]ivre /.test(m));
+  assert.deepStrictEqual(restes, [], 'texte visible encore en « livraison » : ' + restes.join(' | '));
 });
