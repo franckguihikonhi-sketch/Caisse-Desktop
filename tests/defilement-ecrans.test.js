@@ -173,3 +173,17 @@ test('le stock affiche un seul vocabulaire par ligne', () => {
   assert.match(ecran, /classe: 'nombre montant stock-restant', texte: formaterStock\(article\.stock, article\)/);
   assert.match(ecran, /estRestaurant\(\) \? 'Unites en stock' : 'Pieces en stock'/);
 });
+
+test('les colonnes chiffrees du stock ne se coupent pas sur la pastille d etat', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'stock.js'), 'utf8');
+
+  // « 10 bouteilles » passait a la ligne et chevauchait « STOCK OK ».
+  assert.ok(ecran.includes("classe: 'nombre seuil-stock'"));
+  assert.ok(css.includes('.table-stock td.stock-restant, .table-stock td.seuil-stock, '
+    + '.table-stock th:nth-child(4), .table-stock th:nth-child(5) { white-space: nowrap; }'));
+  assert.ok(css.includes('.stock-tableau table { min-width: 980px; }'));
+});

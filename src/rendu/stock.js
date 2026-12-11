@@ -250,7 +250,7 @@ const Stock = {
         // colonne Seuil disait « 10 plats » : deux vocabulaires sur la meme
         // ligne. On formate les deux ici, avec la meme regle.
         creer('td', { classe: 'nombre montant stock-restant', texte: formaterStock(article.stock, article) }),
-        creer('td', { classe: 'nombre', texte: article.seuilAlerte > 0 ? formaterStock(article.seuilAlerte, article) : '-' }),
+        creer('td', { classe: 'nombre seuil-stock', texte: article.seuilAlerte > 0 ? formaterStock(article.seuilAlerte, article) : '-' }),
         creer('td', {}, [
           creer('span', { classe: 'badge-stock ' + statut, texte: this.libelleStatut(statut) }),
           creer('div', { classe: 'jauge-stock ' + niveau }, [creer('span')]),

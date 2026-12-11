@@ -776,7 +776,7 @@ input:focus, select:focus {
   align-items: start;
 }
 .stock-tableau { overflow-x: auto; }
-.stock-tableau table { min-width: 880px; }
+.stock-tableau table { min-width: 980px; }
 .ligne-stock.rupture { background: rgba(229, 72, 77, 0.055); }
 .ligne-stock.alerte { background: rgba(245, 165, 36, 0.055); }
 .detail-stock {
@@ -6975,4 +6975,20 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 .resume-achats {
   flex: 1 1 520px;
   min-width: 0;
+}
+
+/* Colonne Seuil : « 10 bouteilles » passait a la ligne et venait chevaucher la
+   pastille d etat. Les deux colonnes chiffrees gardent donc leur mot sur une
+   seule ligne, et l etat n est jamais coupe. */
+.table-stock td.stock-restant,
+.table-stock td.seuil-stock,
+.table-stock th:nth-child(4),
+.table-stock th:nth-child(5) {
+  white-space: nowrap;
+}
+.table-stock td.seuil-stock { padding-right: 18px; }
+.table-stock td:nth-child(6),
+.table-stock th:nth-child(6) {
+  white-space: nowrap;
+  min-width: 132px;
 }
