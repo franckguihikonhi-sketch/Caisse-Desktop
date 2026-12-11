@@ -148,15 +148,18 @@ test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
 test('une page qui defile n est pas comprimee a la hauteur de la fenetre', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8');
+  // Sur Windows le depot peut etre en CRLF : on compare sans les retours.
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8')
+    .replace(/\s+/g, ' ');
 
   // .vue.actif est un flex en ligne : sans ces regles, les blocs de la page
   // retrecissent et leur contenu deborde derriere les cartes du haut.
-  assert.match(css, /#vue-stock\.actif > \.stock-page,\n#vue-achats\.actif > \.achats-page,\n#vue-clients\.actif > \.clients-page \{\n  align-self: flex-start;\n\}/);
-  assert.match(css, /\.stock-page > \*,\n\.achats-page > \*,\n\.clients-page > \* \{\n  flex: 0 0 auto;\n\}/);
+  assert.ok(css.includes('#vue-stock.actif > .stock-page, #vue-achats.actif > .achats-page, '
+    + '#vue-clients.actif > .clients-page { align-self: flex-start; }'));
+  assert.ok(css.includes('.stock-page > *, .achats-page > *, .clients-page > * { flex: 0 0 auto; }'));
 
   // Les cartes de resume passent a la ligne au lieu d etre coupees.
-  assert.match(css, /\.achats-entete \{\n  flex-wrap: wrap;\n\}/);
+  assert.ok(css.includes('.achats-entete { flex-wrap: wrap; }'));
 });
 
 test('le stock affiche un seul vocabulaire par ligne', () => {
@@ -166,7 +169,7 @@ test('le stock affiche un seul vocabulaire par ligne', () => {
 
   // « 50 pieces » face a « 10 plats » sur la meme ligne : le libelle calcule
   // ailleurs ne doit plus court-circuiter le formatage local.
-  assert.doesNotMatch(ecran, /article\.stockLibelle \?\? formaterStock\(article\.stock, article\)\s*\}\),\n\s*creer\('td', \{ classe: 'nombre', texte: article\.seuilAlerte/);
+  assert.ok(!ecran.includes('article.stockLibelle ?? formaterStock(article.stock, article) }),'));
   assert.match(ecran, /classe: 'nombre montant stock-restant', texte: formaterStock\(article\.stock, article\)/);
   assert.match(ecran, /estRestaurant\(\) \? 'Unites en stock' : 'Pieces en stock'/);
 });
