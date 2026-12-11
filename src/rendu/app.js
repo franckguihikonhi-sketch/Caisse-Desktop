@@ -18,7 +18,6 @@ const VUES = {
   utilisateurs: { titre: 'Utilisateurs et droits d acces', module: () => Utilisateurs },
   fichier: { titre: 'Fichier - bases de donnees', module: () => Fichier },
   reglages: { titre: 'Reglages', module: () => Reglages },
-  aide: { titre: 'Guide utilisateur', module: () => Aide },
 };
 
 /* --- Type d'activite ---------------------------------------------------------

@@ -74,7 +74,6 @@
       <button data-vue="utilisateurs" data-permission="utilisateurs:gerer"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg><span class="libelle-menu">Utilisateurs</span></button>
       <button data-vue="fichier" data-permission="base:gerer"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" /></svg><span class="libelle-menu">Fichier</span></button>
       <button data-vue="reglages" data-permission-any="parametres:gerer,utilisateurs:gerer,base:gerer,rapports:exports"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></svg><span class="libelle-menu">Reglages</span></button>
-      <button data-vue="aide"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="m4.93 4.93 4.24 4.24" /> <path d="m14.83 9.17 4.24-4.24" /> <path d="m14.83 14.83 4.24 4.24" /> <path d="m9.17 14.83-4.24 4.24" /> <circle cx="12" cy="12" r="4" /></svg><span class="libelle-menu">Aide</span></button>
     </nav>
     <div class="pied-laterale">
       <div class="nom" id="nom-utilisateur"></div>
@@ -386,11 +385,6 @@
       </div>
     </div>
 
-    <!-- Aide -->
-    <div id="vue-aide" class="vue">
-      <div class="aide-page" id="contenu-aide"></div>
-    </div>
-
     <!-- Utilisateurs : comptes et droits d acces -->
     <div id="vue-utilisateurs" class="vue">
       <div id="contenu-utilisateurs"></div>
@@ -533,7 +527,6 @@
 <script src="audit.js"></script>
 <script src="../metier/plan-salle.js"></script>
 <script src="../metier/guide-utilisateur.js"></script>
-<script src="aide.js"></script>
 <script src="connexion.js"></script>
 <script src="utilisateurs.js"></script>
 <script src="fichier.js"></script>

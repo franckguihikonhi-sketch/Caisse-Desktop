@@ -51,7 +51,7 @@ test('la barre porte bien tous les ecrans du logiciel', () => {
   const attendus = [
     'tableauBord', 'vente', 'achats', 'depenses', 'benefices', 'clotures', 'audit',
     'stock', 'articles', 'clients', 'fournisseurs', 'journal', 'utilisateurs',
-    'fichier', 'reglages', 'aide',
+    'fichier', 'reglages',
   ];
   const presents = ONGLETS.map((o) => o.vue);
   for (const vue of attendus) {
@@ -109,11 +109,11 @@ test('les permissions des onglets sont de vraies permissions', () => {
       assert.ok(TOUTES_PERMISSIONS.has(p), 'permission inconnue sur l onglet ' + onglet.vue + ' : ' + p);
     }
   }
-  // L'aide est le seul ecran ouvert a tous : personne ne doit rester bloque
-  // sans pouvoir lire le mode d emploi.
-  const aide = ONGLETS.find((o) => o.vue === 'aide');
-  assert.equal(aide.permission, null);
-  assert.equal(aide.permissionAny, null);
+  // L'onglet Aide a ete retire a la demande du client : plus aucun ecran ne
+  // doit y renvoyer, ni dans la barre, ni dans le code des vues.
+  assert.ok(!ONGLETS.some((o) => o.vue === 'aide'), 'l onglet Aide ne doit plus exister');
+  assert.ok(!HTML.includes('id="vue-aide"'), 'l ecran Aide ne doit plus exister');
+  assert.ok(!HTML.includes('aide.js'), 'le script de l aide ne doit plus etre charge');
 });
 
 test('tout appel des ecrans a la passerelle aboutit a un canal enregistre', () => {

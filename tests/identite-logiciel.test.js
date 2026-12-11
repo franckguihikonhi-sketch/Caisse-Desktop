@@ -35,11 +35,12 @@ test('le processus principal expose le nom du concepteur a l interface', () => {
   assert.ok(canaux.includes('logiciel: LOGICIEL'));
 });
 
-test('la rubrique A propos cite le concepteur et la version', () => {
-  const aide = lire('src/rendu/aide.js');
-  assert.ok(aide.includes('App.logiciel.concepteur'));
-  assert.ok(aide.includes('App.logiciel.titreConcepteur'));
-  assert.ok(aide.includes('App.logiciel.version'));
+test('la signature citant le concepteur et la version reste visible dans l application', () => {
+  // L'onglet Aide a ete retire : la signature ne doit pas disparaitre avec lui.
+  const app = lire('src/rendu/app.js');
+  assert.ok(app.includes('App.logiciel.concepteur'));
+  assert.ok(app.includes('App.logiciel.titreConcepteur'));
+  assert.ok(app.includes('App.logiciel.version'));
 });
 
 test('le README annonce le concepteur des la premiere page', () => {
