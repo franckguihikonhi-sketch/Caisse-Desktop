@@ -7150,3 +7150,39 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 .avertissement-benefices strong { font-size: 13.5px; }
 .avertissement-benefices .aide { flex: 1 1 320px; margin: 0; min-width: 0; }
 .avertissement-benefices .bouton { flex: 0 0 auto; }
+
+/* ---------------------------------------------------------------------------
+   Une page qui defile ne doit pas etre comprimee a la hauteur de la fenetre.
+   « .vue.actif » est un conteneur flex en ligne : ses enfants s'etirent a la
+   hauteur disponible. La page Stock, elle-meme en colonne, voyait donc ses
+   blocs rapetisses par flex-shrink jusqu'a ce que leur contenu deborde de leur
+   propre cadre. Avec « align-items: end » sur la barre d'outils, le champ de
+   recherche remontait derriere les cartes du haut : les elements semblaient
+   caches, alors qu'ils etaient simplement ecrases.
+   On rend donc sa hauteur naturelle a la page, et on interdit a ses blocs de
+   retrecir : c'est l'ecran qui defile, comme prevu.
+   --------------------------------------------------------------------------- */
+#vue-stock.actif > .stock-page,
+#vue-achats.actif > .achats-page,
+#vue-clients.actif > .clients-page {
+  align-self: flex-start;
+}
+.stock-page > *,
+.achats-page > *,
+.clients-page > * {
+  flex: 0 0 auto;
+}
+
+/* Les cartes de resume passent a la ligne au lieu d'etre coupees par le bord
+   du panneau : « A PAYER » se lisait « A PAYE... ». */
+.achats-entete {
+  flex-wrap: wrap;
+}
+.achats-entete > div:first-child {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.resume-achats {
+  flex: 1 1 520px;
+  min-width: 0;
+}

@@ -165,7 +165,10 @@ const Stock = {
 
     zone.append(creer('div', { classe: 'stock-resume' }, [
       this.carte('Articles suivis', String(totalArticles), 'catalogue actif', ''),
-      this.carte(motPiece(2, { majuscule: true }) + ' en stock', String(pieces), 'unite canonique', ''),
+      // Le total melange des plats et des bouteilles : on ne lui donne pas le
+      // nom de l un des deux.
+      this.carte(estRestaurant() ? 'Unites en stock' : 'Pieces en stock', String(pieces),
+        estRestaurant() ? 'plats et bouteilles' : 'unite canonique', ''),
       this.carte('Alertes', String(alertes), 'stock <= seuil', alertes ? 'warning' : 'succes'),
       this.carte('Ruptures', String(ruptures), 'stock nul', ruptures ? 'alerte' : 'succes'),
     ]));
@@ -243,7 +246,10 @@ const Stock = {
           creer('div', { classe: 'detail-stock', texte: [article.codeBarres ? 'P ' + article.codeBarres : null, article.codeBarresCarton ? 'C ' + article.codeBarresCarton : null].filter(Boolean).join(' / ') }),
         ]),
         creer('td', { texte: article.conditionnement ?? ('1 carton = ' + piecesParCarton(article) + ' pieces') }),
-        creer('td', { classe: 'nombre montant stock-restant', texte: article.stockLibelle ?? formaterStock(article.stock, article) }),
+        // Le libelle calcule cote serveur disait « 50 pieces » pendant que la
+        // colonne Seuil disait « 10 plats » : deux vocabulaires sur la meme
+        // ligne. On formate les deux ici, avec la meme regle.
+        creer('td', { classe: 'nombre montant stock-restant', texte: formaterStock(article.stock, article) }),
         creer('td', { classe: 'nombre', texte: article.seuilAlerte > 0 ? formaterStock(article.seuilAlerte, article) : '-' }),
         creer('td', {}, [
           creer('span', { classe: 'badge-stock ' + statut, texte: this.libelleStatut(statut) }),

@@ -144,3 +144,29 @@ test('aucun ecran ne depasse la fenetre sans ascenseur', () => {
   const oubliees = vues.filter((v) => v !== 'vente' && !servies.has(v));
   assert.deepEqual(oubliees, [], 'Ecrans sans defilement : ' + oubliees.join(', '));
 });
+
+test('une page qui defile n est pas comprimee a la hauteur de la fenetre', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'style.css'), 'utf8');
+
+  // .vue.actif est un flex en ligne : sans ces regles, les blocs de la page
+  // retrecissent et leur contenu deborde derriere les cartes du haut.
+  assert.match(css, /#vue-stock\.actif > \.stock-page,\n#vue-achats\.actif > \.achats-page,\n#vue-clients\.actif > \.clients-page \{\n  align-self: flex-start;\n\}/);
+  assert.match(css, /\.stock-page > \*,\n\.achats-page > \*,\n\.clients-page > \* \{\n  flex: 0 0 auto;\n\}/);
+
+  // Les cartes de resume passent a la ligne au lieu d etre coupees.
+  assert.match(css, /\.achats-entete \{\n  flex-wrap: wrap;\n\}/);
+});
+
+test('le stock affiche un seul vocabulaire par ligne', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'stock.js'), 'utf8');
+
+  // « 50 pieces » face a « 10 plats » sur la meme ligne : le libelle calcule
+  // ailleurs ne doit plus court-circuiter le formatage local.
+  assert.doesNotMatch(ecran, /article\.stockLibelle \?\? formaterStock\(article\.stock, article\)\s*\}\),\n\s*creer\('td', \{ classe: 'nombre', texte: article\.seuilAlerte/);
+  assert.match(ecran, /classe: 'nombre montant stock-restant', texte: formaterStock\(article\.stock, article\)/);
+  assert.match(ecran, /estRestaurant\(\) \? 'Unites en stock' : 'Pieces en stock'/);
+});
