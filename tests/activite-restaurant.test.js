@@ -261,5 +261,6 @@ test('creer une boisson depuis la boite vide enchaine sur l achat', () => {
   assert.match(ecran, /if \(creee && this\.articles\.length > 0\) await this\.nouveau\(\);/);
   // nouvelArticle doit rendre la boisson creee pour que l enchainement marche.
   assert.match(ecran, /if \(!cree\) return null;/);
-  assert.match(ecran, /await this\.charger\(\);\n    return cree;/);
+  // Sur Windows le depot peut etre en CRLF : on compare sans les retours.
+  assert.ok(ecran.replace(/\s+/g, ' ').includes('await this.charger(); return cree;'));
 });
