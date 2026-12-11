@@ -155,3 +155,58 @@ test('le tableau de bord du maquis affiche le resultat a la place de la marge', 
   assert.match(bord, /dont matiere/);
   assert.match(bord, /dont fonctionnement/);
 });
+
+test('un retour client se retire du chiffre d affaires ET du cout', () => {
+  const { ouvrir } = require('../src/donnees/base');
+  const utilisateurs = require('../src/donnees/utilisateurs');
+  const articles = require('../src/donnees/articles');
+  const fournisseurs = require('../src/donnees/fournisseurs');
+  const caisse = require('../src/donnees/caisse');
+  const achats = require('../src/donnees/achats');
+  const ventes = require('../src/donnees/ventes');
+  const tableauBord = require('../src/donnees/tableau-de-bord');
+  const clotures = require('../src/donnees/clotures');
+
+  const base = ouvrir(':memory:');
+  const admin = utilisateurs.creer(base, {
+    identifiant: 'admin', nom: 'Administrateur', role: 'administrateur', motDePasse: 'secret123',
+  });
+  const depot = fournisseurs.creer(base, { nom: 'Depot Solibra' });
+  const flag = articles.creer(base, {
+    reference: 'FLAG', designation: 'Flag', categorie: 'Bieres', prixUnitaire: 1000, stock: 0,
+  });
+  const jour = new Date().toISOString().slice(0, 10);
+
+  achats.enregistrer(base, {
+    fournisseurId: depot.id, dateAchat: jour, modeReglement: 'credit', utilisateurId: admin.id,
+    lignes: [{ articleId: flag.id, uniteAchat: 'piece', quantite: 10, prixAchatUnitaire: 600 }],
+  });
+  caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: admin.id });
+  const vente = ventes.enregistrer(base, {
+    lignes: [{ reference: 'FLAG', quantite: 5 }],
+    paiement: { mode: 'especes', montantRecu: 5000 },
+    utilisateurId: admin.id,
+  });
+  const ligneId = base.prepare('SELECT id FROM lignes_vente WHERE vente_id = ?').get(vente.id).id;
+
+  // Le client rend 2 bouteilles sur 5 : il reste 3 x 1000 vendues, 3 x 600 achetees.
+  ventes.retourner(base, {
+    venteId: vente.id,
+    lignes: [{ ligneVenteId: ligneId, quantite: 2 }],
+    modeRemboursement: 'especes',
+    utilisateurId: admin.id,
+  });
+
+  const bord = tableauBord.resultatPeriode(base, { du: jour });
+  assert.equal(bord.chiffreAffaires, 3000, 'le CA se lit apres retour');
+  assert.equal(bord.coutMarchandises, 1800, 'le cout aussi : sinon le retour est compte deux fois');
+  assert.equal(bord.resultat, 1200);
+
+  const vue = clotures.apercu(base, { du: jour, au: jour });
+  assert.equal(vue.ventesPeriode, 3000, 'la cloture ne garde pas une recette rendue au client');
+  assert.equal(vue.coutMarchandises, 1800);
+  assert.equal(vue.resultat, 1200);
+
+  // Les deux ecrans doivent donner le meme resultat, c'est le point entier.
+  assert.equal(bord.resultat, vue.resultat);
+});

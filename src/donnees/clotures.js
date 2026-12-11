@@ -148,13 +148,27 @@ function apercu(base, { du = null, au = null } = {}) {
 
   // Les ventes sans suivi de stock (les plats) ne passent pas par les lots :
   // elles sont dans les ventes de la periode mais pas dans les affectations.
-  const ventesPeriode = base
+  // Le cout FIFO, lui, est deja net des retours clients : le chiffre
+  // d'affaires doit l'etre aussi, sans quoi la cloture compte une recette
+  // rendue au client.
+  const ventesBrutes = base
     .prepare(
       'SELECT COALESCE(SUM(lignes_vente.total_ttc), 0) AS total FROM lignes_vente ' +
         'JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
         'WHERE date(ventes.date_vente) BETWEEN ? AND ? AND ventes.annulee = 0'
     )
     .get(debut, fin).total;
+  const retoursPeriode = base
+    .prepare(
+      'SELECT COALESCE(SUM(lignes_retour_client.total_ttc), 0) AS total FROM lignes_retour_client ' +
+        'JOIN retours_clients ON retours_clients.id = lignes_retour_client.retour_id ' +
+        'JOIN lignes_vente ON lignes_vente.id = lignes_retour_client.ligne_vente_id ' +
+        'JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
+        'WHERE date(ventes.date_vente) BETWEEN ? AND ? AND ventes.annulee = 0 ' +
+        "AND retours_clients.statut = 'valide'"
+    )
+    .get(debut, fin).total;
+  const ventesPeriode = Math.max(0, ventesBrutes - retoursPeriode);
 
   const margeStock = chiffreAffaires - coutMarchandises;
   const resultat = ventesPeriode - coutMarchandises - ventilation.total;
@@ -167,6 +181,8 @@ function apercu(base, { du = null, au = null } = {}) {
     affectations: retenues,
     nombreAffectations: retenues.length,
     ventesPeriode,
+    ventesBrutes,
+    retoursClients: retoursPeriode,
     chiffreAffairesStocke: chiffreAffaires,
     coutMarchandises,
     margeStock,

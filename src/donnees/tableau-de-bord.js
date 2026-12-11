@@ -75,6 +75,10 @@ function rentabilitePeriode(base, debut, fin) {
 
   const retours = base.prepare(
     'SELECT COALESCE(SUM(lignes_retour_client.total_ttc), 0) AS chiffreAffaires, ' +
+      // Le cout d'achat des marchandises revenues doit sortir du cout, sinon
+      // un retour fait baisser le chiffre d'affaires sans rendre sa mise.
+      'COALESCE(SUM(CAST(ROUND(1.0 * COALESCE(lignes_vente.prix_achat_unitaire, 0) ' +
+        '* lignes_retour_client.quantite) AS INTEGER)), 0) AS cout, ' +
       'COALESCE(SUM(CASE WHEN lignes_vente.quantite > 0 THEN ' +
         'CAST(ROUND(1.0 * lignes_vente.marge_totale * lignes_retour_client.quantite / lignes_vente.quantite) AS INTEGER) ' +
         'ELSE 0 END), 0) AS marge FROM lignes_retour_client ' +
@@ -86,11 +90,14 @@ function rentabilitePeriode(base, debut, fin) {
 
   const chiffreAffairesNet = Math.max(0, ventes.chiffreAffaires - retours.chiffreAffaires);
   const margeNette = ventes.margeBrute - retours.marge;
+  const coutRevientNet = Math.max(0, ventes.coutRevient - retours.cout);
   const tauxMarge = chiffreAffairesNet > 0 ? Math.round((margeNette / chiffreAffairesNet) * 1000) / 10 : 0;
   return {
     chiffreAffaires: ventes.chiffreAffaires,
     chiffreAffairesNet,
     coutRevient: ventes.coutRevient,
+    coutRevientNet,
+    coutRetours: retours.cout,
     margeBrute: ventes.margeBrute,
     margeRetours: retours.marge,
     margeNette,
@@ -191,8 +198,10 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
   const ventilation = depenses.parPoste(base, { du: debut, au: fin });
   const sansCout = partSansCoutAchat(base, debut, fin);
 
+  // Les deux termes se lisent apres retours : sinon la bouteille rendue
+  // disparait des recettes mais pese encore dans les achats.
   const chiffreAffaires = rentabilite.chiffreAffairesNet;
-  const coutMarchandises = rentabilite.coutRevient;
+  const coutMarchandises = rentabilite.coutRevientNet;
   const resultat = chiffreAffaires - coutMarchandises - ventilation.total;
   const taux = chiffreAffaires > 0 ? Math.round((resultat / chiffreAffaires) * 1000) / 10 : 0;
 
