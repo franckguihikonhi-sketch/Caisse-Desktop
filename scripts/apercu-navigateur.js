@@ -328,7 +328,7 @@ window.caisse = {
     if(c){c.role=role;c.roleLibelle=(rolesDemo.find(r=>r.code===role)||{}).libelle||role;}return ok({id,role});}},
  base:{infos:()=>ok({mode:'local',chemin:'demo/caisse.db',dossier:'demo',reseau:false}),sauvegardes:()=>ok([{nom:'caisse-2026-09-21.db',date:'2026-09-21T07:00:00Z',chemin:'demo'}]),testerReseau:()=>ok({ok:true,latenceMs:3,integrite:'ok',journal:'delete'}),choisirDossier:()=>ok({annule:true}),retablirLocale:()=>ok({mode:'local'}),sauvegarder:()=>ok({chemin:'demo.db'}),restaurerSauvegarde:()=>ok({annule:true}),redemarrer:()=>ok(true)},
  exports:{csv:()=>ok({dossier:'demo-export',nombreFichiers:6,fichiers:[]})},
- ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),facturePdf:()=>ok({chemin:'f.pdf'})},
+ ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},
  etiquettes:{formats:()=>[{id:'a4-3x8',nom:'Planche A4'}],imprimer:()=>ok({chemin:'e.pdf'}),pdf:()=>ok({chemin:'e.pdf'})},
  calcul:{formater:fmt,panier:panier,arrondirEspeces:(m)=>Math.round(+m/5)*5,rendreMonnaie:(d,r)=>({montantRecu:+r,rendu:Math.max(0,+r-+d)}),
   ticket:({boutique,vente})=>[(boutique&&boutique.nom)||'KS-MARKET','Ticket '+((vente&&vente.numero)||'DEMO'),'TOTAL '+fmt((vente&&vente.totalTtc)||0)],

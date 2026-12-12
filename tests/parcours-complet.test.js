@@ -290,3 +290,53 @@ test('une soiree complete au maquis, ecran par ecran', () => {
 
   base.close();
 });
+
+test('la facture A4 part a l imprimante, et le PDF reste a cote', () => {
+  const fsx = require('node:fs');
+  const px = require('node:path');
+  const racine = px.join(__dirname, '..');
+  const lireF = (...bouts) => fsx.readFileSync(px.join(racine, ...bouts), 'utf8');
+
+  const impression = lireF('src', 'principal', 'impression.js');
+  const principalJs = lireF('src', 'principal', 'principal.js');
+  const passerelle = lireF('src', 'principal', 'passerelle.js');
+  const ecranVente = lireF('src', 'rendu', 'vente.js');
+  const ecranJournal = lireF('src', 'rendu', 'journal.js');
+
+  // Impression silencieuse, avec repli sur la boite de dialogue.
+  assert.match(impression, /async function imprimerFactureVente\(vente, boutique\)/);
+  assert.match(impression, /envoyer\(fenetre, \{ \.\.\.options, silent: true \}\)/);
+  assert.match(impression, /envoyer\(fenetre, \{ \.\.\.options, silent: false \}\)/);
+
+  // Canal et passerelle.
+  assert.match(principalJs, /repondre\('ticket:factureImprimer'/);
+  assert.match(passerelle, /factureImprimer: appeler\('ticket:factureImprimer'\)/);
+
+  // Le bouton « Facture A4 » imprime ; un bouton « Facture PDF » garde le fichier.
+  for (const ecran of [ecranVente, ecranJournal]) {
+    assert.match(ecran, /texte: 'Facture A4'/);
+    assert.match(ecran, /texte: 'Facture PDF'/);
+    const a4 = ecran.slice(ecran.indexOf("texte: 'Facture A4'"), ecran.indexOf("texte: 'Facture PDF'"));
+    assert.match(a4, /ticket\.factureImprimer/);
+    assert.ok(!a4.includes('ticket.facturePdf'), 'Facture A4 ne doit plus ecrire un fichier');
+  }
+});
+
+test('ouvrir une table ne fait plus disparaitre la commande deja saisie', () => {
+  const fsx = require('node:fs');
+  const px = require('node:path');
+  const ecran = fsx.readFileSync(px.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
+
+  // On releve le panier libre avant de charger la note.
+  assert.match(ecran, /const enAttente = this\.noteActive\s*\?\s*\[\]\s*:\s*this\.panier\.filter/);
+  assert.match(ecran, /Les reporter sur /);
+  assert.match(ecran, /'Reporter sur la note'/);
+  assert.match(ecran, /window\.caisse\.notes\.ajouterLigne\(\{\s*id: note\.id,/);
+
+  // Et le panier n est remplace qu apres le report.
+  const corps = ecran.slice(ecran.indexOf('async ouvrirNote(id)'), ecran.indexOf('  quitterNote({ silencieux'));
+  assert.ok(
+    corps.indexOf('enAttente.length > 0') < corps.indexOf('this.chargerPanierDepuisNote()'),
+    'le report doit avoir lieu avant que le panier ne soit ecrase'
+  );
+});

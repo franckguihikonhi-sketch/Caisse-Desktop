@@ -294,12 +294,47 @@ const Vente = {
   },
 
   async ouvrirNote(id) {
+    /* Une commande tapee hors note ne vit qu'en memoire. Ouvrir une table
+       remplacait le panier par celui de la note : tout ce qui venait d'etre
+       saisi disparaissait, sans un mot. On le propose donc au report. Une
+       note deja active, elle, est deja enregistree en base : rien a sauver. */
+    const enAttente = this.noteActive
+      ? []
+      : this.panier.filter((l) => !l.ligneNoteId && l.quantite > 0);
+
+    let note;
     try {
-      this.noteActive = await appeler(window.caisse.notes.lire({ id }));
+      note = await appeler(window.caisse.notes.lire({ id }));
     } catch (erreur) {
       return annoncer(erreur.message, 'erreur');
     }
+    this.noteActive = note;
     this.clientCredit = null;
+
+    if (enAttente.length > 0) {
+      const reporter = await confirmer(
+        'Commande en cours',
+        enAttente.length + ' ligne(s) ont ete saisies hors note. Les reporter sur '
+          + note.libelle + ' ? Sinon elles seront abandonnees.',
+        'Reporter sur la note'
+      );
+      if (reporter) {
+        for (const ligne of enAttente) {
+          try {
+            this.noteActive = await appeler(window.caisse.notes.ajouterLigne({
+              id: note.id,
+              reference: ligne.reference,
+              quantite: ligne.quantite,
+              uniteVente: ligne.uniteVente,
+            }));
+          } catch (erreur) {
+            annoncer(ligne.designation + ' : ' + erreur.message, 'erreur');
+          }
+        }
+        await this.chargerNotes();
+      }
+    }
+
     this.chargerPanierDepuisNote();
     this.afficherBandeauNotes();
     $('#champ-recherche').focus();
@@ -1241,8 +1276,21 @@ const Vente = {
             },
           },
         }),
+        /* « Facture A4 » imprime. Le PDF reste disponible a cote, pour
+           envoyer la facture par message plutot que sur papier. */
         creer('button', {
           classe: 'bouton discret', texte: 'Facture A4',
+          sur: {
+            click: async (e) => {
+              e.target.disabled = true;
+              try { await appeler(window.caisse.ticket.factureImprimer({ id: vente.id })); }
+              catch (erreur) { e.target.textContent = erreur.message; }
+              finally { e.target.disabled = false; }
+            },
+          },
+        }),
+        creer('button', {
+          classe: 'bouton discret', texte: 'Facture PDF',
           sur: {
             click: async (e) => {
               e.target.disabled = true;

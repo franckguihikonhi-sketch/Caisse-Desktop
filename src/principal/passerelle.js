@@ -171,6 +171,7 @@ contextBridge.exposeInMainWorld('caisse', {
     imprimer: appeler('ticket:imprimer'),
     test: appeler('ticket:test'),
     pdf: appeler('ticket:pdf'),
+    factureImprimer: appeler('ticket:factureImprimer'),
     facturePdf: appeler('ticket:facturePdf'),
   },
   etiquettes: {

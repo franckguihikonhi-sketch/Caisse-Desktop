@@ -240,6 +240,14 @@ function canauxImpression() {
     return chemin;
   }, P.VENTE_LIRE);
 
+  // Un clic sur « Facture A4 » doit sortir la facture, pas un fichier a
+  // retrouver dans Documents.
+  repondre('ticket:factureImprimer', async ({ id }) => {
+    const vente = ventes.lire(bd, id);
+    if (!vente) throw new Error('Vente introuvable.');
+    return impression.imprimerFactureVente(vente, boutique(bd));
+  }, P.VENTE_LIRE);
+
   repondre('ticket:facturePdf', async ({ id }) => {
     const vente = ventes.lire(bd, id);
     if (!vente) throw new Error('Vente introuvable.');

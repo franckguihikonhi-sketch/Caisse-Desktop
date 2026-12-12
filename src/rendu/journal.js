@@ -394,6 +394,17 @@ const Journal = {
             sur: {
               click: async (e) => {
                 e.target.disabled = true;
+                try { await appeler(window.caisse.ticket.factureImprimer({ id })); }
+                catch (erreur) { e.target.textContent = erreur.message; }
+                finally { e.target.disabled = false; }
+              },
+            },
+          }),
+          creer('button', {
+            classe: 'bouton discret', texte: 'Facture PDF',
+            sur: {
+              click: async (e) => {
+                e.target.disabled = true;
                 try { await appeler(window.caisse.ticket.facturePdf({ id })); }
                 catch (erreur) { e.target.textContent = erreur.message; }
                 finally { e.target.disabled = false; }

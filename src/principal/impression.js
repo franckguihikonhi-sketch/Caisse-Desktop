@@ -253,6 +253,30 @@ function pageFactureVente(vente, boutique) {
     '</body></html>';
 }
 
+/**
+ * Imprime la facture A4 sur l'imprimante par defaut, sans boite de dialogue.
+ * Si l'impression silencieuse echoue (aucune imprimante par defaut, pilote
+ * recalcitrant), on retombe sur la fenetre de choix plutot que de ne rien
+ * imprimer du tout.
+ */
+async function imprimerFactureVente(vente, boutique) {
+  const { fenetre, liberer } = await fenetreSurPage(pageFactureVente(vente, boutique));
+  const options = {
+    printBackground: true,
+    pageSize: 'A4',
+    margins: { marginType: 'default' },
+  };
+  try {
+    try {
+      return await envoyer(fenetre, { ...options, silent: true });
+    } catch (_erreur) {
+      return await envoyer(fenetre, { ...options, silent: false });
+    }
+  } finally {
+    liberer();
+  }
+}
+
 async function exporterFactureVentePdf(vente, boutique, dossier) {
   const { fenetre, liberer } = await fenetreSurPage(pageFactureVente(vente, boutique));
   try {
@@ -333,6 +357,7 @@ module.exports = {
   imprimerLignes,
   pageImage,
   exporterPdf,
+  imprimerFactureVente,
   exporterFactureVentePdf,
   imprimerEtiquettes,
   exporterEtiquettesPdf,
