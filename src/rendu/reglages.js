@@ -39,7 +39,7 @@ const Reglages = {
       'impression.largeur_mm': '58',
       'impression.taille_police': '12',
       'impression.mode': 'texte',
-      'impression.silencieuse': 'non',
+      'impression.silencieuse': 'oui',
     };
     for (const champ of formulaire.querySelectorAll('[name]')) {
       champ.value = App.parametres[champ.name] ?? defauts[champ.name] ?? '';

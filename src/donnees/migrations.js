@@ -751,6 +751,21 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 22,
+    intitule: 'Impression directe sur l imprimante par defaut',
+    appliquer(base) {
+      // Les bases deja en service portent encore l'ancien reglage, qui ouvrait
+      // une boite de dialogue a chaque ticket. Une caisse n'a pas le temps de
+      // confirmer une impression devant le client : on bascule en direct. Le
+      // reglage reste modifiable dans Reglages > Impression.
+      base.prepare("UPDATE parametres SET valeur = 'oui' WHERE cle = 'impression.silencieuse'").run();
+      base.prepare(
+        "INSERT INTO parametres (cle, valeur) SELECT 'impression.silencieuse', 'oui' " +
+        "WHERE NOT EXISTS (SELECT 1 FROM parametres WHERE cle = 'impression.silencieuse')"
+      ).run();
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

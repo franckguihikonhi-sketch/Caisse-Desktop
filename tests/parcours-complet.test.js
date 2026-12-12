@@ -305,8 +305,9 @@ test('la facture A4 part a l imprimante, et le PDF reste a cote', () => {
 
   // Impression silencieuse, avec repli sur la boite de dialogue.
   assert.match(impression, /async function imprimerFactureVente\(vente, boutique\)/);
-  assert.match(impression, /envoyer\(fenetre, \{ \.\.\.options, silent: true \}\)/);
-  assert.match(impression, /envoyer\(fenetre, \{ \.\.\.options, silent: false \}\)/);
+  assert.match(impression, /envoyerAvecSecours\(fenetre, \{ \.\.\.options, silent: true \}, 'A4'\)/);
+  const secours = impression.slice(impression.indexOf('async function envoyerAvecSecours'));
+  assert.match(secours, /if \(options\.silent\) \{[\s\S]*silent: false[\s\S]*\}/);
 
   // Canal et passerelle.
   assert.match(principalJs, /repondre\('ticket:factureImprimer'/);

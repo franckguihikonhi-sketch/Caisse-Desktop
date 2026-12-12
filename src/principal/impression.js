@@ -80,15 +80,29 @@ function envoyer(fenetre, options) {
 }
 
 /**
- * Certains pilotes Windows refusent un format sur mesure et rendent alors une
- * page vide. On reessaie sans format plutot que de laisser le ticket blanc.
+ * Imprime en insistant, du plus direct au plus sur.
+ *
+ * 1. tel que demande, avec le format de papier ;
+ * 2. sans le format : certains pilotes Windows refusent un format sur mesure
+ *    et rendent une page vide ;
+ * 3. si l'on visait l'imprimante par defaut et que rien n'est sorti, la boite
+ *    de dialogue s'ouvre — mieux vaut un clic de plus qu'une imprimante muette
+ *    avec un client qui attend son ticket.
  */
 async function envoyerAvecSecours(fenetre, options, pageSize) {
-  try {
-    return await envoyer(fenetre, { ...options, pageSize });
-  } catch (_erreur) {
-    return envoyer(fenetre, options);
+  const essais = [{ ...options, pageSize }, { ...options }];
+  if (options.silent) {
+    essais.push({ ...options, pageSize, silent: false }, { ...options, silent: false });
   }
+  let dernierEchec;
+  for (const essai of essais) {
+    try {
+      return await envoyer(fenetre, essai);
+    } catch (erreur) {
+      dernierEchec = erreur;
+    }
+  }
+  throw dernierEchec;
 }
 
 /** Rend le ticket en image nette, pour les pilotes qui n'impriment pas le texte. */
@@ -263,15 +277,10 @@ async function imprimerFactureVente(vente, boutique) {
   const { fenetre, liberer } = await fenetreSurPage(pageFactureVente(vente, boutique));
   const options = {
     printBackground: true,
-    pageSize: 'A4',
     margins: { marginType: 'default' },
   };
   try {
-    try {
-      return await envoyer(fenetre, { ...options, silent: true });
-    } catch (_erreur) {
-      return await envoyer(fenetre, { ...options, silent: false });
-    }
+    return await envoyerAvecSecours(fenetre, { ...options, silent: true }, 'A4');
   } finally {
     liberer();
   }

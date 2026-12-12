@@ -25,7 +25,7 @@ const PARAMETRES_PAR_DEFAUT = {
   'impression.largeur_mm': '58',
   'impression.taille_police': '12',
   'impression.mode': 'texte',
-  'impression.silencieuse': 'non',
+  'impression.silencieuse': 'oui',
   // Verrouillage automatique de la session apres inactivite, en minutes (0 = jamais).
   'securite.verrouillage_minutes': '10',
   // Numero d'ordre du prochain code-barres d'usage interne a attribuer.

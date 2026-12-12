@@ -38,7 +38,9 @@ function normaliser(parametres = {}) {
   return {
     largeurMm: LARGEURS_MM.includes(largeurBrute) ? largeurBrute : LARGEUR_DEFAUT_MM,
     mode: MODES.includes(modeBrut) ? modeBrut : MODE_DEFAUT,
-    silencieuse: String(parametres['impression.silencieuse'] ?? 'non') === 'oui',
+    // Par defaut on imprime directement sur l'imprimante par defaut : une
+    // caisse n'a pas le temps de confirmer une boite de dialogue a chaque client.
+    silencieuse: String(parametres['impression.silencieuse'] ?? 'oui') !== 'non',
     taillePolice: nombreDansIntervalle(
       parametres['impression.taille_police'], TAILLE_MIN, TAILLE_MAX, TAILLE_DEFAUT
     ),

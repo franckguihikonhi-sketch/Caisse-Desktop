@@ -12,8 +12,13 @@ test('les reglages par defaut visent un rouleau 58 mm en mode texte', () => {
   const r = reglages.normaliser();
   assert.equal(r.largeurMm, 58);
   assert.equal(r.mode, 'texte');
-  assert.equal(r.silencieuse, false);
+  // Une caisse imprime sans confirmer : direct sur l imprimante par defaut.
+  assert.equal(r.silencieuse, true);
   assert.equal(r.taillePolice, 12);
+});
+
+test('on peut toujours redemander la boite d impression', () => {
+  assert.equal(reglages.normaliser({ 'impression.silencieuse': 'non' }).silencieuse, false);
 });
 
 test('une largeur ou un mode fantaisiste retombe sur une valeur sure', () => {
@@ -74,4 +79,20 @@ test('une base neuve contient les reglages d impression', () => {
   assert.equal(parametres['impression.mode'], 'texte');
   assert.equal(reglages.normaliser(parametres).taillePolice, 12);
   bd.close();
+});
+
+test('une base deja en service bascule en impression directe', () => {
+  const { ouvrir } = require('../src/donnees/base');
+  const base = ouvrir(':memory:');
+  // On remet l ancien reglage, celui des installations existantes.
+  base.prepare("UPDATE parametres SET valeur = 'non' WHERE cle = 'impression.silencieuse'").run();
+  base.pragma('user_version = 21');
+
+  const { migrer } = require('../src/donnees/migrations');
+  migrer(base);
+
+  const valeur = base.prepare("SELECT valeur FROM parametres WHERE cle = 'impression.silencieuse'").get();
+  assert.equal(valeur.valeur, 'oui');
+  assert.equal(reglages.normaliser({ 'impression.silencieuse': valeur.valeur }).silencieuse, true);
+  base.close();
 });
