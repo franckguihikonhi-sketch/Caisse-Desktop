@@ -195,7 +195,8 @@ test('un plat sans suivi de stock n est jamais annonce en rupture', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'stock.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'stock.js'), 'utf8')
+    .replace(/\r\n/g, '\n');
   // On n execute que les fonctions de classement : le reste du fichier parle au DOM.
   const tranche = source.slice(source.indexOf('  statut(article)'), source.indexOf('  afficher()'));
   const contexte = vm.createContext({});

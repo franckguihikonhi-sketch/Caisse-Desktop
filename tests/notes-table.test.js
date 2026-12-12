@@ -223,7 +223,8 @@ test('en boutique, un ticket se met en attente puis se rappelle entier', async (
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8')
+    .replace(/\r\n/g, '\n');
   const tranche = (debut, fin) => source.slice(source.indexOf(debut), source.indexOf(fin));
   const code = tranche('  modeRestaurant()', '  async chargerNotes()')
     + tranche('  /** Les lignes libres du panier', '  async ouvrirNote(id)')

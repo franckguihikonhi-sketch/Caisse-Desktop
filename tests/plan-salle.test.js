@@ -151,11 +151,12 @@ test('la commande tapee au comptoir se pose sur la table choisie', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8')
+    .replace(/\r\n/g, '\n');
   const tranche = (debut, fin) => source.slice(source.indexOf(debut), source.indexOf(fin));
   const code = tranche('  modeRestaurant()', '  async chargerNotes()')
     + tranche('  /** Les lignes libres du panier', '  async nouvelleNote()')
-    + tranche('  /**\n   * Ouvre une table dont le nom est deja connu', '  /** Demande un nom de table');
+    + tranche('  async ouvrirTable(libelle) {', '  /** Demande un nom de table');
 
   const notes = new Map();
   let suivant = 1;
