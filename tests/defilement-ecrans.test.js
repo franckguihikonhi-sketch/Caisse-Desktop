@@ -170,7 +170,10 @@ test('le stock affiche un seul vocabulaire par ligne', () => {
   // « 50 pieces » face a « 10 plats » sur la meme ligne : le libelle calcule
   // ailleurs ne doit plus court-circuiter le formatage local.
   assert.ok(!ecran.includes('article.stockLibelle ?? formaterStock(article.stock, article) }),'));
-  assert.match(ecran, /classe: 'nombre montant stock-restant', texte: formaterStock\(article\.stock, article\)/);
+  assert.match(
+    ecran.replace(/\s+/g, ' '),
+    /classe: 'nombre montant stock-restant', texte: article\.suiviStock === false \? 'non suivi' : formaterStock\(article\.stock, article\)/
+  );
   assert.match(ecran, /estRestaurant\(\) \? 'Unites en stock' : 'Pieces en stock'/);
 });
 
@@ -186,4 +189,37 @@ test('les colonnes chiffrees du stock ne se coupent pas sur la pastille d etat',
   assert.ok(css.includes('.table-stock td.stock-restant, .table-stock td.seuil-stock, '
     + '.table-stock th:nth-child(4), .table-stock th:nth-child(5) { white-space: nowrap; }'));
   assert.ok(css.includes('.stock-tableau table { min-width: 980px; }'));
+});
+
+test('un plat sans suivi de stock n est jamais annonce en rupture', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'stock.js'), 'utf8');
+  // On n execute que les fonctions de classement : le reste du fichier parle au DOM.
+  const tranche = source.slice(source.indexOf('  statut(article)'), source.indexOf('  afficher()'));
+  const contexte = vm.createContext({});
+  vm.runInContext(
+    'globalThis.Stock = { recherche: "", filtre: "tous", articles: [],\n' + tranche + '\n};',
+    contexte
+  );
+  const Stock = contexte.Stock;
+  Stock.articles = [
+    { reference: 'POULET', designation: 'Poulet braise', stock: 0, seuilAlerte: 0, suiviStock: false },
+    { reference: 'FLAG', designation: 'Flag', stock: 0, seuilAlerte: 5, suiviStock: true },
+    { reference: 'COCA', designation: 'Coca', stock: 3, seuilAlerte: 5, suiviStock: true },
+    { reference: 'EAU', designation: 'Eau', stock: 40, seuilAlerte: 5, suiviStock: true },
+  ];
+
+  assert.equal(Stock.statut(Stock.articles[0]), 'nonSuivi');
+  assert.equal(Stock.libelleStatut('nonSuivi'), 'Sans stock');
+  assert.equal(Stock.statut(Stock.articles[1]), 'rupture');
+  assert.equal(Stock.statut(Stock.articles[2]), 'alerte');
+  assert.equal(Stock.statut(Stock.articles[3]), 'ok');
+
+  // Le plat ne doit plus gonfler le compteur de ruptures.
+  Stock.filtre = 'rupture';
+  assert.deepEqual(Stock.articlesFiltres().map((a) => a.reference), ['FLAG']);
+  Stock.filtre = 'nonSuivi';
+  assert.deepEqual(Stock.articlesFiltres().map((a) => a.reference), ['POULET']);
 });

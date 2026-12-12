@@ -310,7 +310,11 @@ test('fournisseur et achat : stock entre, dette suivie, retour possible', async 
 
 test('inventaire, tableau de bord, benefices et journal d audit repondent', async () => {
   const feuille = await reussir('inventaires:preparer');
-  assert.ok(feuille.length >= 2);
+  assert.ok(feuille.length >= 1);
+  // Un plat prepare a la commande n'a pas de stock a compter : il n'entre pas
+  // dans la feuille d'inventaire.
+  assert.ok(!feuille.some((ligne) => ligne.reference === 'KED'));
+  assert.ok(feuille.some((ligne) => ligne.reference === 'BIE33'));
   const enregistre = await reussir('inventaires:enregistrer', {
     lignes: [{ articleId: feuille[0].articleId, stockCompte: feuille[0].stockTheorique }],
     note: 'Comptage du soir',

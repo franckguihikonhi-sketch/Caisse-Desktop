@@ -31,7 +31,9 @@ function numeroSuivant(base, date = jour()) {
 }
 
 function preparer(base) {
-  return articles.lister(base).map((article) => ({
+  // Les articles sans suivi de stock (plats prepares a la commande) n'ont rien
+  // a faire dans un comptage physique.
+  return articles.lister(base).filter((article) => article.suiviStock !== false).map((article) => ({
     articleId: article.id,
     reference: article.reference,
     designation: article.designation,

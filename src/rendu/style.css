@@ -799,6 +799,8 @@ input:focus, select:focus {
 .badge-stock.ok { background: rgba(18,165,148,0.14); color: #9ff4ea; border: 1px solid rgba(18,165,148,0.35); }
 .badge-stock.alerte { background: rgba(245,165,36,0.14); color: #ffd79a; border: 1px solid rgba(245,165,36,0.45); }
 .badge-stock.rupture { background: rgba(229,72,77,0.14); color: #ffb4b6; border: 1px solid rgba(229,72,77,0.45); }
+/* Plat prepare a la commande : ni vert, ni rouge, simplement hors stock. */
+.badge-stock.nonSuivi { background: rgba(255,255,255,0.06); color: var(--texte-doux); border: 1px solid var(--bord); }
 .jauge-stock {
   width: 132px;
   height: 7px;
@@ -817,6 +819,7 @@ input:focus, select:focus {
 .jauge-stock.moyen span { width: 66%; background: linear-gradient(90deg, #ffd166, #17c3b2); }
 .jauge-stock.alerte span { width: 35%; background: linear-gradient(90deg, #f5a524, #ffd166); }
 .jauge-stock.rupture span { width: 7%; background: var(--alerte); }
+.jauge-stock.non-suivi span { width: 0; }
 .liste-mouvements-stock {
   display: flex;
   flex-direction: column;

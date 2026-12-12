@@ -124,18 +124,25 @@ const Stock = {
     }
   },
 
+  /* Un plat se prepare a la commande : on ne lui tient pas de stock. Le
+     compter comme une bouteille le laissait eternellement « Rupture », et
+     gonflait le compteur de ruptures de toute la carte du maquis. */
   statut(article) {
+    if (article.suiviStock === false) return 'nonSuivi';
     if (article.stock <= 0) return 'rupture';
     if (article.seuilAlerte > 0 && article.stock <= article.seuilAlerte) return 'alerte';
     return 'ok';
   },
 
   libelleStatut(statut) {
-    return { ok: 'Stock OK', alerte: 'Stock bas', rupture: 'Rupture' }[statut] ?? statut;
+    return {
+      ok: 'Stock OK', alerte: 'Stock bas', rupture: 'Rupture', nonSuivi: 'Sans stock',
+    }[statut] ?? statut;
   },
 
   niveauStock(article) {
     const statut = this.statut(article);
+    if (statut === 'nonSuivi') return 'non-suivi';
     if (statut === 'rupture') return 'rupture';
     if (statut === 'alerte') return 'alerte';
     if (article.seuilAlerte > 0 && article.stock <= article.seuilAlerte * 2) return 'moyen';
@@ -158,13 +165,16 @@ const Stock = {
     const zone = $('#contenu-stock');
     vider(zone);
 
-    const totalArticles = this.articles.length;
+    const suivis = this.articles.filter((a) => a.suiviStock !== false);
+    const totalArticles = suivis.length;
+    const sansSuivi = this.articles.length - totalArticles;
     const ruptures = this.articles.filter((a) => this.statut(a) === 'rupture').length;
     const alertes = this.articles.filter((a) => this.statut(a) === 'alerte').length;
-    const pieces = this.articles.reduce((s, a) => s + a.stock, 0);
+    const pieces = suivis.reduce((s, a) => s + a.stock, 0);
 
     zone.append(creer('div', { classe: 'stock-resume' }, [
-      this.carte('Articles suivis', String(totalArticles), 'catalogue actif', ''),
+      this.carte('Articles suivis', String(totalArticles),
+        sansSuivi > 0 ? sansSuivi + ' sans suivi de stock' : 'catalogue actif', ''),
       // Le total melange des plats et des bouteilles : on ne lui donne pas le
       // nom de l un des deux.
       this.carte(estRestaurant() ? 'Unites en stock' : 'Pieces en stock', String(pieces),
@@ -183,7 +193,9 @@ const Stock = {
       sur: { input: (e) => { this.recherche = e.target.value; this.rafraichirTableStock(); } },
     });
     const filtres = creer('div', { classe: 'filtres-stock' });
-    for (const [cle, libelle] of [['tous', 'Tous'], ['ok', 'OK'], ['alerte', 'Alertes'], ['rupture', 'Ruptures']]) {
+    const onglets = [['tous', 'Tous'], ['ok', 'OK'], ['alerte', 'Alertes'], ['rupture', 'Ruptures']];
+    if (this.articles.some((a) => a.suiviStock === false)) onglets.push(['nonSuivi', 'Sans stock']);
+    for (const [cle, libelle] of onglets) {
       filtres.append(creer('button', {
         classe: 'bouton discret' + (this.filtre === cle ? ' actif' : ''),
         texte: libelle,
@@ -249,7 +261,10 @@ const Stock = {
         // Le libelle calcule cote serveur disait « 50 pieces » pendant que la
         // colonne Seuil disait « 10 plats » : deux vocabulaires sur la meme
         // ligne. On formate les deux ici, avec la meme regle.
-        creer('td', { classe: 'nombre montant stock-restant', texte: formaterStock(article.stock, article) }),
+        creer('td', {
+          classe: 'nombre montant stock-restant',
+          texte: article.suiviStock === false ? 'non suivi' : formaterStock(article.stock, article),
+        }),
         creer('td', { classe: 'nombre seuil-stock', texte: article.seuilAlerte > 0 ? formaterStock(article.seuilAlerte, article) : '-' }),
         creer('td', {}, [
           creer('span', { classe: 'badge-stock ' + statut, texte: this.libelleStatut(statut) }),
