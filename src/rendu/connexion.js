@@ -21,6 +21,31 @@ const Connexion = {
       this.portraits = [];
     }
     this.afficher();
+    this.afficherBaseOuverte();
+  },
+
+  /* Quand le mot de passe est refuse, la premiere question est souvent
+     « sur quelle base suis-je ? ». On y repond sans rien demander, et on
+     rappelle par ou en changer. */
+  async afficherBaseOuverte() {
+    const ligne = $('#base-connexion');
+    if (!ligne) return;
+    try {
+      const base = await appeler(window.caisse.base.infos());
+      vider(ligne);
+      ligne.append(
+        creer('span', {}, [
+          document.createTextNode('Base ouverte : '),
+          creer('b', { texte: base.fichier }),
+        ]),
+        creer('span', {
+          texte: 'Mauvaise base ? Menu Fichier > Ouvrir une base (Ctrl+O), sans etre connecte.',
+        })
+      );
+      ligne.hidden = false;
+    } catch (_probleme) {
+      ligne.hidden = true;
+    }
   },
 
   /** Le dessin du portrait, ou les initiales si le modele est inconnu. */

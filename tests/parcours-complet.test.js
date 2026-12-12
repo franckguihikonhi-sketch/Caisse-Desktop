@@ -340,3 +340,32 @@ test('ouvrir une table ne fait plus disparaitre la commande deja saisie', () => 
     'le report doit avoir lieu avant que le panier ne soit ecrase'
   );
 });
+
+test('on peut changer de base sans etre connecte, et on voit laquelle est ouverte', () => {
+  const fsx = require('node:fs');
+  const px = require('node:path');
+  const racine = px.join(__dirname, '..');
+  const lireF = (...bouts) => fsx.readFileSync(px.join(racine, ...bouts), 'utf8').replace(/\s+/g, ' ');
+
+  const principalJs = lireF('src', 'principal', 'principal.js');
+  const connexionJs = lireF('src', 'rendu', 'connexion.js');
+  const page = lireF('src', 'rendu', 'index.html');
+
+  // Plus de cul-de-sac : sans session, choisir un fichier de base reste permis.
+  assert.ok(
+    !principalJs.includes('Connectez-vous avant de changer de base'),
+    'le refus enfermait l utilisateur dehors : ni connexion ni changement de base'
+  );
+  assert.match(principalJs, /function exigerDroitBase\(\) \{ if \(!session\.utilisateur\) return;/);
+  // Mais un compte connecte sans le droit reste refuse.
+  assert.match(principalJs, /exigerPermission\(session\.utilisateur, utilisateurs\.PERMISSIONS\.BASE_GERER\)/);
+
+  // L audit ne doit pas planter quand personne n est connecte.
+  assert.match(principalJs, /function tracerBase\(action, resume, details\) \{ if \(!bd \|\| !session\.utilisateur\) return;/);
+
+  // L ecran de connexion annonce la base ouverte.
+  assert.match(principalJs, /repondreIpc\('base:infos'.*\{ exigeSession: false \}\)/);
+  assert.match(page, /id="base-connexion"/);
+  assert.match(connexionJs, /async afficherBaseOuverte\(\)/);
+  assert.match(connexionJs, /Menu Fichier > Ouvrir une base \(Ctrl\+O\)/);
+});

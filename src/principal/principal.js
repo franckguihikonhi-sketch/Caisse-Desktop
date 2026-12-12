@@ -260,7 +260,9 @@ function canauxImpression() {
 
 function canauxBaseDeDonnees() {
   const P = utilisateurs.PERMISSIONS;
-  repondreIpc('base:infos', () => configurationBase.decrireBase(baseActive));
+  // Lisible avant connexion : le nom du fichier n'est pas un secret, et c'est
+  // le seul indice quand on se trompe de base au demarrage.
+  repondreIpc('base:infos', () => configurationBase.decrireBase(baseActive), { exigeSession: false });
 
   repondreIpc('base:testerReseau', async () => {
     const testDossier = configurationBase.testerDossierPartage(baseActive.dossier);
@@ -447,12 +449,25 @@ function cheminCatalogue() {
   return catalogueBases.cheminCatalogue(app);
 }
 
-/** Le compte connecte a-t-il le droit de manipuler les bases ? */
+/**
+ * Le compte connecte a-t-il le droit de manipuler les bases ?
+ *
+ * Tant que personne n'est connecte, choisir le fichier de base reste permis :
+ * c'est la seule sortie quand le logiciel demarre sur la mauvaise base. On
+ * etait sinon enferme dehors — impossible d'ouvrir sa base faute d'etre
+ * connecte, impossible de se connecter puisque la base ouverte n'etait pas la
+ * bonne. Designer un fichier ne donne acces a aucune donnee : la base choisie
+ * reclame ses propres identifiants au redemarrage.
+ */
 function exigerDroitBase() {
-  if (!session.utilisateur) {
-    throw new Error('Connectez-vous avant de changer de base.');
-  }
+  if (!session.utilisateur) return;
   utilisateurs.exigerPermission(session.utilisateur, utilisateurs.PERMISSIONS.BASE_GERER);
+}
+
+/** L'audit n'a de sens que sur une base ouverte, et avec quelqu'un derriere. */
+function tracerBase(action, resume, details) {
+  if (!bd || !session.utilisateur) return;
+  audit.enregistrer(bd, { utilisateur: session.utilisateur, action, entite: 'base', resume, details });
 }
 
 /**
@@ -506,13 +521,7 @@ async function actionNouvelleBase() {
   }
 
   creerBase(cible);
-  audit.enregistrer(bd, {
-    utilisateur: session.utilisateur,
-    action: 'creation',
-    entite: 'base',
-    resume: 'Creation d une nouvelle base : ' + cible,
-    details: { chemin: cible },
-  });
+  tracerBase('creation', 'Creation d une nouvelle base : ' + cible, { chemin: cible });
   basculerVersBase({ chemin: cible, nom: catalogueBases.nomParDefaut(cible) });
   return { annule: false, chemin: cible, redemarrageNecessaire: true };
 }
@@ -545,13 +554,7 @@ async function actionOuvrirBase() {
     throw new Error("Ce fichier n'est pas une base Ivoire-Gestion exploitable : " + erreur.message);
   }
 
-  audit.enregistrer(bd, {
-    utilisateur: session.utilisateur,
-    action: 'configuration',
-    entite: 'base',
-    resume: 'Ouverture d une autre base : ' + cible,
-    details: { chemin: cible },
-  });
+  tracerBase('configuration', 'Ouverture d une autre base : ' + cible, { chemin: cible });
   basculerVersBase({ chemin: cible, nom: catalogueBases.nomParDefaut(cible) });
   return { annule: false, chemin: cible, redemarrageNecessaire: true };
 }

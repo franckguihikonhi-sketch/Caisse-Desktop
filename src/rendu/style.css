@@ -5494,6 +5494,22 @@ body[data-activite="restaurant"] .code-barres { display: none; }
 
 /* --- Signature du concepteur ---------------------------------------------- */
 
+.base-connexion {
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+  word-break: break-word;
+}
+
+.base-connexion b { color: var(--texte); font-weight: 600; }
+.base-connexion span { display: block; margin-top: 3px; opacity: 0.8; }
+
 .signature-concepteur {
   margin: 16px 0 0;
   color: var(--texte-doux);
