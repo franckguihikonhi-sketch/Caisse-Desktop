@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title>Caisse</title>
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+  <title>Ivoire-Gestion</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,39 +17,69 @@
     <p class="message erreur" id="erreur-administrateur"></p>
     <label>Nom complet<input type="text" name="nom" required autocomplete="off"></label>
     <label>Identifiant<input type="text" name="identifiant" required autocomplete="off"></label>
-    <label>Mot de passe (6 caracteres minimum)
-      <input type="password" name="motDePasse" required minlength="6" autocomplete="new-password">
+    <label>Mot de passe (3 caracteres minimum)
+      <input type="password" name="motDePasse" required minlength="3" autocomplete="new-password">
     </label>
     <label>Confirmation<input type="password" name="confirmation" required autocomplete="new-password"></label>
     <button type="submit" class="bouton pleine-largeur">Creer le compte</button>
+    <p class="signature-concepteur">Concu et developpe par <b>Franck KONHI</b><span>Specialiste systeme de gestion, consultant SAGE</span></p>
   </form>
 </section>
 
 <!-- Connexion -->
 <section id="ecran-connexion" class="ecran">
-  <form class="carte-accueil" id="formulaire-connexion">
-    <h1 id="titre-connexion">Caisse</h1>
-    <p class="sous-titre">Identifiez-vous pour ouvrir la caisse.</p>
-    <p class="message erreur" id="erreur-connexion"></p>
-    <label>Identifiant<input type="text" name="identifiant" required autocomplete="username"></label>
-    <label>Mot de passe<input type="password" name="motDePasse" required autocomplete="current-password"></label>
-    <button type="submit" class="bouton pleine-largeur">Ouvrir la caisse</button>
-  </form>
+  <div class="accueil-connexion">
+    <h1 id="titre-connexion">Ivoire-Gestion</h1>
+    <p class="sous-titre" id="sous-titre-connexion">Choisissez votre compte, puis saisissez votre mot de passe.</p>
+
+    <!-- Portraits des comptes : on se reconnait avant de taper quoi que ce soit. -->
+    <div id="grille-comptes" class="grille-comptes" role="list"></div>
+
+    <form class="carte-accueil" id="formulaire-connexion">
+      <div id="compte-choisi" class="compte-choisi" hidden></div>
+      <p class="message erreur" id="erreur-connexion"></p>
+      <label id="champ-identifiant">Identifiant<input type="text" name="identifiant" required autocomplete="username"></label>
+      <label>Mot de passe<input type="password" name="motDePasse" required autocomplete="current-password"></label>
+      <button type="submit" class="bouton pleine-largeur">Ouvrir la caisse</button>
+      <button type="button" class="bouton discret pleine-largeur" id="bouton-changer-compte" hidden>Changer de compte</button>
+      <p class="base-connexion" id="base-connexion" hidden></p>
+      <p class="signature-concepteur">Concu et developpe par <b>Franck KONHI</b><span>Specialiste systeme de gestion, consultant SAGE</span></p>
+    </form>
+  </div>
 </section>
 
 <!-- Application -->
 <section id="ecran-application" class="ecran">
   <aside class="barre-laterale">
-    <div class="marque">Caisse<small id="nom-boutique"></small></div>
+    <div class="marque">Ivoire-Gestion<small id="nom-boutique"></small></div>
+    <button type="button" id="bouton-reduire-menu" class="bascule-menu" title="Reduire le menu"
+            aria-label="Reduire le menu" aria-expanded="true">
+      <svg class="icone-bascule" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" />
+      </svg>
+    </button>
     <nav class="navigation">
-      <button data-vue="vente" class="actif">Vente</button>
-      <button data-vue="articles">Articles</button>
-      <button data-vue="journal">Journal</button>
-      <button data-vue="reglages" data-admin>Reglages</button>
+      <button data-vue="tableauBord" data-permission="dashboard:lire" class="actif"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></svg><span class="libelle-menu">Tableau de bord</span></button>
+      <button data-vue="vente" data-permission="vente:encaisser"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /> <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /> <circle cx="18" cy="20" r="2" /> <circle cx="8" cy="20" r="2" /></svg><span class="libelle-menu">Vente</span></button>
+      <button data-vue="achats" data-permission="achats:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /> <path d="M15 18H9" /> <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /> <circle cx="17" cy="18" r="2" /> <circle cx="7" cy="18" r="2" /></svg><span class="libelle-menu">Achats</span></button>
+      <button data-vue="depenses" data-permission="achats:lire" data-restaurant="oui" hidden><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18" /> <path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" /> <path d="M5 7l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13" /> <path d="M10 12v5" /> <path d="M14 12v5" /></svg><span class="libelle-menu">Depenses</span></button>
+      <button data-vue="benefices" data-permission="rapports:benefices"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></svg><span class="libelle-menu">Benefices</span></button>
+      <button data-vue="clotures" data-permission="rapports:benefices"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /> <path d="M8 2v4" /> <path d="M16 2v4" /> <path d="m9 16 2 2 4-4" /></svg><span class="libelle-menu">Cloture</span></button>
+      <button data-vue="audit" data-permission="audit:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg><span class="libelle-menu">Audit</span></button>
+      <button data-vue="stock" data-permission="stock:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></svg><span class="libelle-menu">Stock</span></button>
+      <button data-vue="articles" data-permission="articles:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z" /> <path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193" /> <circle cx="10.5" cy="6.5" r=".5" fill="currentColor" /></svg><span class="libelle-menu">Articles</span></button>
+      <button data-vue="clients" data-permission="clients:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></svg><span class="libelle-menu">Clients & credits</span></button>
+      <button data-vue="fournisseurs" data-permission="fournisseurs:lire"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h.01" /> <path d="M16 16h.01" /> <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z" /> <path d="M8 16h.01" /></svg><span class="libelle-menu">Fournisseurs</span></button>
+      <button data-vue="journal" data-permission="caisse:journal"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" /> <line x1="8" x2="16" y1="6" y2="6" /> <line x1="16" x2="16" y1="14" y2="18" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" /></svg><span class="libelle-menu">Caisse</span></button>
+      <button data-vue="utilisateurs" data-permission="utilisateurs:gerer"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg><span class="libelle-menu">Utilisateurs</span></button>
+      <button data-vue="fichier" data-permission="base:gerer"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" /></svg><span class="libelle-menu">Fichier</span></button>
+      <button data-vue="reglages" data-permission-any="parametres:gerer,utilisateurs:gerer,base:gerer,rapports:exports"><svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></svg><span class="libelle-menu">Reglages</span></button>
     </nav>
     <div class="pied-laterale">
       <div class="nom" id="nom-utilisateur"></div>
       <div class="role" id="role-utilisateur"></div>
+      <button class="bouton discret" id="bouton-changer-mot-de-passe" type="button">Changer mot de passe</button>
       <button class="bouton discret" id="bouton-deconnexion">Fermer la session</button>
     </div>
   </aside>
@@ -57,20 +87,46 @@
   <div class="zone">
     <header class="entete-zone">
       <h2 id="titre-vue">Vente</h2>
+      <div id="plan-salle-entete" class="plan-entete" hidden></div>
       <div id="actions-vue"></div>
     </header>
 
+    <!-- Tableau de bord -->
+    <div id="vue-tableauBord" class="vue actif">
+      <div class="tableau-bord" id="contenu-tableau-bord"></div>
+    </div>
+
     <!-- Vente -->
-    <div id="vue-vente" class="vue actif">
+    <div id="vue-vente" class="vue">
       <div class="colonne-catalogue">
+        <div class="pos-entete-colonne pos-entete-catalogue">
+          <div>
+            <span class="libelle-doux">Poste de caisse</span>
+            <h3>Scanner / rechercher</h3>
+          </div>
+          <span class="pos-statut" id="statut-caisse-vente">Caisse</span>
+        </div>
         <div class="recherche">
-          <input type="search" id="champ-recherche" placeholder="Scannez un article, ou cherchez par nom, reference ou code-barres"
+          <input type="search" id="champ-recherche" placeholder="Scanner un code-barres ou taper une reference"
                  autocomplete="off" spellcheck="false">
         </div>
+        <div class="familles-vente" id="familles-vente" hidden></div>
         <div class="resultats" id="resultats-articles"></div>
       </div>
 
       <div class="colonne-panier">
+        <div class="pos-entete-colonne pos-entete-panier">
+          <div>
+            <span class="libelle-doux">Ticket client</span>
+            <h3>Panier en cours</h3>
+          </div>
+          <div class="pos-afficheur-total">
+            <span>Total a payer</span>
+            <strong id="afficheur-total-vente">0 F</strong>
+          </div>
+          <span class="pos-badge" id="compteur-panier">0 article</span>
+        </div>
+        <div class="bandeau-notes" id="bandeau-notes" hidden></div>
         <div class="annonce" id="annonce" role="status" aria-live="polite"></div>
         <div class="lignes-panier" id="lignes-panier"></div>
         <div class="totaux">
@@ -80,12 +136,21 @@
             <span><input type="number" id="remise-globale" class="champ-compact" min="0" max="100" step="1" value="0"> %</span>
           </div>
           <div class="ligne"><span>Dont TVA</span><span class="montant" id="total-tva">0 F</span></div>
-          <div class="ligne total"><span>Total</span><span class="montant" id="total-ttc">0 F</span></div>
+          <div class="ligne total"><span class="montant" id="total-ttc">0 F</span></div>
 
           <div class="modes" id="modes-paiement">
             <button data-mode="especes" class="actif">Especes</button>
             <button data-mode="mobile">Mobile money</button>
             <button data-mode="carte">Carte</button>
+            <button data-mode="credit">Credit client</button>
+          </div>
+
+          <div class="client-credit" id="bloc-client-credit" hidden>
+            <div>
+              <span class="libelle-doux">Client</span>
+              <strong id="client-credit-nom">Aucun client choisi</strong>
+            </div>
+            <button class="bouton discret" id="bouton-choisir-client" type="button">Choisir</button>
           </div>
 
           <div class="encaissement" id="zone-especes">
@@ -98,6 +163,88 @@
       </div>
     </div>
 
+    <!-- Achats -->
+    <div id="vue-achats" class="vue">
+      <div class="achats-page">
+        <div class="panneau achats-entete">
+          <div>
+            <span class="libelle-doux" id="sur-titre-achats">Reception marchandise</span>
+            <h3 id="titre-ecran-achats">Achats fournisseurs lies au stock</h3>
+            <p class="aide" id="aide-achats"><span data-mot="pieces-maj">Pieces</span> ou cartons : chaque achat valide les ajoute automatiquement au stock et cree la dette fournisseur correspondante.</p>
+            <div class="actions-dans-panneau" id="actions-achats"></div>
+          </div>
+          <div class="resume-achats" id="resume-achats"></div>
+        </div>
+        <div class="panneau achats-historique">
+          <h3 id="titre-historique-achats">Historique des achats</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Numero</th><th>Date</th><th>Fournisseur</th><th>Document</th><th>Reglement</th>
+                <th class="nombre">Total</th><th class="nombre">Retours</th><th class="nombre">Dette</th><th>Statut</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="corps-achats"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Depenses de marche (mode restaurant) -->
+    <div id="vue-depenses" class="vue">
+      <div class="depenses-page">
+        <div class="panneau depenses-entete">
+          <div>
+            <span class="libelle-doux">Sorties de caisse</span>
+            <h3>Depenses de marche</h3>
+            <p class="aide">Le marche du matin n'entre pas en stock : c'est une charge. Indiquez le montant remis,
+               deux mots sur ce qui a ete achete, et la repartition se fait toute seule.</p>
+          </div>
+          <div class="periode-depenses" id="periode-depenses"></div>
+        </div>
+        <div class="cartes-depenses" id="ratio-matiere"></div>
+        <div class="panneau depenses-postes">
+          <h3>Repartition par poste</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Poste</th><th class="nombre">Fiches</th>
+                <th class="nombre">Depense</th><th>Part du total</th>
+              </tr>
+            </thead>
+            <tbody id="corps-postes-depense"></tbody>
+          </table>
+        </div>
+        <div class="panneau depenses-historique">
+          <h3>Fiches de marche</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Numero</th><th>Date</th><th>Achete</th><th>Qui</th>
+                <th>Ventilation</th><th class="nombre">Montant</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="corps-depenses"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cloture de periode -->
+    <div id="vue-clotures" class="vue">
+      <div class="clotures-page" id="contenu-clotures"></div>
+    </div>
+
+    <!-- Benefices -->
+    <div id="vue-benefices" class="vue">
+      <div class="benefices-page" id="contenu-benefices"></div>
+    </div>
+
+    <!-- Stock -->
+    <div id="vue-stock" class="vue">
+      <div class="stock-page" id="contenu-stock"></div>
+    </div>
+
     <!-- Articles -->
     <div id="vue-articles" class="vue">
       <div class="tableau-zone">
@@ -105,8 +252,8 @@
           <thead>
             <tr>
               <th class="choix"></th>
-              <th>Reference</th><th>Code-barres</th><th>Designation</th>
-              <th class="nombre">Prix</th><th class="nombre">TVA</th>
+              <th>Reference</th><th class="code-barres">Codes</th><th>Designation</th><th>Cond.</th>
+              <th class="nombre">Prix achat</th><th class="nombre">Prix <span data-mot="piece">piece</span></th><th class="nombre">Prix carton</th><th class="nombre">TVA</th>
               <th class="nombre">Stock</th><th class="nombre">Seuil</th><th></th>
             </tr>
           </thead>
@@ -115,15 +262,96 @@
       </div>
     </div>
 
-    <!-- Journal -->
+    <!-- Clients -->
+    <div id="vue-clients" class="vue">
+      <div class="clients-page">
+        <section class="clients-hero">
+          <div>
+            <span class="libelle-doux">Portefeuille client</span>
+            <h3>Clients et credits</h3>
+            <p class="aide">Suivez les debiteurs, les creances ouvertes et les reglements sans perdre la lisibilite des factures.</p>
+          </div>
+          <div class="clients-kpis" id="resume-clients"></div>
+        </section>
+
+        <div class="clients-grille gestion-tiers">
+          <div class="panneau clients-panneau clients-liste-panneau">
+            <div class="panneau-entete-tiers">
+              <div>
+                <span class="libelle-doux">Fichier client</span>
+                <h3>Clients</h3>
+              </div>
+              <span class="compteur-puce" id="compteur-clients">0 client</span>
+            </div>
+            <div class="outils-tiers">
+              <input type="search" id="recherche-clients" placeholder="Rechercher un client, code ou telephone" autocomplete="off">
+            </div>
+            <div class="table-scroll clients-table-scroll">
+              <table class="clients-table">
+                <thead><tr><th>Code</th><th>Nom</th><th>Telephone</th><th class="nombre">Solde</th><th></th></tr></thead>
+                <tbody id="corps-clients"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panneau clients-panneau creances-panneau">
+            <div class="panneau-entete-tiers">
+              <div>
+                <span class="libelle-doux">Factures ouvertes</span>
+                <h3>Creances clients</h3>
+              </div>
+              <span class="compteur-puce alerte" id="compteur-creances-clients">0 creance</span>
+            </div>
+            <div class="outils-tiers outils-creances">
+              <input type="search" id="recherche-creances-clients" placeholder="Rechercher numero, client ou libelle" autocomplete="off">
+              <select id="filtre-creances-clients">
+                <option value="toutes">Toutes les factures</option>
+                <option value="ouverte">Ouvertes</option>
+                <option value="partielle">Reglement partiel</option>
+              </select>
+            </div>
+            <div class="table-scroll clients-table-scroll">
+              <table class="creances-table">
+                <thead><tr><th>Numero</th><th>Client</th><th>Libelle</th><th class="nombre">Solde</th><th></th></tr></thead>
+                <tbody id="corps-creances-clients"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fournisseurs -->
+    <div id="vue-fournisseurs" class="vue">
+      <div class="gestion-tiers fournisseur-bloc-unique">
+        <div class="panneau panneau-fournisseurs-unique">
+          <section class="section-fournisseurs">
+            <h3>Fournisseurs</h3>
+            <table>
+              <thead><tr><th>Code</th><th>Nom</th><th>Telephone</th><th class="nombre">A payer</th><th></th></tr></thead>
+              <tbody id="corps-fournisseurs"></tbody>
+            </table>
+          </section>
+          <section class="section-fournisseurs">
+            <h3>Dettes fournisseurs</h3>
+            <table>
+              <thead><tr><th>Numero</th><th>Fournisseur</th><th>Libelle</th><th class="nombre">Solde</th><th></th></tr></thead>
+              <tbody id="corps-dettes-fournisseurs"></tbody>
+            </table>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- Caisse et journal -->
     <div id="vue-journal" class="vue">
       <div class="deux-colonnes">
         <div>
+          <div class="panneau" id="panneau-session-caisse"></div>
           <div class="panneau">
             <h3>Ventes de la journee</h3>
             <table>
               <thead>
-                <tr><th>Numero</th><th>Heure</th><th>Caissier</th><th class="nombre">Total</th><th></th></tr>
+                <tr><th>Numero</th><th>Heure</th><th>Caissier</th><th>Mode</th><th class="nombre">Total</th><th class="nombre">Retours</th><th></th></tr>
               </thead>
               <tbody id="corps-journal"></tbody>
             </table>
@@ -135,6 +363,39 @@
       </div>
     </div>
 
+    <!-- Audit -->
+    <div id="vue-audit" class="vue">
+      <div class="panneau">
+        <div class="entete-section">
+          <div>
+            <h3>Historique et audit</h3>
+            <p class="aide">Toutes les operations sensibles sont journalisees avec utilisateur, date, action et resume.</p>
+          </div>
+          <span class="pastille" id="audit-total">0 action</span>
+        </div>
+        <div class="ligne-formulaire">
+          <label>Recherche<input id="audit-recherche" type="search" placeholder="vente, article, utilisateur, motif..."></label>
+          <label>Action<select id="audit-action"><option value="">Toutes</option></select></label>
+          <label>Entite<select id="audit-entite"><option value="">Toutes</option></select></label>
+          <label>Limite<input id="audit-limite" type="number" min="20" max="1000" step="20" value="200"></label>
+        </div>
+        <table>
+          <thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Entite</th><th>Resume</th></tr></thead>
+          <tbody id="corps-audit"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Utilisateurs : comptes et droits d acces -->
+    <div id="vue-utilisateurs" class="vue">
+      <div id="contenu-utilisateurs"></div>
+    </div>
+
+    <!-- Fichier : gestion des bases de donnees -->
+    <div id="vue-fichier" class="vue">
+      <div id="contenu-fichier"></div>
+    </div>
+
     <!-- Reglages -->
     <div id="vue-reglages" class="vue">
       <div class="deux-colonnes">
@@ -142,25 +403,105 @@
           <form class="panneau" id="formulaire-boutique">
             <h3>Identite de la boutique</h3>
             <p class="message succes" id="message-boutique"></p>
+            <label>Type d'activite
+              <select name="activite.mode" id="choix-activite">
+                <option value="boutique">Boutique / commerce de revente</option>
+                <option value="restaurant">Restaurant, bar ou maquis</option>
+              </select>
+            </label>
+            <p class="aide" id="aide-activite"></p>
             <label>Nom<input type="text" name="boutique.nom" required></label>
             <label>Adresse<input type="text" name="boutique.adresse"></label>
             <label>Telephone<input type="text" name="boutique.telephone"></label>
             <label>Numero de compte contribuable<input type="text" name="boutique.numeroContribuable"></label>
+            <label>Familles servies au bar (separees par des virgules)
+              <input type="text" name="restaurant.familles_bar" placeholder="Bieres, Sucreries, Boissons">
+            </label>
+            <label>Tables de la salle
+              <input type="text" name="restaurant.tables" id="champ-tables-salle" placeholder="Table 1-12, Terrasse 1-4, Bar">
+            </label>
+            <p class="aide" id="aide-tables-salle">Ecrivez un intervalle comme Table 1-12 : les douze tables apparaissent dans l ecran de vente, vertes quand elles sont libres. Laissez vide pour ouvrir les tables au nom libre.</p>
             <label>Taux de TVA par defaut (%)
               <input type="number" name="tva.taux_par_defaut" min="0" step="0.5" required>
             </label>
             <button type="submit" class="bouton">Enregistrer</button>
           </form>
+
+          <form class="panneau" id="formulaire-securite">
+            <h3>Securite des sessions</h3>
+            <p class="aide">Une caisse laissee sans surveillance se verrouille d'elle-meme : il faut alors ressaisir le mot de passe pour continuer.</p>
+            <p class="message succes" id="message-securite"></p>
+            <label>Verrouillage automatique apres inactivite
+              <select name="securite.verrouillage_minutes">
+                <option value="0">Jamais</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">1 heure</option>
+              </select>
+            </label>
+            <button type="submit" class="bouton">Enregistrer</button>
+          </form>
+
+          <form class="panneau" id="formulaire-impression">
+            <h3>Impression du ticket</h3>
+            <p class="aide">Si le ticket sort blanc, essayez le mode <strong>Image</strong> : le ticket est alors envoye a l'imprimante sous forme d'image, ce que tous les pilotes thermiques savent imprimer.</p>
+            <p class="message succes" id="message-impression"></p>
+            <label>Largeur du rouleau
+              <select name="impression.largeur_mm">
+                <option value="58">58 mm (petit rouleau)</option>
+                <option value="80">80 mm (grand rouleau)</option>
+              </select>
+            </label>
+            <label>Taille du texte
+              <input type="number" name="impression.taille_police" min="9" max="20" step="1">
+            </label>
+            <label>Mode d'envoi
+              <select name="impression.mode">
+                <option value="texte">Texte (normal)</option>
+                <option value="image">Image (secours si ticket blanc)</option>
+              </select>
+            </label>
+            <label>Envoi a l'imprimante
+              <select name="impression.silencieuse">
+                <option value="oui">Direct sur l'imprimante par defaut (recommande)</option>
+                <option value="non">Demander l'imprimante a chaque fois</option>
+              </select>
+            </label>
+            <div class="actions empilees-mobile">
+              <button type="submit" class="bouton">Enregistrer</button>
+              <button type="button" class="bouton discret" id="bouton-tester-impression">Imprimer un ticket de test</button>
+            </div>
+          </form>
+
+          <div class="panneau panneau-base-reseau">
+            <h3>Base de donnees et reseau local</h3>
+            <p class="aide">Par defaut, les donnees restent sur ce poste : chaque entreprise garde sa propre base locale. Utilisez un dossier partage seulement si plusieurs postes d'une meme entreprise doivent travailler sur le meme fichier <strong>caisse.db</strong>, sans connexion Internet.</p>
+            <div class="infos-base" id="infos-base-donnees"></div>
+            <p class="message succes" id="message-base-reseau"></p>
+            <div class="actions empilees-mobile actions-sauvegarde">
+              <button class="bouton" id="bouton-sauvegarder-base" type="button">Sauvegarder la base</button>
+              <button class="bouton discret" id="bouton-restaurer-base" type="button">Restaurer une sauvegarde</button>
+              <button class="bouton discret" id="bouton-exporter-csv" type="button">Exporter Excel/CSV</button>
+              <span class="aide aide-sauvegarde">Une sauvegarde automatique est creee chaque jour. Creez aussi une copie avant une mise a jour, un changement de poste ou une base partagee.</span>
+            </div>
+            <div class="infos-base liste-sauvegardes" id="infos-sauvegardes"></div>
+            <div class="actions empilees-mobile">
+              <button class="bouton discret" id="bouton-tester-base-reseau" type="button">Tester acces reseau</button>
+              <button class="bouton discret" id="bouton-choisir-base-reseau" type="button">Utiliser un dossier partage</button>
+              <button class="bouton discret" id="bouton-base-locale" type="button">Revenir a la base locale</button>
+              <button class="bouton danger" id="bouton-redemarrer-base" type="button" hidden>Redemarrer</button>
+            </div>
+          </div>
         </div>
         <div>
           <div class="panneau">
             <h3>Comptes</h3>
-            <table>
-              <thead><tr><th>Nom</th><th>Identifiant</th><th>Role</th><th></th></tr></thead>
-              <tbody id="corps-utilisateurs"></tbody>
-            </table>
-            <button class="bouton discret espace-haut" id="bouton-nouvel-utilisateur">
-              Ajouter un compte
+            <p class="aide">La gestion des comptes a son propre onglet : <strong>Utilisateurs</strong>,
+              dans le menu de gauche. On y cree un compte, on change une fonction et on interdit un acces.</p>
+            <button class="bouton discret espace-haut" id="bouton-aller-utilisateurs" type="button">
+              Ouvrir la gestion des utilisateurs
             </button>
           </div>
         </div>
@@ -173,9 +514,23 @@
 
 <script src="commun.js"></script>
 <script src="douchette.js"></script>
+<script src="tableau-bord.js"></script>
 <script src="vente.js"></script>
+<script src="achats.js"></script>
+<script src="depenses.js"></script>
+<script src="benefices.js"></script>
+<script src="clotures.js"></script>
+<script src="stock.js"></script>
 <script src="articles.js"></script>
+<script src="clients.js"></script>
+<script src="fournisseurs.js"></script>
 <script src="journal.js"></script>
+<script src="audit.js"></script>
+<script src="../metier/plan-salle.js"></script>
+<script src="../metier/guide-utilisateur.js"></script>
+<script src="connexion.js"></script>
+<script src="utilisateurs.js"></script>
+<script src="fichier.js"></script>
 <script src="reglages.js"></script>
 <script src="app.js"></script>
 </body>
