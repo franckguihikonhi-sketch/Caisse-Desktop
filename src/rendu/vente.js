@@ -178,7 +178,75 @@ const Vente = {
         creer('button', { classe: 'mini-action danger', texte: 'Abandonner', attributs: { type: 'button' }, sur: { click: () => this.abandonnerNote() } })
       );
       bandeau.append(creer('div', { classe: 'actions-note' }, actions));
+      return;
     }
+
+    /* Rien n'est encore rattache, mais la commande est deja tapee : c'est le
+       geste de tous les soirs au maquis. On prend la commande au comptoir,
+       puis on dit a quelle table elle appartient. Le chemin doit etre sous les
+       yeux, pas cache dans le plan de salle. */
+    const libres = this.lignesHorsNote();
+    if (libres.length === 0) return;
+    const articles = libres.reduce((total, ligne) => total + ligne.quantite, 0);
+    bandeau.append(creer('div', { classe: 'actions-note' }, [
+      creer('span', {
+        classe: 'repere-note',
+        texte: articles + ' article(s) au comptoir',
+      }),
+      creer('button', {
+        classe: 'mini-action en-attente',
+        texte: this.modeRestaurant() ? 'Envoyer sur une table' : 'Mettre ce ticket en attente',
+        attributs: { type: 'button' },
+        sur: { click: () => (this.modeRestaurant() ? this.choisirTable() : this.nouvelleNote()) },
+      }),
+    ]));
+  },
+
+  /**
+   * Demande sur quelle table poser la commande en cours.
+   *
+   * Les tables libres sont proposees en premier, les occupees ensuite : y
+   * ajouter une tournee est courant, mais c'est un choix delibere. Hors plan,
+   * on tape le nom.
+   */
+  async choisirTable() {
+    const places = this.planDeSalle();
+    const libelle = await ouvrirBoite((fermer) => {
+      const erreur = creer('p', { classe: 'message erreur' });
+      const champ = creer('input', {
+        attributs: { type: 'text', maxlength: '40', placeholder: this.motNote('exemple') },
+      });
+
+      const grille = creer('div', { classe: 'grille-tables choix-table' });
+      for (const place of [...places].sort((a, b) => Number(a.occupee) - Number(b.occupee))) {
+        grille.append(creer('button', {
+          classe: 'table-salle ' + (place.occupee ? 'occupee' : 'libre'),
+          attributs: { type: 'button' },
+          sur: { click: () => fermer(place.libelle) },
+        }, [
+          creer('span', { classe: 'nom-table', texte: place.libelle }),
+          creer('span', { classe: 'etat-table', texte: place.occupee ? formater(place.total) : 'Libre' }),
+        ]));
+      }
+
+      return creer('form', { sur: { submit: (e) => {
+        e.preventDefault();
+        const valeur = champ.value.trim();
+        if (!valeur) return afficherMessage(erreur, 'Choisissez une table, ou tapez son nom.');
+        fermer(valeur);
+      } } }, [
+        creer('h3', { texte: 'Sur quelle table ?' }),
+        erreur,
+        ...(places.length > 0 ? [grille] : []),
+        creer('label', { texte: 'Ou un nom libre' }, [champ]),
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
+          creer('button', { classe: 'bouton', texte: 'Valider', attributs: { type: 'submit' } }),
+        ]),
+      ]);
+    });
+    if (!libelle) return;
+    await this.ouvrirTable(libelle);
   },
 
   /* --- Plan de salle --------------------------------------------------------
@@ -268,13 +336,34 @@ const Vente = {
     return plan;
   },
 
-  /** Ouvre une table du plan sans rien demander : son nom est deja connu. */
+  /**
+   * Ouvre une table dont le nom est deja connu, et y verse la commande en
+   * cours. Ici on ne demande rien : designer la table EST la reponse. Une
+   * table deja ouverte recoit la tournee supplementaire plutot que de refuser
+   * le nom.
+   */
   async ouvrirTable(libelle) {
+    const aReporter = this.noteActive ? [] : this.lignesHorsNote();
     try {
-      const note = await appeler(window.caisse.notes.ouvrir({ libelle }));
+      const deja = this.notesOuvertes.find(
+        (n) => String(n.libelle).trim().toLowerCase() === String(libelle).trim().toLowerCase()
+      );
+      let note = deja
+        ? await appeler(window.caisse.notes.lire({ id: deja.id }))
+        : await appeler(window.caisse.notes.ouvrir({ libelle }));
+      if (aReporter.length > 0) note = await this.reporterPanierSur(note, aReporter);
+
+      this.noteActive = note;
+      this.clientCredit = null;
       await this.chargerNotes();
-      await this.ouvrirNote(note.id);
-      annoncer(note.libelle + ' ouverte.', 'succes');
+      this.chargerPanierDepuisNote();
+      this.afficherBandeauNotes();
+      annoncer(
+        aReporter.length > 0
+          ? aReporter.length + ' ligne(s) posees sur ' + note.libelle + '.'
+          : note.libelle + (deja ? ' rappelee.' : ' ouverte.'),
+        'succes'
+      );
     } catch (erreur) {
       annoncer(erreur.message, 'erreur');
     }
@@ -1111,6 +1200,8 @@ const Vente = {
   },
 
   afficherPanier() {
+    // Le bandeau annonce « N article(s) au comptoir » : il suit le panier.
+    this.afficherBandeauNotes();
     const zone = $('#lignes-panier');
     vider(zone);
 

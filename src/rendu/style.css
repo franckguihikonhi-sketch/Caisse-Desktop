@@ -5261,6 +5261,18 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   scrollbar-width: thin;
 }
 
+/* Dans la boite « Sur quelle table ? », les tables s'etalent sur plusieurs
+   rangees : une barre de defilement horizontale y serait un piege. */
+.grille-tables.choix-table {
+  flex-wrap: wrap;
+  overflow: visible;
+  max-height: 46vh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.grille-tables.choix-table .table-salle { flex: 1 1 110px; }
+
 .table-salle {
   position: relative;
   flex: 0 0 auto;

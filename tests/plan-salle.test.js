@@ -143,3 +143,96 @@ test('l ecran de vente dessine le plan et n ouvre une table que par son nom', ()
   assert.match(style, /\.table-salle\.libre/);
   assert.match(style, /\.table-salle\.occupee/);
 });
+
+/* --- Prendre la commande, puis designer la table ----------------------------
+   Le geste du maquis : on tape la commande au comptoir, ensuite seulement on
+   dit a quelle table elle appartient. */
+test('la commande tapee au comptoir se pose sur la table choisie', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
+  const tranche = (debut, fin) => source.slice(source.indexOf(debut), source.indexOf(fin));
+  const code = tranche('  modeRestaurant()', '  async chargerNotes()')
+    + tranche('  /** Les lignes libres du panier', '  async nouvelleNote()')
+    + tranche('  /**\n   * Ouvre une table dont le nom est deja connu', '  /** Demande un nom de table');
+
+  const notes = new Map();
+  let suivant = 1;
+  const messages = [];
+  const contexte = {
+    annoncer: (texte) => messages.push(texte),
+    appeler: (promesse) => promesse,
+    document: { body: { dataset: { activite: 'restaurant' } } },
+    $: () => ({ focus() {} }),
+    window: { caisse: { notes: {
+      async ouvrir({ libelle }) {
+        const note = { id: suivant, numero: 'N' + suivant, libelle, lignes: [] };
+        suivant += 1;
+        notes.set(note.id, note);
+        return note;
+      },
+      async lire({ id }) { return JSON.parse(JSON.stringify(notes.get(id))); },
+      async ajouterLigne({ id, reference, quantite, uniteVente }) {
+        const note = notes.get(id);
+        const deja = note.lignes.find((l) => l.reference === reference);
+        if (deja) deja.quantite += quantite;
+        else note.lignes.push({ id: note.lignes.length + 1, reference, designation: reference, quantite, uniteVente });
+        return JSON.parse(JSON.stringify(note));
+      },
+    } } },
+  };
+  vm.createContext(contexte);
+  vm.runInContext(
+    'globalThis.Vente = { panier: [], noteActive: null, notesOuvertes: [], clientCredit: null,\n' + code
+    + '\n chargerNotes: async function () { this.notesOuvertes = [...globalThis.LESNOTES.values()]; },'
+    + ' afficherBandeauNotes() {}, afficherPanier() {},'
+    + ' chargerPanierDepuisNote() { this.panier = (this.noteActive?.lignes ?? []).map((l) => ({'
+    + '   ligneNoteId: l.id, reference: l.reference, designation: l.designation,'
+    + '   quantite: l.quantite, uniteVente: l.uniteVente })); } };',
+    contexte
+  );
+  contexte.LESNOTES = notes;
+  const Vente = contexte.Vente;
+
+  Vente.panier = [
+    { reference: 'POULET', designation: 'Poulet', quantite: 2, uniteVente: 'piece' },
+    { reference: 'FLAG', designation: 'Flag', quantite: 3, uniteVente: 'piece' },
+  ];
+  await Vente.ouvrirTable('Table 5');
+
+  // La commande est posee sur la table, sans question intermediaire.
+  assert.deepEqual(
+    notes.get(1).lignes.map((l) => l.reference + ' x' + l.quantite),
+    ['POULET x2', 'FLAG x3']
+  );
+  assert.deepEqual(
+    Vente.panier.map((l) => l.reference + ' x' + l.quantite),
+    ['POULET x2', 'FLAG x3']
+  );
+  assert.match(messages.join(' '), /posees sur Table 5/);
+
+  // Une tournee de plus sur la meme table : on complete, on ne cree pas un double.
+  Vente.noteActive = null;
+  Vente.panier = [{ reference: 'FLAG', designation: 'Flag', quantite: 2, uniteVente: 'piece' }];
+  await Vente.ouvrirTable('table 5');
+  assert.equal(notes.size, 1, 'la table existante doit etre reprise, meme ecrite autrement');
+  assert.deepEqual(
+    notes.get(1).lignes.map((l) => l.reference + ' x' + l.quantite),
+    ['POULET x2', 'FLAG x5']
+  );
+});
+
+test('le bandeau propose la table des qu une commande est tapee au comptoir', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8')
+    .replace(/\s+/g, ' ');
+
+  assert.match(ecran, /texte: articles \+ ' article\(s\) au comptoir'/);
+  assert.match(ecran, /texte: this\.modeRestaurant\(\) \? 'Envoyer sur une table' : 'Mettre ce ticket en attente'/);
+  assert.match(ecran, /async choisirTable\(\)/);
+  assert.match(ecran, /creer\('h3', \{ texte: 'Sur quelle table \?' \}\)/);
+  // Le bandeau suit le panier, sinon le bouton n apparait qu au rafraichissement suivant.
+  assert.match(ecran, /afficherPanier\(\) \{ \/\/ Le bandeau annonce/);
+});
