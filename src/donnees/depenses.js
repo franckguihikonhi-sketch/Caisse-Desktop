@@ -217,7 +217,9 @@ function enregistrer(base, donnees = {}) {
 
     // Une sortie d'especes vide le tiroir : il faut une caisse ouverte, sinon
     // le fond du soir ne tombera jamais juste.
-    const session = mode === 'especes' ? caisse.exigerOuverte(base) : null;
+    const session = mode === 'especes'
+      ? caisse.exigerFondsDisponibles(base, montant, 'Cette depense en especes')
+      : null;
     const numero = texte(donnees.numero) || numeroSuivant(base, date);
 
     const r = base.prepare(

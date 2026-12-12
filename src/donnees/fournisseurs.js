@@ -212,7 +212,9 @@ function enregistrerReglement(base, donnees) {
     const mode = String(donnees.modePaiement ?? '').trim();
     if (!MODES_REGLEMENT.includes(mode)) throw new RangeError('Mode de reglement inconnu.');
 
-    const session = caisse.exigerOuverte(base);
+    const session = mode === 'especes'
+      ? caisse.exigerFondsDisponibles(base, montant, 'Ce reglement en especes')
+      : caisse.exigerOuverte(base);
     const nouveauSolde = dette.solde - montant;
     const statut = nouveauSolde === 0 ? 'reglee' : 'partielle';
     const r = base.prepare(

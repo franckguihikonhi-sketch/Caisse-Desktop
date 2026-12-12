@@ -1,6 +1,7 @@
 'use strict';
 
 const { horodater, jour } = require('../metier/horodatage');
+const { formater } = require('../metier/monnaie');
 
 function montant(nom, valeur) {
   const m = Number(valeur ?? 0);
@@ -39,6 +40,29 @@ function ouverte(base) {
 function exigerOuverte(base) {
   const session = ouverte(base);
   if (!session) throw new RangeError("La caisse n'est pas ouverte. Ouvrez la caisse avant d'encaisser.");
+  return session;
+}
+
+/**
+ * Refuse une sortie d'especes plus grosse que ce que le tiroir contient.
+ *
+ * Un tiroir ne descend pas sous zero : si le logiciel l'accepte, la caisse
+ * theorique part en negatif et l'ecart du soir devient illisible. Quand
+ * l'argent ne vient pas du tiroir (poche du patron, mobile money), c'est le
+ * mode de reglement qu'il faut changer, pas le montant.
+ */
+function exigerFondsDisponibles(base, montantSortie, operation = 'Cette sortie') {
+  const sortie = Number(montantSortie) || 0;
+  if (sortie <= 0) return null;
+  const session = exigerOuverte(base);
+  const disponible = resumeSession(base, session.id).totalTheorique;
+  if (sortie > disponible) {
+    throw new RangeError(
+      operation + ' de ' + formater(sortie) + ' depasse les especes en caisse (' +
+      formater(Math.max(0, disponible)) + '). Choisissez un autre mode de reglement, ' +
+      'ou encaissez d abord les ventes du jour.'
+    );
+  }
   return session;
 }
 
@@ -187,4 +211,6 @@ function etat(base, sessionId = null) {
   };
 }
 
-module.exports = { ouvrir, fermer, ouverte, exigerOuverte, lire, lister, resumeSession, etat };
+module.exports = {
+  ouvrir, fermer, ouverte, exigerOuverte, exigerFondsDisponibles, lire, lister, resumeSession, etat,
+};

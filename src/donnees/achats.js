@@ -150,7 +150,11 @@ function enregistrer(base, donnees) {
     const numero = texteOuNull(donnees.numero) || numeroSuivant(base, date);
     const referenceDocument = texteOuNull(donnees.referenceDocument ?? donnees.reference);
     const note = texteOuNull(donnees.note);
-    const session = mode === 'credit' ? null : caisse.exigerOuverte(base);
+    const session = mode === 'credit'
+      ? null
+      : (mode === 'especes'
+        ? caisse.exigerFondsDisponibles(base, total.totalTtc, 'Cet achat regle en especes')
+        : caisse.exigerOuverte(base));
 
     const ins = base.prepare(
       'INSERT INTO achats (numero, date_achat, fournisseur_id, utilisateur_id, caisse_id, reference_document, ' +

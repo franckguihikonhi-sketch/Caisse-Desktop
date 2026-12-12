@@ -11,6 +11,8 @@ const clients = require('../src/donnees/clients');
 const fournisseurs = require('../src/donnees/fournisseurs');
 const caisse = require('../src/donnees/caisse');
 const stocks = require('../src/donnees/stocks');
+const achats = require('../src/donnees/achats');
+const depenses = require('../src/donnees/depenses');
 
 test('vente a credit, creance client et fermeture de caisse restent coherentes', () => {
   const base = ouvrir(':memory:');
@@ -185,4 +187,52 @@ test('retour client rembourse en especes et peut etre annule proprement', () => 
   assert.equal(articles.lireParReference(base, 'BIS').stock, 6);
   assert.equal(caisse.etat(base).resume.totalTheorique, 1400);
   assert.equal(ventes.lire(base, vente.id).totalRetours, 0);
+});
+
+test('le tiroir caisse ne peut pas descendre sous zero', () => {
+  const base = ouvrir(':memory:');
+  const patron = utilisateurs.creer(base, {
+    identifiant: 'patron', nom: 'Patron', motDePasse: 'MotDePasse1', role: 'administrateur',
+  });
+  articles.creer(base, {
+    reference: 'FLAG', designation: 'Flag', prixUnitaire: 1000, prixAchatPiece: 600, tauxTva: 18,
+  });
+  const brasseur = fournisseurs.creer(base, { nom: 'Brassivoire' });
+  caisse.ouvrir(base, { utilisateurId: patron.id, fondOuverture: 5000 });
+
+  // Une depense plus grosse que le tiroir rendait la caisse theorique negative.
+  assert.throws(
+    () => depenses.enregistrer(base, {
+      utilisateurId: patron.id, poste: 'Vivres', libelle: 'Gros marche',
+      montant: 200000, modeReglement: 'especes',
+    }),
+    /depasse les especes en caisse/
+  );
+  // Par un autre mode, la depense passe : l'argent ne sort pas du tiroir.
+  assert.ok(depenses.enregistrer(base, {
+    utilisateurId: patron.id, poste: 'Vivres', libelle: 'Gros marche',
+    montant: 200000, modeReglement: 'mobile',
+  }).numero);
+
+  // Meme garde pour un achat et pour un reglement fournisseur.
+  assert.throws(() => achats.enregistrer(base, {
+    utilisateurId: patron.id, fournisseurId: brasseur.id, modeReglement: 'especes',
+    lignes: [{ reference: 'FLAG', quantite: 100, uniteAchat: 'piece', prixAchatUnitaire: 600 }],
+  }), /depasse les especes en caisse/);
+
+  achats.enregistrer(base, {
+    utilisateurId: patron.id, fournisseurId: brasseur.id, modeReglement: 'credit',
+    lignes: [{ reference: 'FLAG', quantite: 100, uniteAchat: 'piece', prixAchatUnitaire: 600 }],
+  });
+  const dette = fournisseurs.listerDettes(base, {})[0];
+  assert.throws(() => fournisseurs.enregistrerReglement(base, {
+    detteId: dette.id, montant: 60000, modePaiement: 'especes', utilisateurId: patron.id,
+  }), /depasse les especes en caisse/);
+
+  // Ce qui tient dans le tiroir passe toujours.
+  assert.ok(fournisseurs.enregistrerReglement(base, {
+    detteId: dette.id, montant: 5000, modePaiement: 'especes', utilisateurId: patron.id,
+  }));
+  assert.equal(caisse.resumeSession(base, caisse.ouverte(base).id).totalTheorique, 0);
+  base.close();
 });
