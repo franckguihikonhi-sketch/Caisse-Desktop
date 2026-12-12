@@ -79,17 +79,26 @@ const Vente = {
     return document.body.dataset.activite === 'restaurant';
   },
 
+  /* En boutique, la meme ardoise sert a mettre un ticket de cote : le client
+     est parti chercher de l'argent, on encaisse le suivant, on le rappelle a
+     son retour. Seul le vocabulaire change. */
+  motNote(forme) {
+    const restaurant = this.modeRestaurant();
+    return {
+      nouvelle: restaurant ? '+ Table' : 'Mettre en attente',
+      titreNouvelle: restaurant ? 'Ouvrir une table' : 'Mettre ce ticket en attente',
+      champ: restaurant ? 'Nom de la table' : 'Nom du ticket',
+      exemple: restaurant ? 'Table 4, Terrasse 2, A emporter...' : 'Mme Konan, chemise bleue, moto...',
+      renommer: restaurant ? 'Changer de table' : 'Renommer le ticket',
+      vide: restaurant ? 'la table' : 'le ticket',
+    }[forme];
+  },
+
   async chargerNotes() {
     const bandeau = $('#bandeau-notes');
     if (!bandeau) return;
-    if (!this.modeRestaurant()) {
-      bandeau.hidden = true;
-      this.masquerPlanDeSalle();
-      this.notesOuvertes = [];
-      this.noteActive = null;
-      return;
-    }
     bandeau.hidden = false;
+    if (!this.modeRestaurant()) this.masquerPlanDeSalle();
     try {
       this.notesOuvertes = await appeler(window.caisse.notes.lister({ statut: 'ouverte' }));
     } catch (_erreur) {
@@ -131,29 +140,44 @@ const Vente = {
       }
     }
     onglets.append(creer('button', {
-      classe: 'onglet-note ajout', texte: '+ Table',
-      attributs: { type: 'button', title: 'Ouvrir une table au nom libre' },
+      classe: 'onglet-note ajout', texte: this.motNote('nouvelle'),
+      attributs: {
+        type: 'button',
+        title: this.modeRestaurant()
+          ? 'Ouvrir une table au nom libre'
+          : 'Ranger le ticket en cours et servir le client suivant',
+      },
       sur: { click: () => this.nouvelleNote() },
     }));
     bandeau.append(onglets);
     this.afficherPlanDeSalle(places);
 
     if (this.noteActive) {
-      bandeau.append(creer('div', { classe: 'actions-note' }, [
+      const actions = [
         creer('span', { classe: 'repere-note', texte: this.noteActive.numero + ' - ' + this.noteActive.libelle }),
-        creer('button', {
+      ];
+      if (this.modeRestaurant()) {
+        actions.push(creer('button', {
           classe: 'mini-action' + (this.noteActive.aEnvoyer > 0 ? ' en-attente' : ''),
           texte: this.noteActive.aEnvoyer > 0
             ? 'Envoyer en cuisine (' + this.noteActive.aEnvoyer + ')'
             : 'Tout est envoye',
           attributs: { type: 'button', ...(this.noteActive.aEnvoyer > 0 ? {} : { disabled: 'disabled' }) },
           sur: { click: () => this.envoyerEnPreparation() },
+        }));
+      }
+      actions.push(
+        creer('button', {
+          classe: 'mini-action',
+          texte: this.modeRestaurant() ? 'Imprimer l addition' : 'Imprimer le detail',
+          attributs: { type: 'button' },
+          sur: { click: () => this.imprimerAddition() },
         }),
-        creer('button', { classe: 'mini-action', texte: 'Imprimer l addition', attributs: { type: 'button' }, sur: { click: () => this.imprimerAddition() } }),
-        creer('button', { classe: 'mini-action', texte: 'Changer de table', attributs: { type: 'button' }, sur: { click: () => this.deplacerNote() } }),
+        creer('button', { classe: 'mini-action', texte: this.motNote('renommer'), attributs: { type: 'button' }, sur: { click: () => this.deplacerNote() } }),
         creer('button', { classe: 'mini-action', texte: 'Separer l addition', attributs: { type: 'button' }, sur: { click: () => this.separerNote() } }),
-        creer('button', { classe: 'mini-action danger', texte: 'Abandonner', attributs: { type: 'button' }, sur: { click: () => this.abandonnerNote() } }),
-      ]));
+        creer('button', { classe: 'mini-action danger', texte: 'Abandonner', attributs: { type: 'button' }, sur: { click: () => this.abandonnerNote() } })
+      );
+      bandeau.append(creer('div', { classe: 'actions-note' }, actions));
     }
   },
 
@@ -165,6 +189,7 @@ const Vente = {
      l'argent soit passe en caisse. */
 
   planDeSalle() {
+    if (!this.modeRestaurant()) return [];
     if (typeof PlanSalle === 'undefined') return [];
     const tables = PlanSalle.listerTables(App.parametres?.['restaurant.tables']);
     if (tables.length === 0) return [];
@@ -259,7 +284,7 @@ const Vente = {
   demanderLibelle(titre, valeurInitiale = '') {
     return ouvrirBoite((fermer) => {
       const champ = creer('input', {
-        attributs: { type: 'text', maxlength: '40', placeholder: 'Table 4, Terrasse 2, A emporter...', value: valeurInitiale },
+        attributs: { type: 'text', maxlength: '40', placeholder: this.motNote('exemple'), value: valeurInitiale },
       });
       const erreur = creer('p', { classe: 'message erreur' });
       const valider = () => {
@@ -270,7 +295,7 @@ const Vente = {
       const formulaire = creer('form', { sur: { submit: (e) => { e.preventDefault(); valider(); } } }, [
         creer('h3', { texte: titre }),
         erreur,
-        creer('label', { texte: 'Nom de la table' }, [champ]),
+        creer('label', { texte: this.motNote('champ') }, [champ]),
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),
           creer('button', { classe: 'bouton', texte: 'Valider', attributs: { type: 'submit' } }),
@@ -280,14 +305,51 @@ const Vente = {
     });
   },
 
+  /** Les lignes libres du panier, celles qui ne vivent encore qu'a l'ecran. */
+  lignesHorsNote() {
+    return this.panier.filter((l) => !l.ligneNoteId && l.quantite > 0);
+  },
+
+  /** Recopie en base les lignes tapees au comptoir. Rend la note a jour. */
+  async reporterPanierSur(note, lignes) {
+    let aJour = note;
+    for (const ligne of lignes) {
+      try {
+        aJour = await appeler(window.caisse.notes.ajouterLigne({
+          id: note.id,
+          reference: ligne.reference,
+          quantite: ligne.quantite,
+          uniteVente: ligne.uniteVente,
+          remisePourcent: ligne.remisePourcent ?? 0,
+        }));
+      } catch (erreur) {
+        annoncer(ligne.designation + ' : ' + erreur.message, 'erreur');
+      }
+    }
+    return aJour;
+  },
+
   async nouvelleNote() {
-    const libelle = await this.demanderLibelle('Ouvrir une table');
+    const enAttente = this.noteActive ? [] : this.lignesHorsNote();
+    // En boutique, mettre en attente sans rien dans le panier n'a pas de sens.
+    if (!this.modeRestaurant() && enAttente.length === 0) {
+      return annoncer('Saisissez d abord les articles, puis mettez le ticket en attente.', 'avertissement');
+    }
+    const libelle = await this.demanderLibelle(this.motNote('titreNouvelle'));
     if (!libelle) return;
     try {
-      const note = await appeler(window.caisse.notes.ouvrir({ libelle }));
+      let note = await appeler(window.caisse.notes.ouvrir({ libelle }));
+      if (enAttente.length > 0) note = await this.reporterPanierSur(note, enAttente);
       await this.chargerNotes();
-      await this.ouvrirNote(note.id);
-      annoncer(note.libelle + ' ouverte.', 'succes');
+
+      if (this.modeRestaurant()) {
+        await this.ouvrirNote(note.id);
+        annoncer(note.libelle + ' ouverte.', 'succes');
+        return;
+      }
+      // Le ticket est range : le comptoir se libere pour le client suivant.
+      this.quitterNote();
+      annoncer(note.libelle + ' mis en attente. Cliquez son onglet pour le rappeler.', 'succes');
     } catch (erreur) {
       annoncer(erreur.message, 'erreur');
     }
@@ -298,9 +360,7 @@ const Vente = {
        remplacait le panier par celui de la note : tout ce qui venait d'etre
        saisi disparaissait, sans un mot. On le propose donc au report. Une
        note deja active, elle, est deja enregistree en base : rien a sauver. */
-    const enAttente = this.noteActive
-      ? []
-      : this.panier.filter((l) => !l.ligneNoteId && l.quantite > 0);
+    const enAttente = this.noteActive ? [] : this.lignesHorsNote();
 
     let note;
     try {
@@ -319,18 +379,7 @@ const Vente = {
         'Reporter sur la note'
       );
       if (reporter) {
-        for (const ligne of enAttente) {
-          try {
-            this.noteActive = await appeler(window.caisse.notes.ajouterLigne({
-              id: note.id,
-              reference: ligne.reference,
-              quantite: ligne.quantite,
-              uniteVente: ligne.uniteVente,
-            }));
-          } catch (erreur) {
-            annoncer(ligne.designation + ' : ' + erreur.message, 'erreur');
-          }
-        }
+        this.noteActive = await this.reporterPanierSur(note, enAttente);
         await this.chargerNotes();
       }
     }

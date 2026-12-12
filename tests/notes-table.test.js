@@ -214,3 +214,107 @@ test('les ventes se repartissent par caissier ou serveur', () => {
   assert.equal(repartition.find((r) => r.nom === 'Awa Kone').total, 2000);
   assert.equal(repartition.find((r) => r.nom === 'Awa Kone').nombre, 1);
 });
+
+/* --- Mise en attente d un ticket en boutique --------------------------------
+   Le client est parti chercher de l argent : on range son ticket, on sert le
+   suivant, on le rappelle intact. C est la meme ardoise qu une table de
+   maquis, avec le vocabulaire de la boutique. */
+test('en boutique, un ticket se met en attente puis se rappelle entier', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
+  const tranche = (debut, fin) => source.slice(source.indexOf(debut), source.indexOf(fin));
+  const code = tranche('  modeRestaurant()', '  async chargerNotes()')
+    + tranche('  /** Les lignes libres du panier', '  async ouvrirNote(id)')
+    + tranche('  async ouvrirNote(id)', '  quitterNote(');
+
+  const messages = [];
+  const notes = new Map();
+  let suivant = 1;
+  const contexte = {
+    annoncer: (texte, ton) => messages.push((ton || 'info') + ': ' + texte),
+    appeler: (promesse) => promesse,
+    confirmer: async () => contexte.reponseConfirmation,
+    document: { body: { dataset: { activite: 'boutique' } } },
+    $: () => ({ focus() {} }),
+    window: { caisse: { notes: {
+      async ouvrir({ libelle }) {
+        const note = { id: suivant, numero: 'N-' + suivant, libelle, lignes: [] };
+        suivant += 1;
+        notes.set(note.id, note);
+        return note;
+      },
+      async ajouterLigne({ id, reference, quantite, uniteVente }) {
+        const note = notes.get(id);
+        const deja = note.lignes.find((l) => l.reference === reference && l.uniteVente === uniteVente);
+        if (deja) deja.quantite += quantite;
+        else note.lignes.push({ id: note.lignes.length + 1, reference, designation: reference, quantite, uniteVente });
+        return JSON.parse(JSON.stringify(note));
+      },
+      async lire({ id }) { return JSON.parse(JSON.stringify(notes.get(id))); },
+    } } },
+  };
+  vm.createContext(contexte);
+  vm.runInContext(
+    'globalThis.Vente = { panier: [], noteActive: null, notesOuvertes: [], clientCredit: null,\n' + code
+    + '\n chargerNotes: async function () {}, afficherPanier() {}, afficherBandeauNotes() {},'
+    + ' masquerPlanDeSalle() {},'
+    + ' chargerPanierDepuisNote() { this.panier = (this.noteActive?.lignes ?? []).map((l) => ({'
+    + '   cle: "note-" + l.id, ligneNoteId: l.id, reference: l.reference, designation: l.designation,'
+    + '   quantite: l.quantite, uniteVente: l.uniteVente })); },'
+    + ' quitterNote() { this.noteActive = null; this.panier = []; },'
+    + ' demanderLibelle: async function () { return globalThis.Vente.libelleSaisi; } };',
+    contexte
+  );
+  const Vente = contexte.Vente;
+
+  // Le vocabulaire est celui de la boutique, pas celui de la salle.
+  assert.equal(Vente.motNote('nouvelle'), 'Mettre en attente');
+  assert.equal(Vente.motNote('champ'), 'Nom du ticket');
+
+  Vente.panier = [
+    { cle: 'a', reference: 'FLAG', designation: 'Flag', quantite: 3, uniteVente: 'piece' },
+    { cle: 'b', reference: 'PAIN', designation: 'Pain', quantite: 2, uniteVente: 'piece' },
+  ];
+  Vente.libelleSaisi = 'Mme Konan';
+  await Vente.nouvelleNote();
+
+  // Le comptoir se libere, le ticket part en base avec toutes ses lignes.
+  assert.equal(Vente.panier.length, 0);
+  assert.equal(Vente.noteActive, null);
+  assert.deepEqual(notes.get(1).lignes.map((l) => l.reference + ' x' + l.quantite), ['FLAG x3', 'PAIN x2']);
+
+  // Rappel : rien n'a disparu.
+  contexte.reponseConfirmation = false;
+  await Vente.ouvrirNote(1);
+  assert.deepEqual(Vente.panier.map((l) => l.reference + ' x' + l.quantite), ['FLAG x3', 'PAIN x2']);
+
+  // Rappel avec une saisie en cours : elle est reportee, pas perdue.
+  Vente.quitterNote();
+  Vente.panier = [{ cle: 'c', reference: 'COCA', designation: 'Coca', quantite: 1, uniteVente: 'piece' }];
+  contexte.reponseConfirmation = true;
+  await Vente.ouvrirNote(1);
+  assert.deepEqual(
+    Vente.panier.map((l) => l.reference + ' x' + l.quantite),
+    ['FLAG x3', 'PAIN x2', 'COCA x1']
+  );
+
+  // Mettre en attente un panier vide n'a pas de sens.
+  Vente.quitterNote();
+  await Vente.nouvelleNote();
+  assert.match(messages.join(' '), /Saisissez d abord les articles/);
+  assert.equal(notes.size, 1);
+});
+
+test('le plan de salle et la cuisine restent au restaurant', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8')
+    .replace(/\s+/g, ' ');
+
+  // Une boutique n'a ni tables ni cuisine, mais garde le bandeau des tickets.
+  assert.match(ecran, /planDeSalle\(\) \{ if \(!this\.modeRestaurant\(\)\) return \[\];/);
+  assert.match(ecran, /if \(this\.modeRestaurant\(\)\) \{ actions\.push\(creer\('button', \{ classe: 'mini-action' \+ \(this\.noteActive\.aEnvoyer > 0/);
+  assert.ok(!ecran.includes('if (!this.modeRestaurant()) { bandeau.hidden = true;'));
+});

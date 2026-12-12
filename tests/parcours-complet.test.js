@@ -329,10 +329,11 @@ test('ouvrir une table ne fait plus disparaitre la commande deja saisie', () => 
   const ecran = fsx.readFileSync(px.join(__dirname, '..', 'src', 'rendu', 'vente.js'), 'utf8');
 
   // On releve le panier libre avant de charger la note.
-  assert.match(ecran, /const enAttente = this\.noteActive\s*\?\s*\[\]\s*:\s*this\.panier\.filter/);
+  assert.match(ecran, /const enAttente = this\.noteActive \? \[\] : this\.lignesHorsNote\(\);/);
   assert.match(ecran, /Les reporter sur /);
   assert.match(ecran, /'Reporter sur la note'/);
-  assert.match(ecran, /window\.caisse\.notes\.ajouterLigne\(\{\s*id: note\.id,/);
+  assert.match(ecran, /this\.reporterPanierSur\(note, enAttente\)/);
+  assert.match(ecran, /lignesHorsNote\(\) \{\s*return this\.panier\.filter/);
 
   // Et le panier n est remplace qu apres le report.
   const corps = ecran.slice(ecran.indexOf('async ouvrirNote(id)'), ecran.indexOf('  quitterNote({ silencieux'));
