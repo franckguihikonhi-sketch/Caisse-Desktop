@@ -475,6 +475,19 @@
             </div>
           </form>
 
+          <form class="panneau" id="formulaire-salle">
+            <h3>Prise de commande en salle</h3>
+            <p class="aide">Les telephones du service, sur le meme Wi-Fi, prennent la commande en salle : ils ouvrent une table, posent les plats et envoient les bons sur l'imprimante de ce poste. Aucun encaissement depuis un telephone : l'argent passe toujours par la caisse. Laissez <strong>0</strong> pour garder ce poste hors reseau.</p>
+            <p class="message succes" id="message-salle"></p>
+            <label>Port d'ecoute du poste (0 = eteint)
+              <input type="number" name="salle.serveur_port" min="0" max="65535" step="1" placeholder="8787">
+            </label>
+            <div class="actions empilees-mobile">
+              <button type="submit" class="bouton">Enregistrer et appliquer</button>
+            </div>
+            <div id="adresses-salle"></div>
+          </form>
+
           <div class="panneau panneau-base-reseau">
             <h3>Base de donnees et reseau local</h3>
             <p class="aide">Par defaut, les donnees restent sur ce poste : chaque entreprise garde sa propre base locale. Utilisez un dossier partage seulement si plusieurs postes d'une meme entreprise doivent travailler sur le meme fichier <strong>caisse.db</strong>, sans connexion Internet.</p>

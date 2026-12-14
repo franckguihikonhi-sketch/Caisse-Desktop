@@ -10,6 +10,7 @@ const audit = require('../donnees/audit');
 const ventes = require('../donnees/ventes');
 const { enregistrerCanaux } = require('./canaux');
 const impression = require('./impression');
+const { creerServeurSalle } = require('./serveur-salle');
 const configurationBase = require('./configuration-base');
 const sauvegardes = require('./sauvegardes');
 const exportsRapports = require('./exports');
@@ -642,6 +643,64 @@ function construireMenu() {
   if (fenetre) fenetre.setMenuBarVisibility(true);
 }
 
+/* ---------------------------------------------------------------------------
+   Prise de commande en salle
+   Le poste de caisse peut servir ses ecrans de salle aux telephones du
+   service, sur le Wi-Fi du maquis. Eteint tant que le patron ne donne pas un
+   port : une caisse qui n'en a pas l'usage ne doit ouvrir aucun reseau.
+   --------------------------------------------------------------------------- */
+
+let serveurSalle = null;
+let infosServeurSalle = { actif: false, port: 0, adresses: [] };
+
+function portSalle() {
+  const brut = Number(lireParametres(bd)['salle.serveur_port'] ?? 0);
+  if (!Number.isInteger(brut) || brut <= 0) return 0;
+  // Sous 1024, Windows comme Linux demandent des droits qu'une caisse n'a pas.
+  return brut < 1024 || brut > 65535 ? 0 : brut;
+}
+
+async function demarrerServeurSalle() {
+  arreterServeurSalle();
+  const port = portSalle();
+  if (port === 0) {
+    infosServeurSalle = { actif: false, port: 0, adresses: [] };
+    return infosServeurSalle;
+  }
+  try {
+    serveurSalle = creerServeurSalle({
+      bd,
+      parametres: () => lireParametres(bd),
+      impression,
+    });
+    const ouvert = await serveurSalle.ecouter(port);
+    infosServeurSalle = { actif: true, ...ouvert };
+    noterDemarrage('Serveur de salle en ecoute sur le port ' + ouvert.port);
+  } catch (erreur) {
+    serveurSalle = null;
+    infosServeurSalle = { actif: false, port: 0, adresses: [], erreur: erreur.message };
+    noterDemarrage('Serveur de salle impossible : ' + erreur.message);
+  }
+  return infosServeurSalle;
+}
+
+function arreterServeurSalle() {
+  if (!serveurSalle) return;
+  try {
+    serveurSalle.fermer();
+  } catch (_erreur) {
+    // Un serveur deja tombe n'empeche pas de fermer l'application.
+  }
+  serveurSalle = null;
+  infosServeurSalle = { actif: false, port: 0, adresses: [] };
+}
+
+function canauxSalle() {
+  const P = utilisateurs.PERMISSIONS;
+  repondreIpc('salle:infos', () => infosServeurSalle, { permission: P.PARAMETRES_GERER });
+  repondreIpc('salle:appliquer', () => demarrerServeurSalle(), { permission: P.PARAMETRES_GERER });
+}
+
 /** Les memes actions, accessibles depuis l'interface et pas seulement du menu. */
 function canauxCatalogueBases() {
   const P = utilisateurs.PERMISSIONS;
@@ -698,6 +757,7 @@ app.whenReady().then(() => {
   canauxImpression();
   canauxBaseDeDonnees();
   canauxCatalogueBases();
+  canauxSalle();
   // La base en cours figure toujours dans les bases recentes : on la retrouve
   // meme apres etre passe sur une autre.
   try {
@@ -710,6 +770,7 @@ app.whenReady().then(() => {
   }
   creerFenetre();
   construireMenu();
+  demarrerServeurSalle();
   noterDemarrage('Fenetre ouverte sur la base ' + baseActive.chemin);
 
   app.on('activate', () => {
@@ -722,5 +783,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  arreterServeurSalle();
   if (bd) bd.close();
 });

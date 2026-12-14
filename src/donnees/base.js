@@ -26,6 +26,9 @@ const PARAMETRES_PAR_DEFAUT = {
   'impression.taille_police': '12',
   'impression.mode': 'texte',
   'impression.silencieuse': 'oui',
+  // Prise de commande en salle depuis un telephone. 0 = eteint, et c'est la
+  // valeur livree : une caisse qui n'en a pas besoin n'ouvre pas de reseau.
+  'salle.serveur_port': '0',
   // Verrouillage automatique de la session apres inactivite, en minutes (0 = jamais).
   'securite.verrouillage_minutes': '10',
   // Numero d'ordre du prochain code-barres d'usage interne a attribuer.

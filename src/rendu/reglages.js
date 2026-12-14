@@ -19,6 +19,7 @@ const Reglages = {
 
     this.chargerImpression();
     this.chargerSecurite();
+    await this.chargerSalle();
 
     // Les comptes ont leur propre onglet ; ici on ne garde qu'un raccourci.
     const panneauComptes = $('#bouton-aller-utilisateurs').closest('.panneau');
@@ -83,6 +84,71 @@ const Reglages = {
       afficherMessage($('#message-impression'), 'Reglages d impression enregistres.', 'succes');
     } catch (erreur) {
       afficherMessage($('#message-impression'), erreur.message, 'erreur');
+    }
+  },
+
+  /* --- Prise de commande en salle -----------------------------------------
+     Le patron allume le serveur et lit l'adresse a taper sur les telephones.
+     Tant que le port vaut 0, aucun reseau n'est ouvert. */
+
+  async chargerSalle() {
+    const formulaire = $('#formulaire-salle');
+    formulaire.hidden = !App.peut('parametres:gerer');
+    if (formulaire.hidden) return;
+    formulaire.querySelector('[name="salle.serveur_port"]').value =
+      App.parametres['salle.serveur_port'] ?? '0';
+    await this.afficherAdressesSalle();
+  },
+
+  async afficherAdressesSalle() {
+    const zone = $('#adresses-salle');
+    if (!zone) return;
+    vider(zone);
+    let infos;
+    try {
+      infos = await appeler(window.caisse.salle.infos());
+    } catch (_probleme) {
+      return;
+    }
+    if (!infos.actif) {
+      zone.append(creer('p', {
+        classe: 'aide',
+        texte: infos.erreur
+          ? 'Serveur de salle arrete : ' + infos.erreur
+          : 'Serveur de salle eteint. Mettez un port, par exemple 8787, pour l allumer.',
+      }));
+      return;
+    }
+    zone.append(creer('p', { classe: 'aide', texte: 'Adresse a taper sur le telephone :' }));
+    for (const adresse of infos.adresses.length > 0 ? infos.adresses : ['(aucune carte reseau detectee)']) {
+      zone.append(creer('p', { classe: 'base-active', texte: adresse }));
+    }
+    zone.append(creer('p', {
+      classe: 'aide',
+      texte: 'Le telephone doit etre sur le meme Wi-Fi que ce poste. '
+        + 'Un serveur de salle se connecte avec son propre compte de caisse.',
+    }));
+  },
+
+  async enregistrerSalle(evenement) {
+    evenement.preventDefault();
+    const champ = evenement.target.querySelector('[name="salle.serveur_port"]');
+    const port = Number(champ.value);
+    if (!Number.isInteger(port) || port < 0 || port > 65535 || (port > 0 && port < 1024)) {
+      return afficherMessage($('#message-salle'),
+        'Choisissez 0 pour eteindre, ou un port entre 1024 et 65535 (par exemple 8787).', 'erreur');
+    }
+    try {
+      App.parametres = await appeler(window.caisse.parametres.ecrire({ 'salle.serveur_port': String(port) }));
+      const infos = await appeler(window.caisse.salle.appliquer());
+      await this.afficherAdressesSalle();
+      afficherMessage($('#message-salle'),
+        infos.actif
+          ? 'Salle ouverte sur le port ' + infos.port + '.'
+          : (infos.erreur ? 'Impossible d ouvrir le port : ' + infos.erreur : 'Salle eteinte.'),
+        infos.erreur ? 'erreur' : 'succes');
+    } catch (erreur) {
+      afficherMessage($('#message-salle'), erreur.message, 'erreur');
     }
   },
 
