@@ -68,6 +68,17 @@ jobs:
           "$signataire" verify --verbose "$apk"
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -n 1)
           "$aapt2" dump badging "$apk" | grep -E "package:|launchable-activity:|uses-permission"
+          # Recapitulatif lisible sans ouvrir les journaux de construction.
+          {
+            echo "### APK de salle"
+            echo ""
+            echo "Taille : $(du -h "$apk" | cut -f1)"
+            echo ""
+            echo '```'
+            "$aapt2" dump badging "$apk" | grep -E "package:|launchable-activity:|sdkVersion|uses-permission"
+            "$signataire" verify --verbose "$apk" | head -n 5
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publier l'APK comme artefact
         uses: actions/upload-artifact@v4
