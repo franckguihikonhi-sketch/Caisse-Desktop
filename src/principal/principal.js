@@ -11,6 +11,7 @@ const ventes = require('../donnees/ventes');
 const { enregistrerCanaux } = require('./canaux');
 const impression = require('./impression');
 const { creerServeurSalle } = require('./serveur-salle');
+const parefeu = require('./parefeu');
 const configurationBase = require('./configuration-base');
 const sauvegardes = require('./sauvegardes');
 const exportsRapports = require('./exports');
@@ -674,7 +675,15 @@ async function demarrerServeurSalle() {
       impression,
     });
     const ouvert = await serveurSalle.ecouter(port);
-    infosServeurSalle = { actif: true, ...ouvert };
+    // Sans regle de pare-feu, Windows laisse le serveur ecouter mais refuse
+    // les telephones : la salle semblerait ouverte et ne marcherait pas.
+    const passage = await parefeu.autoriserPort(ouvert.port);
+    infosServeurSalle = {
+      actif: true,
+      ...ouvert,
+      parefeu: passage.ouvert,
+      avertissement: passage.ouvert ? null : passage.raison,
+    };
     noterDemarrage('Serveur de salle en ecoute sur le port ' + ouvert.port);
   } catch (erreur) {
     serveurSalle = null;
@@ -686,6 +695,9 @@ async function demarrerServeurSalle() {
 
 function arreterServeurSalle() {
   if (!serveurSalle) return;
+  parefeu.refermer().catch(() => {
+    // Une regle de pare-feu qui resiste n'empeche pas de fermer la caisse.
+  });
   try {
     serveurSalle.fermer();
   } catch (_erreur) {

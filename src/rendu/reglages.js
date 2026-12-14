@@ -125,9 +125,18 @@ const Reglages = {
     }
     zone.append(creer('p', {
       classe: 'aide',
-      texte: 'Le telephone doit etre sur le meme Wi-Fi que ce poste. '
+      texte: 'Le telephone doit etre sur le meme Wi-Fi que ce poste, et non en 4G. '
+        + 'Dans l application Android, le bouton « Chercher la caisse toute seule » '
+        + 'trouve cette adresse sans que personne ait a la taper. '
         + 'Un serveur de salle se connecte avec son propre compte de caisse.',
     }));
+    if (infos.avertissement) {
+      // Le pare-feu est la panne la plus frequente : le serveur ecoute, et
+      // Windows refuse quand meme les telephones.
+      const alerte = creer('p', { classe: 'message erreur', texte: infos.avertissement });
+      alerte.hidden = false;
+      zone.append(alerte);
+    }
   },
 
   async enregistrerSalle(evenement) {

@@ -11,5 +11,5 @@
   <string name="erreur_recherche">Aucune caisse trouvee sur ce Wi-Fi. Verifiez que l\'ordinateur est allume et que la salle est ouverte dans Reglages &gt; Prise de commande en salle, puis tapez l\'adresse a la main.</string>
   <string name="erreur_vide">Tapez d\'abord l\'adresse affichee par la caisse, par exemple 192.168.1.10:8787</string>
   <string name="erreur_wifi">Ce telephone n\'est pas sur le Wi-Fi. Activez le Wi-Fi du maquis, celui de l\'ordinateur de la caisse : en 4G, le poste de caisse n\'est pas joignable.</string>
-  <string name="erreur_adresse">Poste de caisse injoignable a l\'adresse %1$s. Verifiez que l\'ordinateur de la caisse est allume, que la salle est ouverte dans ses reglages, et que les deux appareils sont sur le meme Wi-Fi.</string>
+  <string name="erreur_adresse">Poste de caisse injoignable a l\'adresse %1$s. Verifiez que l\'ordinateur de la caisse est allume, que la salle est ouverte dans ses reglages, et que les deux appareils sont sur le meme Wi-Fi. Si tout cela est bon, c\'est le pare-feu de Windows : rouvrez la salle dans les reglages de la caisse, elle demandera elle-meme l\'autorisation.</string>
 </resources>
