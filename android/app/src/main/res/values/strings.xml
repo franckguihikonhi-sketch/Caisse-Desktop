@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="nom_application">Ivoire-Gestion Salle</string>
+  <string name="titre_accueil">Adresse du poste de caisse</string>
+  <string name="aide_accueil">Tapez l\'adresse affichee dans Reglages &gt; Prise de commande en salle, sur l\'ordinateur de la caisse. Le telephone doit etre sur le meme Wi-Fi.</string>
+  <string name="exemple_adresse">192.168.1.10:8787</string>
+  <string name="bouton_ouvrir">Ouvrir la salle</string>
+  <string name="bouton_changer">Changer l\'adresse</string>
+  <string name="erreur_adresse">Poste de caisse injoignable. Verifiez l\'adresse, et que l\'ordinateur de la caisse est allume sur le meme Wi-Fi.</string>
+</resources>

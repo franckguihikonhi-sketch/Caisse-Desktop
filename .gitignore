@@ -11,3 +11,10 @@ release/
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# Compilation Android : tout est refabrique par GitHub.
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
