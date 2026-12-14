@@ -64,6 +64,16 @@
           android:textColor="#FFFFFF"
           android:textSize="18sp" />
 
+      <Button
+          android:id="@+id/bouton_chercher"
+          android:layout_width="match_parent"
+          android:layout_height="56dp"
+          android:layout_marginTop="12dp"
+          android:backgroundTint="#2A3340"
+          android:text="@string/bouton_chercher"
+          android:textColor="#FFFFFF"
+          android:textSize="16sp" />
+
       <TextView
           android:id="@+id/message_erreur"
           android:layout_width="match_parent"

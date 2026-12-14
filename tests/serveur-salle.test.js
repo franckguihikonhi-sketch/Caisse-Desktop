@@ -222,6 +222,27 @@ test('le telephone recoit la carte et la page de salle', async () => {
   }
 });
 
+test('le poste annonce son identite pour etre trouve par le telephone', async () => {
+  const contexte = maquis();
+  const { port, appel } = await enService(contexte);
+  try {
+    // Sans jeton : c'est ce qui permet a l'application Android de reconnaitre
+    // la caisse parmi les machines du Wi-Fi.
+    const sante = await appel('/api/sante');
+    assert.equal(sante.corps.ok, true);
+    assert.equal(sante.corps.valeur.application, 'ivoire-gestion-salle');
+
+    // Mais elle ne doit rien reveler de l'entreprise ni des comptes.
+    const texte = JSON.stringify(sante.corps);
+    for (const secret of ['awa', 'POULET', 'jeton', 'motDePasse']) {
+      assert.equal(texte.includes(secret), false, 'fuite dans /api/sante : ' + secret);
+    }
+    assert.equal(typeof port, 'number');
+  } finally {
+    await contexte.serveur.fermer();
+  }
+});
+
 test('le serveur de salle ne depend d aucun paquet exterieur', () => {
   const source = fs
     .readFileSync(path.join(__dirname, '..', 'src', 'principal', 'serveur-salle.js'), 'utf8')

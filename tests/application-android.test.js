@@ -43,10 +43,37 @@ test('le telephone peut joindre le poste de caisse en Wi-Fi', () => {
   assert.match(manifeste, /networkSecurityConfig="@xml\/reseau_local"/);
 
   const reseau = lire('android', 'app', 'src', 'main', 'res', 'xml', 'reseau_local.xml');
-  // Le poste de caisse n'a pas de certificat : le texte clair est permis, mais
-  // seulement vers le reseau local.
-  assert.match(reseau, /<base-config cleartextTrafficPermitted="false" \/>/);
-  assert.match(reseau, /192\.168\.0\.0/);
+  // Le poste de caisse n'a pas de certificat : le texte clair doit passer.
+  assert.match(reseau, /<base-config cleartextTrafficPermitted="true" \/>/);
+  // Piege deja tombe une fois : Android compare les <domain> par nom exact et
+  // non par plage d'adresses, donc « 192.168.0.0 » ne couvre pas
+  // « 192.168.1.10 » et bloquait la connexion au poste de caisse.
+  const sansCommentaires = reseau.replace(/<!--[\s\S]*?-->/g, '');
+  assert.equal(/<domain/.test(sansCommentaires), false,
+    'pas de liste de domaines : elle ne sait pas couvrir une plage d adresses');
+});
+
+test('le telephone sait retrouver la caisse sans qu on tape une adresse', () => {
+  const source = lire('android', 'app', 'src', 'main', 'java', 'ci', 'ivoiregestion', 'salle',
+    'ActiviteSalle.java');
+  assert.match(source, /api\/sante/);
+  assert.match(source, /ivoire-gestion-salle/);
+  assert.match(source, /PORT_PAR_DEFAUT = 8787/);
+
+  // La carte d'identite doit exister cote poste de caisse, et sans jeton.
+  const serveur = lire('src', 'principal', 'serveur-salle.js');
+  assert.match(serveur, /\/api\/sante/);
+  assert.match(serveur, /application: 'ivoire-gestion-salle'/);
+});
+
+test('les pannes de salle se disent en mots clairs', () => {
+  const textes = lire('android', 'app', 'src', 'main', 'res', 'values', 'strings.xml');
+  // Le serveur en 4G ne doit pas chercher une faute dans l'adresse.
+  assert.match(textes, /n\\'est pas sur le Wi-Fi/);
+  assert.match(textes, /erreur_vide/);
+  const source = lire('android', 'app', 'src', 'main', 'java', 'ci', 'ivoiregestion', 'salle',
+    'ActiviteSalle.java');
+  assert.match(source, /TRANSPORT_WIFI/);
 });
 
 test('l application ne demande aucune permission intrusive', () => {
@@ -72,7 +99,7 @@ test('l adresse tapee par le serveur est completee toute seule', () => {
     'ActiviteSalle.java');
   // Le serveur tape « 192.168.1.10 » : le code ajoute http:// et le port 8787.
   assert.match(source, /propre = "http:\/\/" \+ propre;/);
-  assert.match(source, /propre \+ ":8787"/);
+  assert.match(source, /propre \+ ":" \+ PORT_PAR_DEFAUT/);
   // L'adresse est retenue : on ne la retape pas a chaque service.
   assert.match(source, /CLE_ADRESSE/);
 });

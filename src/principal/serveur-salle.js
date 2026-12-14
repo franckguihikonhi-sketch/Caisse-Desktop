@@ -179,6 +179,10 @@ function creerServeurSalle({ bd, parametres = () => ({}), impression = null } = 
   }
 
   const routes = [
+    // Carte d'identite du poste, sans jeton : c'est ce qui permet au telephone
+    // de retrouver la caisse tout seul sur le Wi-Fi, sans qu'on tape une
+    // adresse IP. Elle ne revele rien d'autre que le nom du logiciel.
+    ['GET', /^\/api\/sante$/, async () => ({ application: 'ivoire-gestion-salle' })],
     ['POST', /^\/api\/connexion$/, async (_u, corps) => connecter(corps.identifiant, corps.motDePasse)],
     ['GET', /^\/api\/catalogue$/, async () => catalogue()],
     ['GET', /^\/api\/tables$/, async () => tables()],
@@ -229,7 +233,8 @@ function creerServeurSalle({ bd, parametres = () => ({}), impression = null } = 
       const [, motif, traitement] = route;
       const parties = motif.exec(chemin).slice(1);
       const corps = requete.method === 'POST' ? await lireCorps(requete) : {};
-      const utilisateur = chemin === '/api/connexion' ? null : utilisateurDe(requete);
+      const libre = chemin === '/api/connexion' || chemin === '/api/sante';
+      const utilisateur = libre ? null : utilisateurDe(requete);
       const valeur = await traitement(utilisateur, corps, parties);
       return jsonReponse(reponse, 200, { ok: true, valeur });
     } catch (erreur) {
