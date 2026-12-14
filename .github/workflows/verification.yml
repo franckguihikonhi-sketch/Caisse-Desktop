@@ -46,10 +46,20 @@ jobs:
       - name: Tests
         run: npm test
 
+      # Les miroirs Ubuntu du coureur tombent de temps en temps : une panne de
+      # reseau d'une minute ne doit pas faire echouer toute la verification.
       - name: Affichage virtuel
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends xvfb
+          set -eu
+          for essai in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install --yes --no-install-recommends xvfb; then
+              exit 0
+            fi
+            echo "Installation d'xvfb ratee (essai $essai), nouvelle tentative dans 15 s."
+            sleep 15
+          done
+          echo "xvfb reste introuvable apres trois essais."
+          exit 1
 
       # --no-sandbox : le bac a sable de Chromium demande des espaces de noms
       # non privilegies, que l'image du coureur restreint.
