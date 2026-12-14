@@ -53,6 +53,22 @@ jobs:
           cp "$apk" sortie-android/Ivoire-Gestion-Salle.apk
           ls -lh sortie-android
 
+      # Un APK qui s'ouvre mais ne s'installe pas serait pire que pas d'APK du
+      # tout : on verifie avant publication qu'il est complet et signe.
+      - name: Verifier l'APK
+        run: |
+          set -eu
+          apk=sortie-android/Ivoire-Gestion-Salle.apk
+          unzip -l "$apk"
+          for attendu in classes.dex AndroidManifest.xml resources.arsc; do
+            unzip -l "$apk" | grep -q "$attendu" || { echo "$attendu manque dans l'APK."; exit 1; }
+          done
+          unzip -l "$apk" | grep -q 'META-INF/' || { echo "APK non signe."; exit 1; }
+          signataire=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
+          "$signataire" verify --verbose "$apk"
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -n 1)
+          "$aapt2" dump badging "$apk" | grep -E "package:|launchable-activity:|uses-permission"
+
       - name: Publier l'APK comme artefact
         uses: actions/upload-artifact@v4
         with:
