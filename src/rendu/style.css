@@ -363,6 +363,7 @@ tr.stock-bas td.nombre { color: var(--avertissement); font-weight: 700; }
   gap: 8px;
   margin-top: 18px;
 }
+
 .boite .actions .bouton {
   flex: 1 1 auto;
   min-width: 128px;
@@ -3065,10 +3066,17 @@ body, .zone, .vue {
 }
 .panneau,
 .clients-panneau,
-.achats-historique,
-.boite {
+.achats-historique {
   min-width: 0;
   overflow: hidden;
+}
+/* La boite, elle, doit defiler : masquer son debordement cachait le bas des
+   formulaires longs (Nouvelle boisson, Nouvel achat...) et le bouton
+   Enregistrer devenait inatteignable sur un ecran court. */
+.boite {
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .table-scroll,
 .clients-table-scroll,
