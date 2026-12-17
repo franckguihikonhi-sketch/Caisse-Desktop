@@ -48,17 +48,9 @@ const Connexion = {
     }
   },
 
-  /** Le dessin du portrait, ou les initiales si le modele est inconnu. */
+  /** La photo du compte, sinon son dessin, sinon ses initiales. */
   dessin(compte) {
-    const portrait = this.portraits.find((modele) => modele.id === compte.avatar);
-    const boite = creer('div', { classe: 'portrait' });
-    if (portrait) {
-      boite.innerHTML = portrait.svg;
-    } else {
-      boite.classList.add('sans-dessin');
-      boite.append(creer('span', { texte: compte.initiales || '?' }));
-    }
-    return boite;
+    return portraitDeCompte(compte, this.portraits);
   },
 
   afficher() {

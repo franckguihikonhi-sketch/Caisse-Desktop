@@ -433,6 +433,57 @@ const Reglages = {
   },
 
   /** Chacun choisit son visage : c'est ce qu'on verra a la connexion. */
+  /**
+   * Reduit une photo avant de l'enregistrer.
+   *
+   * Un telephone photographie en plusieurs megaoctets. Range tel quel dans la
+   * base, le fichier de caisse grossirait a vue d'oeil et les sauvegardes
+   * deviendraient penibles. On recadre donc au centre, en carre, et on sort
+   * un JPEG de 256 pixels : largement assez pour une vignette ronde.
+   */
+  reduirePhoto(fichier) {
+    const COTE = 256;
+    return new Promise((resoudre, rejeter) => {
+      if (!fichier.type.startsWith('image/')) {
+        return rejeter(new Error('Choisissez une image : photo JPEG ou PNG.'));
+      }
+      // Une image vectorielle peut porter du code : on ne l'accepte pas.
+      if (fichier.type === 'image/svg+xml') {
+        return rejeter(new Error('Les images SVG ne sont pas acceptees. Prenez une photo JPEG ou PNG.'));
+      }
+      const lecteur = new FileReader();
+      lecteur.onerror = () => rejeter(new Error('Lecture de l image impossible.'));
+      lecteur.onload = () => {
+        const image = new Image();
+        image.onerror = () => rejeter(new Error('Ce fichier n est pas une image lisible.'));
+        image.onload = () => {
+          const cote = Math.min(image.width, image.height);
+          const toile = document.createElement('canvas');
+          toile.width = COTE;
+          toile.height = COTE;
+          const pinceau = toile.getContext('2d');
+          pinceau.drawImage(
+            image,
+            (image.width - cote) / 2, (image.height - cote) / 2, cote, cote,
+            0, 0, COTE, COTE
+          );
+          // On baisse la qualite jusqu'a tenir dans la limite de la base.
+          let resultat = toile.toDataURL('image/jpeg', 0.82);
+          for (const qualite of [0.7, 0.6, 0.5, 0.4]) {
+            if (resultat.length <= 400 * 1024) break;
+            resultat = toile.toDataURL('image/jpeg', qualite);
+          }
+          if (resultat.length > 400 * 1024) {
+            return rejeter(new Error('Cette image reste trop lourde. Prenez une photo plus petite.'));
+          }
+          resoudre(resultat);
+        };
+        image.src = lecteur.result;
+      };
+      lecteur.readAsDataURL(fichier);
+    });
+  },
+
   async choisirPortrait(compte) {
     if (!this.portraits || this.portraits.length === 0) {
       const etat = await appeler(window.caisse.session.comptes());
@@ -440,22 +491,58 @@ const Reglages = {
     }
     const retenu = await ouvrirBoite((fermer) => {
       let selection = compte.avatar;
-      const grille = creer('div', { classe: 'grille-portraits' });
+      const erreur = creer('p', { classe: 'message erreur' });
       const cartes = new Map();
+
+      /* La photo importee s'affiche en tete, avant les dessins : c'est elle
+         que le patron vient de choisir, il doit la voir tout de suite. */
+      const apercu = creer('div', { classe: 'portrait-apercu' });
+      const dessinerApercu = () => {
+        vider(apercu);
+        apercu.append(portraitDeCompte({ ...compte, avatar: selection }, this.portraits));
+      };
+
+      const marquerSelection = () => {
+        for (const [id, element] of cartes) element.classList.toggle('retenu', id === selection);
+        dessinerApercu();
+      };
+
+      const fichier = creer('input', {
+        classe: 'champ-photo-cachee',
+        attributs: { type: 'file', accept: 'image/jpeg,image/png,image/webp' },
+        sur: { change: async (evenement) => {
+          const choisi = evenement.target.value && evenement.target.files[0];
+          evenement.target.value = '';
+          if (!choisi) return;
+          try {
+            afficherMessage(erreur, '');
+            selection = await this.reduirePhoto(choisi);
+            marquerSelection();
+          } catch (probleme) {
+            afficherMessage(erreur, probleme.message);
+          }
+        } },
+      });
+
+      const boutonPhoto = creer('button', {
+        classe: 'bouton', texte: 'Importer une photo...',
+        attributs: { type: 'button' },
+        sur: { click: () => fichier.click() },
+      });
+
+      const grille = creer('div', { classe: 'grille-portraits' });
       for (const modele of this.portraits) {
         const carte = creer('button', {
           classe: 'portrait-choix' + (modele.id === selection ? ' retenu' : ''),
           attributs: { type: 'button', title: modele.id },
-          sur: { click: () => {
-            selection = modele.id;
-            for (const [id, element] of cartes) element.classList.toggle('retenu', id === selection);
-          } },
+          sur: { click: () => { selection = modele.id; marquerSelection(); } },
         });
         carte.innerHTML = modele.svg;
         cartes.set(modele.id, carte);
         grille.append(carte);
       }
-      const erreur = creer('p', { classe: 'message erreur' });
+      dessinerApercu();
+
       return creer('form', { sur: { submit: async (e) => {
         e.preventDefault();
         try {
@@ -465,6 +552,8 @@ const Reglages = {
         creer('h3', { texte: 'Portrait de ' + compte.nom }),
         creer('p', { classe: 'aide', texte: 'Ce portrait apparait sur l ecran de connexion. Il ne donne aucun acces : le mot de passe reste exige.' }),
         erreur,
+        creer('div', { classe: 'portrait-import' }, [apercu, boutonPhoto, fichier]),
+        creer('p', { classe: 'aide', texte: 'La photo est rangee dans la base, reduite en vignette : elle suit la base si vous la copiez sur un autre poste. Vous pouvez aussi garder un dessin ci-dessous.' }),
         grille,
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Annuler', attributs: { type: 'button' }, sur: { click: () => fermer(null) } }),

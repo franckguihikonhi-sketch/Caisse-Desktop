@@ -124,6 +124,41 @@ function creer(balise, options = {}, enfants = []) {
   return element;
 }
 
+/**
+ * Un portrait de compte : la photo importee si le compte en a une, sinon le
+ * dessin choisi, sinon les initiales.
+ *
+ * La photo passe par une balise image et jamais par innerHTML : une base
+ * copiee d'un autre poste ne doit pas pouvoir faire executer quoi que ce soit
+ * a la caisse.
+ */
+function portraitDeCompte(compte, modeles = []) {
+  const boite = creer('div', { classe: 'portrait' });
+  const valeur = compte?.avatar;
+
+  if (typeof valeur === 'string' && valeur.startsWith('data:image/')) {
+    boite.classList.add('portrait-photo');
+    boite.append(creer('img', {
+      attributs: {
+        src: valeur,
+        alt: 'Photo de ' + (compte.nom ?? 'ce compte'),
+        draggable: 'false',
+      },
+    }));
+    return boite;
+  }
+
+  const modele = modeles.find((dessin) => dessin.id === valeur);
+  if (modele) {
+    boite.innerHTML = modele.svg;
+    return boite;
+  }
+
+  boite.classList.add('sans-dessin');
+  boite.append(creer('span', { texte: compte?.initiales || '?' }));
+  return boite;
+}
+
 function vider(element) {
   while (element.firstChild) element.firstChild.remove();
 }

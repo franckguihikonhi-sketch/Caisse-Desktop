@@ -69,14 +69,7 @@ const Utilisateurs = {
   },
 
   portraitDe(compte) {
-    const boite = creer('div', { classe: 'portrait' });
-    const modele = this.portraits.find((p) => p.id === compte.avatar);
-    if (modele) boite.innerHTML = modele.svg;
-    else {
-      boite.classList.add('sans-dessin');
-      boite.append(creer('span', { texte: compte.initiales ?? '?' }));
-    }
-    return boite;
+    return portraitDeCompte(compte, this.portraits);
   },
 
   carte(compte) {

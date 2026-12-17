@@ -182,7 +182,7 @@ function decorerUtilisateur(ligne) {
   const role = normaliserRole(ligne.profil ?? ligne.role);
   // Un compte cree avant les portraits en recoit un d'office, toujours le
   // meme : personne ne change de visage d'un demarrage a l'autre.
-  const avatar = avatars.estIdentifiantValide(ligne.avatar)
+  const avatar = avatars.estPortraitValide(ligne.avatar)
     ? ligne.avatar
     : avatars.avatarParDefaut(ligne.identifiant ?? ligne.nom ?? String(ligne.id ?? ''));
   return {
@@ -381,8 +381,14 @@ function comptesPourConnexion(base) {
 
 /** Chacun choisit son portrait ; un identifiant inconnu est refuse. */
 function definirAvatar(base, id, avatar) {
-  if (!avatars.estIdentifiantValide(avatar)) {
-    throw new RangeError('Portrait inconnu.');
+  // Un portrait est soit un des modeles dessines, soit une photo importee et
+  // deja reduite. Tout le reste est refuse avant d'atteindre la base.
+  if (!avatars.estPortraitValide(avatar)) {
+    throw new RangeError(
+      typeof avatar === 'string' && avatar.startsWith('data:')
+        ? 'Cette image ne peut pas etre enregistree. Choisissez une photo JPEG ou PNG.'
+        : 'Portrait inconnu.'
+    );
   }
   const resultat = base.prepare('UPDATE utilisateurs SET avatar = ? WHERE id = ?').run(avatar, id);
   if (resultat.changes === 0) throw new RangeError('Compte introuvable.');

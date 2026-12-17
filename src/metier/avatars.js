@@ -48,6 +48,51 @@ function estIdentifiantValide(valeur) {
   return typeof valeur === 'string' && IDENTIFIANTS.includes(valeur);
 }
 
+/*
+ * Photo personnelle.
+ *
+ * Plutot qu'un dessin, un compte peut porter la vraie photo de la personne.
+ * Elle est rangee dans la base elle-meme, en « data URL » : la caisse reste
+ * hors ligne, et une base copiee sur un autre poste emporte les photos avec
+ * elle, sans dossier d'images a ne pas oublier.
+ *
+ * La photo est reduite avant d'etre enregistree (voir l'ecran des comptes) :
+ * une base de caisse ne doit pas grossir de plusieurs megaoctets parce qu'un
+ * telephone moderne photographie en haute definition.
+ */
+
+/** Taille maximale d'une photo enregistree, une fois reduite. */
+const TAILLE_PHOTO_MAX = 400 * 1024;
+
+/** Seuls ces formats sont acceptes : ni SVG, ni rien qui puisse porter du code. */
+const FORMATS_PHOTO = Object.freeze(['image/jpeg', 'image/png', 'image/webp']);
+
+const MOTIF_PHOTO = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/**
+ * Une photo valable ? On verifie le format annonce, l'encodage et la taille.
+ * Tout le reste est refuse : c'est ce qui empeche d'injecter autre chose
+ * qu'une image dans la base.
+ */
+function estPhotoValide(valeur) {
+  if (typeof valeur !== 'string' || valeur.length > TAILLE_PHOTO_MAX) return false;
+  const trouve = MOTIF_PHOTO.exec(valeur);
+  if (!trouve) return false;
+  if (!FORMATS_PHOTO.includes(trouve[1])) return false;
+  // Un base64 tronque donnerait une image illisible sur l'ecran de connexion.
+  return trouve[2].length % 4 === 0 && trouve[2].length > 0;
+}
+
+/** Un portrait valable est soit un modele dessine, soit une photo importee. */
+function estPortraitValide(valeur) {
+  return estIdentifiantValide(valeur) || estPhotoValide(valeur);
+}
+
+/** Vrai quand le compte porte une photo plutot qu'un dessin. */
+function estPhoto(valeur) {
+  return estPhotoValide(valeur);
+}
+
 /** Somme stable d'un texte : le meme nom retombe toujours sur le meme portrait. */
 function empreinteTexte(texte) {
   const chaine = String(texte ?? '');
@@ -157,6 +202,11 @@ module.exports = {
   MODELES,
   COIFFURES,
   estIdentifiantValide,
+  estPhotoValide,
+  estPortraitValide,
+  estPhoto,
+  TAILLE_PHOTO_MAX,
+  FORMATS_PHOTO,
   avatarParDefaut,
   svg,
   catalogue,
