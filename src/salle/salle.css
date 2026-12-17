@@ -1,0 +1,197 @@
+/* Ecran de salle : on s'en sert debout, une main occupee par un plateau.
+   Donc de grosses cibles, peu de texte, et un contraste qui tient dehors. */
+
+:root {
+  --fond: #0f1720;
+  --carte: #18222e;
+  --bord: #2a3747;
+  --texte: #eef4fb;
+  --doux: #9fb0c4;
+  --vert: #12a594;
+  --orange: #f5a524;
+  --rouge: #e5484d;
+  --cible: 52px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.ecran { display: none; min-height: 100vh; flex-direction: column; }
+.ecran.actif { display: flex; }
+
+/* --- Connexion ---------------------------------------------------------- */
+
+.carte-centrale {
+  margin: auto;
+  width: min(420px, 100%);
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+h1 { margin: 0; font-size: 26px; }
+.sous-titre { margin: 0 0 8px; color: var(--doux); }
+.aide { color: var(--doux); font-size: 13px; margin: 4px 0 0; }
+
+label { display: flex; flex-direction: column; gap: 5px; font-size: 14px; color: var(--doux); }
+
+input {
+  min-height: var(--cible);
+  padding: 10px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  background: var(--carte);
+  color: var(--texte);
+  font-size: 16px; /* en dessous, les telephones zooment tout seuls */
+}
+
+input:focus { outline: 2px solid var(--vert); outline-offset: 1px; }
+
+/* --- Boutons ------------------------------------------------------------ */
+
+.bouton {
+  min-height: var(--cible);
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--vert);
+  color: #04221f;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.bouton.large { width: 100%; }
+.bouton:disabled { opacity: 0.45; }
+
+.bouton-plat {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texte);
+  font-size: 15px;
+}
+
+/* --- Barres ------------------------------------------------------------- */
+
+.barre, .barre-bas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--carte);
+  border-bottom: 1px solid var(--bord);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.barre-bas {
+  position: sticky;
+  top: auto;
+  bottom: 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--bord);
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.barre-bas input { flex: 1 1 auto; min-width: 0; }
+
+.titre { flex: 1 1 auto; font-weight: 650; font-size: 17px; }
+.total { font-weight: 700; color: var(--vert); white-space: nowrap; }
+
+/* --- Grilles ------------------------------------------------------------ */
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 12px;
+  align-content: start;
+}
+
+.grille.carte { flex: 1 1 auto; overflow-y: auto; }
+
+.tuile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 74px;
+  padding: 12px;
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  background: var(--carte);
+  color: var(--texte);
+  text-align: left;
+  font-size: 15px;
+}
+
+.tuile strong { font-weight: 650; }
+.tuile small { color: var(--doux); font-size: 13px; }
+
+.tuile.libre { border-color: rgba(18, 165, 148, 0.5); }
+.tuile.occupee { border-color: rgba(245, 165, 36, 0.55); background: rgba(245, 165, 36, 0.08); }
+.tuile.en-attente { box-shadow: inset 3px 0 0 var(--orange); }
+.tuile:active { transform: scale(0.98); }
+
+/* --- Lignes de la commande ---------------------------------------------- */
+
+.lignes { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+
+.ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  background: var(--carte);
+}
+
+.ligne .nom { flex: 1 1 auto; min-width: 0; }
+.ligne .nom small { display: block; color: var(--doux); font-size: 12.5px; }
+.ligne .qte { font-weight: 700; }
+.ligne.envoyee { opacity: 0.62; }
+
+.vide { color: var(--doux); padding: 10px 2px; margin: 0; }
+
+.recherche { padding: 0 12px 8px; }
+.recherche input { width: 100%; }
+
+/* --- Annonce ------------------------------------------------------------ */
+
+.annonce {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #1f2b38;
+  border: 1px solid var(--bord);
+  z-index: 5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.annonce.succes { border-color: rgba(18, 165, 148, 0.6); }
+.annonce.erreur { border-color: rgba(229, 72, 77, 0.6); }
+
+.message.erreur {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(229, 72, 77, 0.12);
+  border: 1px solid rgba(229, 72, 77, 0.45);
+  font-size: 14px;
+}
