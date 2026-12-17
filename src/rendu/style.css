@@ -354,8 +354,27 @@ tr.stock-bas td.nombre { color: var(--avertissement); font-weight: 700; }
 }
 
 .boite h3 { margin: 0 0 14px; }
-.boite .actions { display: flex; gap: 8px; margin-top: 18px; }
-.boite .actions .bouton { flex: 1; }
+/* Les boutons d'une boite passent a la ligne plutot que de sortir du cadre :
+   l'ecran de vente en aligne cinq (Imprimer, Ticket PDF, Facture A4,
+   Facture PDF, Vente suivante) et le dernier se retrouvait coupe. */
+.boite .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.boite .actions .bouton {
+  flex: 1 1 auto;
+  min-width: 128px;
+}
+/* « Vente suivante » est l'action qui compte : elle garde toute sa largeur
+   et reste sur sa propre ligne quand la place manque. */
+.boite .actions .bouton:not(.discret) {
+  flex-basis: 100%;
+}
+@media (min-width: 760px) {
+  .boite .actions .bouton:not(.discret) { flex-basis: auto; }
+}
 
 pre.ticket {
   margin: 0 0 4px;
