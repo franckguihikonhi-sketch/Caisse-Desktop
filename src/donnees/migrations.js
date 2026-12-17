@@ -820,6 +820,67 @@ function marquerAccesStandardAChanger(base) {
  * que le code attend. Plutot que de refuser la connexion avec un message
  * technique, on remet la colonne manquante en place au demarrage.
  */
+/**
+ * Le schema complet, tel qu'il doit etre : on construit une base neuve en
+ * memoire et on lit ce qu'elle contient. Aucune liste a tenir a jour a la
+ * main, donc aucune chance qu'elle prenne du retard sur les migrations.
+ */
+let schemaDeReference = null;
+
+function schemaAttendu() {
+  if (schemaDeReference) return schemaDeReference;
+  const { BaseSqlite } = require('./sqlite');
+  const temoin = new BaseSqlite(':memory:');
+  try {
+    migrer(temoin);
+    schemaDeReference = temoin
+      .prepare(
+        "SELECT type, name, sql FROM sqlite_master " +
+          "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' " +
+          "AND type IN ('table', 'index', 'trigger', 'view')"
+      )
+      .all()
+      .map((objet) => ({ type: objet.type, nom: objet.name, sql: objet.sql }));
+  } finally {
+    temoin.close();
+  }
+  return schemaDeReference;
+}
+
+/**
+ * Recree les tables et index absents.
+ *
+ * Une migration qui echoue a mi-chemin est annulee en bloc par SQLite, mais
+ * le numero de palier, lui, avance quand meme : la base se croit a jour alors
+ * qu'il lui manque une table. L'ecran concerne s'ouvre alors sur un
+ * « no such table ». Le logiciel remet donc d'office les objets manquants a
+ * chaque ouverture, au lieu d'attendre qu'un ecran se casse.
+ *
+ * Aucune donnee n'est touchee : on ne cree que ce qui n'existe pas.
+ */
+function reparerObjetsManquants(base) {
+  const presents = new Set(
+    base
+      .prepare("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")
+      .all()
+      .map((objet) => objet.name)
+  );
+  const recrees = [];
+  // Les tables d'abord : un index ne peut pas preceder sa table.
+  const ordre = { table: 0, view: 1, index: 2, trigger: 3 };
+  for (const objet of [...schemaAttendu()].sort((a, b) => ordre[a.type] - ordre[b.type])) {
+    if (presents.has(objet.nom)) continue;
+    try {
+      base.exec(objet.sql);
+      recrees.push(objet.nom);
+    } catch (_erreur) {
+      // Un objet qu'on n'arrive pas a recreer ne doit pas empecher la caisse
+      // d'ouvrir : les autres ecrans continuent de fonctionner.
+    }
+  }
+  return recrees;
+}
+
 function reparerSchema(base) {
   const reparees = [];
   for (const attendue of COLONNES_ATTENDUES) {
@@ -828,6 +889,7 @@ function reparerSchema(base) {
       if (attendue.colonne === 'doit_changer_mot_de_passe') marquerAccesStandardAChanger(base);
     }
   }
+  for (const nom of reparerObjetsManquants(base)) reparees.push(nom);
   return reparees;
 }
 
@@ -859,7 +921,11 @@ function migrer(base) {
       appliquees += 1;
     } catch (erreur) {
       if (!DEJA_EN_PLACE.test(String(erreur.message))) throw erreur;
+      // SQLite a annule le palier en entier, y compris la partie qui manquait
+      // vraiment. Avancer le numero sans rien d'autre laisserait une base
+      // incomplete qui se croit a jour : on remet donc les objets absents.
       base.pragma('user_version = ' + migration.version);
+      reparerObjetsManquants(base);
       rejoues.push(migration.version);
     }
   }
@@ -871,4 +937,4 @@ function migrer(base) {
   };
 }
 
-module.exports = { MIGRATIONS, migrer, reparerSchema, colonneExiste, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };
+module.exports = { MIGRATIONS, migrer, reparerSchema, reparerObjetsManquants, schemaAttendu, colonneExiste, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };
