@@ -210,6 +210,24 @@ const Clotures = {
               texte: formater(vue.ventesSansAchatConnu) + ' de ventes sans facture d achat trouvee.',
             }));
           }
+          /* Marchandise comptee deux fois : c'est l'erreur qui fausse le plus
+             le benefice, et elle ne se voit pas dans les totaux. */
+          if (vue.doublonsMatiere.length > 0) {
+            resume.append(creer('p', {
+              classe: 'aide alerte',
+              texte: 'Attention : ' + formater(vue.montantDoublons) + ' semblent comptes deux fois. '
+                + 'Une depense de matiere tombe le meme jour et pour le meme montant qu un achat. '
+                + 'Sans correction, le benefice affiche est trop bas de ' + formater(vue.montantDoublons) + '.',
+            }));
+            for (const doublon of vue.doublonsMatiere) {
+              resume.append(creer('p', {
+                classe: 'aide',
+                texte: '— ' + doublon.date + ' : depense ' + doublon.depense
+                  + ' et achat ' + doublon.achat + ', ' + formater(doublon.montant)
+                  + '. Gardez l achat et supprimez la depense, ou l inverse.',
+              }));
+            }
+          }
         } catch (erreur) {
           signaler(erreur.message);
         }

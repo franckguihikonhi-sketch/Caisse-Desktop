@@ -159,7 +159,24 @@ const TableauBord = {
       panneau.append(ligne('Resultat depuis le 1er du mois', mois.resultat,
         mois.resultat < 0 ? 'alerte' : ''));
     }
-    if (jour.resultat < 0) {
+    /* La marchandise saisie deux fois est l'erreur qui fausse le plus le
+       benefice : on l'annonce avant de conclure que la journee est mauvaise. */
+    const doublons = jour.doublonsMatiere ?? [];
+    if (doublons.length > 0) {
+      panneau.append(creer('p', {
+        classe: 'aide alerte',
+        texte: 'Attention : ' + formater(jour.montantDoublons) + ' semblent comptes deux fois. '
+          + 'Une depense de matiere tombe le meme jour et pour le meme montant qu un achat. '
+          + 'Le resultat ci-dessus est donc trop bas de ' + formater(jour.montantDoublons) + '.',
+      }));
+      for (const doublon of doublons) {
+        panneau.append(creer('p', {
+          classe: 'aide',
+          texte: '— depense ' + doublon.depense + ' et achat ' + doublon.achat
+            + ' : ' + formater(doublon.montant) + '. Gardez l un des deux.',
+        }));
+      }
+    } else if (jour.resultat < 0) {
       panneau.append(creer('p', {
         classe: 'aide alerte',
         texte: 'La journee coute plus qu elle ne rapporte : verifiez les achats du marche et les prix de vente.',

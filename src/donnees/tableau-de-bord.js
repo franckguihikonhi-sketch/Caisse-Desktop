@@ -204,6 +204,9 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
   const coutMarchandises = rentabilite.coutRevientNet;
   const resultat = chiffreAffaires - coutMarchandises - ventilation.total;
   const taux = chiffreAffaires > 0 ? Math.round((resultat / chiffreAffaires) * 1000) / 10 : 0;
+  // Une marchandise saisie en achat ET en depense matiere est retiree deux
+  // fois : le benefice affiche serait trop bas sans qu'on sache pourquoi.
+  const doublons = depenses.doublonsMatiere(base, { du: debut, au: fin });
 
   return {
     du: debut,
@@ -211,6 +214,8 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
     chiffreAffaires,
     coutMarchandises,
     ventesSansCoutAchat: sansCout,
+    doublonsMatiere: doublons.lignes,
+    montantDoublons: doublons.montant,
     depenses: {
       total: ventilation.total,
       matiere: ventilation.matiere,

@@ -377,6 +377,63 @@ function parModeSession(base, sessionId) {
     .all(sessionId);
 }
 
+/**
+ * Marchandise comptee deux fois.
+ *
+ * Un casier paye au fournisseur doit etre saisi UNE seule fois : soit dans
+ * Achats (il entre en stock, et son cout sort a la vente), soit dans Depenses
+ * sur un poste matiere. Saisi des deux cotes, il est retire deux fois du
+ * resultat et le benefice s'effondre sans raison.
+ *
+ * On ne peut pas le deviner a coup sur, mais une depense de matiere tombee le
+ * meme jour et pour le meme montant qu'un achat est un doublon dans la quasi
+ * totalite des cas. On le signale, sans jamais corriger en silence : c'est au
+ * patron de dire laquelle des deux saisies garder.
+ */
+function doublonsMatiere(base, { du, au } = {}) {
+  const debut = String(du).slice(0, 10);
+  const fin = String(au ?? du).slice(0, 10);
+
+  const achats = base
+    .prepare(
+      'SELECT numero, date(date_achat) AS jourAchat, total_ttc AS montant FROM achats ' +
+        "WHERE date(date_achat) BETWEEN ? AND ? AND statut != 'annule'"
+    )
+    .all(debut, fin);
+  if (achats.length === 0) return { lignes: [], montant: 0 };
+
+  const matieres = base
+    .prepare(
+      'SELECT depenses.numero AS numero, date(depenses.date_depense) AS jourDepense, ' +
+        'lignes_depense.montant AS montant FROM lignes_depense ' +
+        'JOIN depenses ON depenses.id = lignes_depense.depense_id ' +
+        'JOIN postes_depense ON postes_depense.code = lignes_depense.poste ' +
+        'WHERE date(depenses.date_depense) BETWEEN ? AND ? ' +
+        "AND depenses.statut = 'validee' AND postes_depense.matiere = 1"
+    )
+    .all(debut, fin);
+
+  const lignes = [];
+  const achatsPris = new Set();
+  for (const depense of matieres) {
+    const jumeau = achats.find(
+      (achat) =>
+        !achatsPris.has(achat.numero) &&
+        achat.jourAchat === depense.jourDepense &&
+        Math.round(Number(achat.montant)) === Math.round(Number(depense.montant))
+    );
+    if (!jumeau) continue;
+    achatsPris.add(jumeau.numero);
+    lignes.push({
+      depense: depense.numero,
+      achat: jumeau.numero,
+      date: depense.jourDepense,
+      montant: Math.round(Number(depense.montant)),
+    });
+  }
+  return { lignes, montant: lignes.reduce((somme, l) => somme + l.montant, 0) };
+}
+
 module.exports = {
   MODES,
   postes,
@@ -388,6 +445,7 @@ module.exports = {
   lire,
   lister,
   parPoste,
+  doublonsMatiere,
   ratioMatiere,
   parModeSession,
 };

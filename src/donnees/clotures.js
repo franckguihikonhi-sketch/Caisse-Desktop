@@ -170,6 +170,10 @@ function apercu(base, { du = null, au = null } = {}) {
     .get(debut, fin).total;
   const ventesPeriode = Math.max(0, ventesBrutes - retoursPeriode);
 
+  // Meme controle que le tableau de bord : une marchandise saisie a la fois
+  // en achat et en depense matiere est retiree deux fois du resultat.
+  const doublons = depenses().doublonsMatiere(base, { du: debut, au: fin });
+
   const margeStock = chiffreAffaires - coutMarchandises;
   const resultat = ventesPeriode - coutMarchandises - ventilation.total;
 
@@ -187,6 +191,8 @@ function apercu(base, { du = null, au = null } = {}) {
     coutMarchandises,
     margeStock,
     ventesSansAchatConnu: sansAchat.reduce((s, a) => s + a.chiffreAffaires, 0),
+    doublonsMatiere: doublons.lignes,
+    montantDoublons: doublons.montant,
     lignesSansAchatConnu: sansAchat.length,
     depenses: {
       total: ventilation.total,
