@@ -37,6 +37,7 @@
       "src/**/*",
       "package.json",
       "README.md",
+      "preconfiguration.json",
       "!**/*.db",
       "!**/*.db-journal",
       "!**/*.db-shm",

@@ -6,6 +6,7 @@ const { BaseSqlite } = require('./sqlite');
 
 const utilisateurs = require('./utilisateurs');
 const { migrer, reparerSchema, DERNIERE_VERSION } = require('./migrations');
+const preconfiguration = require('./preconfiguration');
 
 const PARAMETRES_PAR_DEFAUT = {
   'boutique.nom': 'Ma boutique',
@@ -99,8 +100,12 @@ function ouvrir(chemin, options = {}) {
   const poser = base.prepare(
     'INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO NOTHING'
   );
+  // Un installateur prepare pour une enseigne livre deja son nom, son metier
+  // et ses tables. « DO NOTHING » protege les bases existantes : ces valeurs
+  // ne servent qu'a la toute premiere ouverture.
+  const valeursDepart = { ...PARAMETRES_PAR_DEFAUT, ...preconfiguration.reglagesLivres() };
   const semer = base.transaction(() => {
-    for (const [cle, valeur] of Object.entries(PARAMETRES_PAR_DEFAUT)) poser.run(cle, valeur);
+    for (const [cle, valeur] of Object.entries(valeursDepart)) poser.run(cle, valeur);
     utilisateurs.assurerAccesStandard(base);
   });
   semer();

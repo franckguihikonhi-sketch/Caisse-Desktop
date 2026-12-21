@@ -1,0 +1,9 @@
+{
+  "enseigne": "Resto Kelly",
+  "parametres": {
+    "boutique.nom": "Resto Kelly",
+    "activite.mode": "restaurant",
+    "restaurant.tables": "Table 1-12",
+    "restaurant.familles_bar": "Bieres, Sucreries, Boissons, Eaux, Vins, Alcools"
+  }
+}
