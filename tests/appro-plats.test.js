@@ -235,3 +235,42 @@ test('l ecran client affiche le nom du plat, pas seulement la quantite', () => {
   assert.match(vente, /this\.totaux\?\.lignes \?\? this\.panier/);
   assert.match(vente, /libelle: ligne\.designation/);
 });
+
+test('chaque classe de l ecran Appro plats existe vraiment dans le style', () => {
+  // « doux », « bloc » et « petit » n'existaient pas : le texte secondaire
+  // n'etait pas mis en forme et les trois boutons d'une ligne poussaient le
+  // tableau hors de l ecran.
+  const js = lire('src', 'rendu', 'appro-plats.js');
+  const css = lire('src', 'rendu', 'style.css');
+  const html = lire('src', 'rendu', 'index.html');
+
+  const utilisees = new Set();
+  for (const m of js.matchAll(/classe: '([^']+)'/g)) {
+    for (const c of m[1].split(/\s+/)) if (c) utilisees.add(c);
+  }
+  const manquantes = [...utilisees].sort()
+    .filter((c) => !css.includes('.' + c) && !html.includes(c));
+  assert.deepEqual(manquantes, [], 'classes sans style : ' + manquantes.join(', '));
+});
+
+test('la liste de choix des plats est bien posee dans la boite', () => {
+  const js = lire('src', 'rendu', 'appro-plats.js');
+  // marquerBoiteDefilante ne RENVOIE rien : passee comme enfant, elle
+  // ajoutait « undefined » et la liste des plats n'apparaissait jamais.
+  assert.equal(/marquerBoiteDefilante\([^)]*\),\n/.test(js), false,
+    'une fonction sans valeur de retour ne doit pas servir d enfant');
+  assert.match(js, /creer\('h3', \{ texte: 'Quel plat preparez-vous \?' \}\),\s*\n\s*liste,/);
+});
+
+test('le tableau des plats a autant de colonnes que son en-tete', () => {
+  const html = lire('src', 'rendu', 'index.html');
+  const table = html.slice(html.indexOf('tableau-appro'));
+  const entete = table.slice(0, table.indexOf('</thead>'));
+  // Attention : « <thead> » contient aussi « <th ».
+  const colonnes = (entete.match(/<th[\s>]/g) || []).length;
+
+  const js = lire('src', 'rendu', 'appro-plats.js');
+  const colspan = Number((js.match(/colspan: '(\d+)'/) || [])[1]);
+  assert.equal(colspan, colonnes,
+    'la ligne « aucun plat » doit couvrir exactement ' + colonnes + ' colonnes');
+});

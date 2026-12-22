@@ -100,7 +100,7 @@ const ApproPlats = {
     if (liste.length === 0) {
       corps.append(creer('tr', {}, [
         creer('td', {
-          classe: 'vide', attributs: { colspan: '8' },
+          classe: 'vide', attributs: { colspan: '7' },
           texte: this.plats.length === 0
             ? 'Aucun plat a la carte. Les plats sont les articles qui ne sont pas servis au bar : '
               + 'creez-les dans Articles avec une famille comme « Plats » ou « Grillades ».'
@@ -127,7 +127,7 @@ const ApproPlats = {
     });
 
     const marge = plat.marge.prixAchat <= 0
-      ? creer('span', { classe: 'doux', texte: 'prix d achat manquant' })
+      ? creer('span', { classe: 'libelle-doux', texte: 'prix d achat manquant' })
       : creer('span', {
         classe: plat.marge.perte ? 'montant-negatif' : '',
         texte: formater(plat.marge.gain) + (plat.marge.taux === null ? '' : '  (' + plat.marge.taux + ' %)'),
@@ -136,7 +136,7 @@ const ApproPlats = {
     return creer('tr', {}, [
       creer('td', {}, [
         creer('strong', { texte: plat.designation }),
-        creer('small', { classe: 'bloc doux', texte: plat.categorie || 'sans famille' }),
+        creer('small', { classe: 'libelle-doux', texte: plat.categorie || 'sans famille' }),
       ]),
       creer('td', { classe: 'nombre montant', texte: formater(plat.prixAchat) }),
       creer('td', { classe: 'nombre montant', texte: formater(plat.prixVente) }),
@@ -170,14 +170,14 @@ const ApproPlats = {
       const liste = creer('div', { classe: 'liste-choix' });
       for (const p of this.plats) {
         liste.append(creer('button', {
-          classe: 'bouton discret bloc',
+          classe: 'bouton discret choix-ligne',
           texte: p.designation + '  -  ' + formater(p.prixVente),
           sur: { click: () => fermer(p) },
         }));
       }
       return creer('div', {}, [
         creer('h3', { texte: 'Quel plat preparez-vous ?' }),
-        marquerBoiteDefilante(liste),
+        liste,
         creer('div', { classe: 'actions' }, [
           creer('button', { classe: 'bouton discret', texte: 'Annuler', sur: { click: () => fermer(null) } }),
         ]),

@@ -7138,6 +7138,9 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   gap: 4px;
 }
 .carte-appro strong { font-size: 1.5rem; }
+/* L'avertissement « prix d achat manquant » est un message, pas une carte :
+   il doit prendre toute la largeur sous la rangee. */
+.cartes-appro .message { grid-column: 1 / -1; margin: 0; }
 .carte-appro small { color: #66756f; }
 /* Un plat epuise se voit de loin : c'est ce qu'il ne faut plus proposer. */
 .carte-appro.alerte { border-color: #b4232d; background: #fff5f6; }
@@ -7157,5 +7160,13 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 .etat-non-suivi { background: #eef1f0; color: #66756f; }
 
 .tableau-appro .actions-ligne { white-space: nowrap; }
-.tableau-appro small.bloc { display: block; }
+/* Trois boutons par ligne : sans taille reduite, la colonne pousse le
+   tableau hors de l'ecran sur un poste de caisse en 1366 de large. */
+.tableau-appro .bouton.petit,
+.bouton.petit {
+  padding: 6px 10px;
+  font-size: .85rem;
+}
+/* La famille du plat, sous son nom. */
+.tableau-appro td .libelle-doux { display: block; margin-top: 2px; font-size: .82rem; }
 .montant-negatif { color: #b4232d; font-weight: 800; }
