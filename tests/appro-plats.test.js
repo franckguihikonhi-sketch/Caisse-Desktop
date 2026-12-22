@@ -1,0 +1,196 @@
+'use strict';
+
+/* Appro plats : le stock de la cuisine, et rien que la cuisine.
+   Le patron prepare des portions le matin, la caisse les decompte, il declare
+   les invendus le soir. Les boissons n'entrent jamais dans cet ecran. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { ouvrir, ecrireParametres } = require('../src/donnees/base');
+const articles = require('../src/donnees/articles');
+const approPlats = require('../src/donnees/appro-plats');
+const metier = require('../src/metier/appro-plats');
+
+const racine = path.join(__dirname, '..');
+const lire = (...bouts) => fs.readFileSync(path.join(racine, ...bouts), 'utf8');
+
+function carte() {
+  const base = ouvrir(':memory:');
+  ecrireParametres(base, { 'activite.mode': 'restaurant' });
+  const plat = articles.creer(base, {
+    reference: 'ATT', designation: 'Attieke poisson', prixUnitaire: 2500,
+    categorie: 'Plats', suiviStock: false,
+  });
+  const biere = articles.creer(base, {
+    reference: 'BIE', designation: 'Biere 66', prixUnitaire: 1500,
+    categorie: 'Bieres', stock: 40,
+  });
+  return { base, plat, biere };
+}
+
+test('un plat est ce qui part en cuisine, une boisson reste au bar', () => {
+  const familles = 'Bieres, Sucreries, Boissons';
+  assert.equal(metier.estPlat({ categorie: 'Plats' }, familles), true);
+  assert.equal(metier.estPlat({ categorie: 'Grillades' }, familles), true);
+  assert.equal(metier.estPlat({ categorie: 'Bieres' }, familles), false);
+  // La casse et les espaces ne doivent pas faire basculer un article de cote.
+  assert.equal(metier.estPlat({ categorie: '  bieres ' }, familles), false);
+  // Sans famille, c'est de la cuisine : on prefere le montrer que le perdre.
+  assert.equal(metier.estPlat({ categorie: null }, familles), true);
+});
+
+test('l ecran ne liste que les plats', () => {
+  const { base } = carte();
+  const { plats } = approPlats.lister(base);
+  assert.deepEqual(plats.map((p) => p.designation), ['Attieke poisson']);
+  base.close();
+});
+
+test('approvisionner ajoute des portions et retient le cout matiere', () => {
+  const { base, plat } = carte();
+  const apres = approPlats.approvisionner(base, { articleId: plat.id, quantite: 20, prixAchatUnitaire: 900 });
+
+  assert.equal(apres.stock, 20);
+  assert.equal(apres.prixAchat, 900);
+  assert.equal(apres.prixVente, 2500);
+  assert.equal(apres.marge.gain, 1600);
+  assert.equal(apres.marge.taux, 64);
+  assert.equal(apres.etat, 'ok');
+  base.close();
+});
+
+test('un plat sans decompte se met a decompter des le premier appro', () => {
+  const { base, plat } = carte();
+  // Livre sans suivi : sinon le patron approvisionne et le stock ne bouge
+  // jamais, sans aucun message pour le lui dire.
+  assert.equal(articles.lireParId(base, plat.id).suiviStock, false);
+  const apres = approPlats.approvisionner(base, { articleId: plat.id, quantite: 10 });
+  assert.equal(apres.suiviStock, true);
+  assert.equal(apres.stock, 10);
+  base.close();
+});
+
+test('une boisson est refusee, meme en appelant directement', () => {
+  const { base, biere } = carte();
+  for (const appel of [
+    () => approPlats.approvisionner(base, { articleId: biere.id, quantite: 5 }),
+    () => approPlats.declarerPerte(base, { articleId: biere.id, quantite: 1, motif: 'casse' }),
+    () => approPlats.fixerPrix(base, { articleId: biere.id, prixVente: 2000 }),
+  ]) {
+    assert.throws(appel, /servi au bar/, 'le bar ne doit pas etre touche depuis Appro plats');
+  }
+  // Et son stock n'a pas bouge d'une unite.
+  assert.equal(articles.lireParId(base, biere.id).stock, 40);
+  base.close();
+});
+
+test('les invendus du soir sortent du stock et exigent une explication', () => {
+  const { base, plat } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 20, prixAchatUnitaire: 900 });
+
+  assert.throws(
+    () => approPlats.declarerPerte(base, { articleId: plat.id, quantite: 3, motif: '   ' }),
+    /pourquoi/,
+    'une perte sans motif ne doit pas passer'
+  );
+
+  const apres = approPlats.declarerPerte(base, { articleId: plat.id, quantite: 3, motif: 'invendus du soir' });
+  assert.equal(apres.stock, 17);
+  base.close();
+});
+
+test('on ne peut pas perdre plus de portions qu il n en reste', () => {
+  const { base, plat } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 5 });
+  assert.throws(
+    () => approPlats.declarerPerte(base, { articleId: plat.id, quantite: 9, motif: 'jetes' }),
+    /Stock insuffisant/
+  );
+  assert.equal(approPlats.lister(base).plats[0].stock, 5);
+  base.close();
+});
+
+test('les prix se corrigent sans ouvrir la fiche article complete', () => {
+  const { base, plat } = carte();
+  const apres = approPlats.fixerPrix(base, { articleId: plat.id, prixVente: 3000, prixAchatUnitaire: 1200 });
+  assert.equal(apres.prixVente, 3000);
+  assert.equal(apres.prixAchat, 1200);
+  assert.equal(apres.marge.gain, 1800);
+
+  assert.throws(() => approPlats.fixerPrix(base, { articleId: plat.id, prixVente: 0 }), /positif/);
+  assert.throws(() => approPlats.fixerPrix(base, { articleId: plat.id, prixAchatUnitaire: -5 }), /negatif/);
+  assert.throws(() => approPlats.fixerPrix(base, { articleId: plat.id }), /Aucun prix/);
+  base.close();
+});
+
+test('un plat qui coute plus cher qu il ne rapporte est signale', () => {
+  const perte = metier.marge(1000, 1400);
+  assert.equal(perte.gain, -400);
+  assert.equal(perte.perte, true);
+  // Sans prix d'achat on n'invente pas un taux de marge.
+  assert.equal(metier.marge(2500, 0).taux, null);
+  assert.equal(metier.marge(2500, 0).perte, false);
+});
+
+test('l etat dit ce qui est epuise et ce qui va manquer', () => {
+  assert.equal(metier.etatStock({ stock: 0, seuilAlerte: 5, suiviStock: true }), 'epuise');
+  assert.equal(metier.etatStock({ stock: 4, seuilAlerte: 5, suiviStock: true }), 'bientot');
+  assert.equal(metier.etatStock({ stock: 30, seuilAlerte: 5, suiviStock: true }), 'ok');
+  assert.equal(metier.etatStock({ stock: 0, suiviStock: false }), 'non-suivi');
+  // Sans seuil, on ne crie pas avant que ce soit reellement fini.
+  assert.equal(metier.etatStock({ stock: 1, seuilAlerte: 0, suiviStock: true }), 'ok');
+});
+
+test('le resume compte ce qui manque et la matiere immobilisee', () => {
+  const r = metier.resume([
+    { stock: 0, seuilAlerte: 2, suiviStock: true, prixAchat: 900 },
+    { stock: 2, seuilAlerte: 5, suiviStock: true, prixAchat: 500 },
+    { stock: 10, seuilAlerte: 2, suiviStock: true, prixAchat: 300 },
+    { stock: 0, suiviStock: false, prixAchat: 0 },
+  ]);
+  assert.equal(r.total, 4);
+  assert.equal(r.suivis, 3);
+  assert.equal(r.epuises, 1);
+  assert.equal(r.bientot, 1);
+  assert.equal(r.sansPrixAchat, 1);
+  assert.equal(r.valeurStock, 2 * 500 + 10 * 300);
+});
+
+test('le cout d un appro se calcule avant d enregistrer', () => {
+  assert.equal(metier.coutAppro(20, 900), 18000);
+  assert.equal(metier.coutAppro(0, 900), 0);
+  assert.equal(metier.coutAppro(-3, 900), 0);
+  assert.equal(metier.coutAppro('abc', 900), 0);
+});
+
+test('l onglet est branche, reserve au restaurant, et passe par le pont', () => {
+  const html = lire('src', 'rendu', 'index.html');
+  assert.match(html, /data-vue="approPlats"[^>]*data-restaurant="oui"/,
+    'une boutique sans cuisine ne doit pas voir cet onglet');
+  assert.match(html, /id="vue-approPlats"/);
+  assert.match(html, /<script src="appro-plats\.js"><\/script>/);
+
+  assert.match(lire('src', 'rendu', 'app.js'), /approPlats: \{ titre:/);
+
+  const pont = lire('src', 'principal', 'passerelle.js');
+  for (const canal of ['approPlats:lister', 'approPlats:approvisionner', 'approPlats:perte',
+    'approPlats:fixerPrix', 'approPlats:suivreStock']) {
+    assert.equal(pont.includes(canal), true, 'canal manquant : ' + canal);
+  }
+  // Changer un stock ou un prix est un droit, pas un geste de passage.
+  const canaux = lire('src', 'principal', 'canaux.js');
+  assert.match(canaux, /approPlats:approvisionner[\s\S]{0,300}STOCK_MOUVEMENT/);
+  assert.match(canaux, /approPlats:fixerPrix[\s\S]{0,300}ARTICLES_GERER/);
+});
+
+test('le ticket d encaissement propose le retour tout de suite', () => {
+  const vente = lire('src', 'rendu', 'vente.js');
+  assert.match(vente, /texte: 'Retour ticket'/);
+  // Reserve a qui en a le droit.
+  assert.match(vente, /App\.peut\('vente:retour'\)[\s\S]{0,300}Retour ticket/);
+  // Et c'est le MEME retour que depuis l'onglet Caisse : une seule mecanique.
+  assert.match(vente, /Journal\.retourner\(vente\)/);
+});

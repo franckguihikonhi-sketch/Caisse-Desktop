@@ -1462,6 +1462,22 @@ const Vente = {
             },
           },
         }),
+        /* Retour tout de suite apres l'encaissement : le client qui change
+           d'avis est encore devant le comptoir. Meme traitement que depuis
+           l'onglet Caisse -- une seule facon de faire un retour, donc une
+           seule a verifier. */
+        App.peut('vente:retour')
+          ? creer('button', {
+            classe: 'bouton discret', texte: 'Retour ticket',
+            sur: {
+              click: async () => {
+                fermer(null);
+                await Journal.retourner(vente);
+                this.envoyerEcranClient();
+              },
+            },
+          })
+          : creer('span'),
         creer('button', { classe: 'bouton', texte: 'Vente suivante', sur: { click: () => fermer(null) } }),
       ]);
 

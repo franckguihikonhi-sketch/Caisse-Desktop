@@ -330,6 +330,7 @@ window.caisse = {
  exports:{csv:()=>ok({dossier:'demo-export',nombreFichiers:6,fichiers:[]})},
  salle:{infos:()=>ok({actif:false,port:0,adresses:[]}),appliquer:()=>ok({actif:false,port:0,adresses:[]})},
  // Ecran client : l'apercu navigateur n'a qu'un seul ecran.
+ approPlats:{lister:()=>ok({plats:[],resume:{total:0,suivis:0,epuises:0,bientot:0,sansPrixAchat:0,valeurStock:0}}),approvisionner:()=>ok(null),perte:()=>ok(null),fixerPrix:()=>ok(null),suivreStock:()=>ok(null)},
  ecranClient:{etat:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),appliquer:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),afficher:()=>ok(false)},
  ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},
  etiquettes:{formats:()=>[{id:'a4-3x8',nom:'Planche A4'}],imprimer:()=>ok({chemin:'e.pdf'}),pdf:()=>ok({chemin:'e.pdf'})},

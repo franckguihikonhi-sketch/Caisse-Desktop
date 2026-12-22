@@ -15,6 +15,7 @@ const clotures = require('../donnees/clotures');
 const caisse = require('../donnees/caisse');
 const stocks = require('../donnees/stocks');
 const inventaires = require('../donnees/inventaires');
+const approPlats = require('../donnees/appro-plats');
 const tableauDeBord = require('../donnees/tableau-de-bord');
 const benefices = require('../donnees/benefices');
 const audit = require('../donnees/audit');
@@ -178,6 +179,25 @@ function enregistrerCanaux(bd, session) {
   }, droit(P.STOCK_MOUVEMENT,
     (_a, r) => ({ action: 'mouvement', entite: 'stock', entiteId: r.id, resume: r.articleReference + ' ' + r.type + ' ' + r.quantiteLibelle + ' - ' + r.motif, details: r })));
   repondre('stock:lister', (options) => stocks.lister(bd, options ?? {}), droit(P.STOCK_LIRE));
+  // Appro plats : la cuisine seulement. Lire demande le droit stock, et
+  // changer quelque chose demande le droit de bouger un stock ou un prix.
+  repondre('approPlats:lister', (options) => approPlats.lister(bd, options ?? {}), droit(P.STOCK_LIRE));
+  repondre('approPlats:approvisionner', (demande) =>
+    approPlats.approvisionner(bd, { ...demande, utilisateurId: session.utilisateur.id }),
+  droit(P.STOCK_MOUVEMENT,
+    (a, r) => ({ action: 'appro', entite: 'plat', entiteId: r.id, resume: 'Appro cuisine : ' + r.designation + ' +' + a.quantite + ' portion(s)', details: r })));
+  repondre('approPlats:perte', (demande) => {
+    const motif = exigerMotif(demande?.motif, 'La perte de portions');
+    return approPlats.declarerPerte(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
+  }, droit(P.STOCK_MOUVEMENT,
+    (a, r) => ({ action: 'perte', entite: 'plat', entiteId: r.id, resume: 'Invendus : ' + r.designation + ' -' + a.quantite + ' portion(s)', details: r })));
+  repondre('approPlats:fixerPrix', (demande) => approPlats.fixerPrix(bd, demande ?? {}),
+    droit(P.ARTICLES_GERER,
+      (_a, r) => ({ action: 'prix', entite: 'plat', entiteId: r.id, resume: r.designation + ' : achat ' + r.prixAchat + ', vente ' + r.prixVente, details: r })));
+  repondre('approPlats:suivreStock', (demande) => approPlats.suivreStock(bd, demande ?? {}),
+    droit(P.ARTICLES_GERER,
+      (_a, r) => ({ action: 'suivi', entite: 'plat', entiteId: r.id, resume: r.designation + (r.suiviStock ? ' : portions decomptees' : ' : sans decompte'), details: r })));
+
   repondre('inventaires:preparer', () => inventaires.preparer(bd), droit(P.INVENTAIRE_GERER));
   repondre('inventaires:lister', (options) => inventaires.lister(bd, options ?? {}), droit(P.INVENTAIRE_GERER));
   repondre('inventaires:enregistrer', (donnees) => inventaires.enregistrer(bd, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.INVENTAIRE_GERER,

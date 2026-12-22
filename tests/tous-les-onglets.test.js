@@ -164,7 +164,8 @@ test('le mode restaurant renomme les onglets sans en supprimer aucun', () => {
     assert.equal(onglet.restaurant, false, 'l onglet ' + vue + ' ne doit pas etre reserve au restaurant');
   }
 
-  // Seules les depenses de marche sont propres au maquis.
+  // Propres au maquis : les depenses de marche et l'appro des plats. Une
+  // boutique de revente n'a ni marche du matin ni cuisine.
   const propresAuMaquis = ONGLETS.filter((o) => o.restaurant).map((o) => o.vue);
-  assert.deepEqual(propresAuMaquis, ['depenses']);
+  assert.deepEqual(propresAuMaquis, ['depenses', 'approPlats']);
 });

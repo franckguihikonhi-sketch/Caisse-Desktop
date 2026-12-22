@@ -6496,6 +6496,7 @@ body { overflow: hidden; }
 #vue-tableauBord.actif,
 #vue-achats.actif,
 #vue-depenses.actif,
+#vue-approPlats.actif,
 #vue-benefices.actif,
 #vue-clotures.actif,
 #vue-stock.actif,
@@ -7109,3 +7110,52 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   accent-color: #0b7f4d;
   cursor: pointer;
 }
+
+/* --- Appro plats ----------------------------------------------------------
+   Meme grammaire visuelle que Depenses : un bandeau, des cartes de resume,
+   puis le tableau. */
+.appro-page { display: flex; flex-direction: column; gap: 16px; }
+.appro-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.recherche-appro { min-width: 240px; }
+.cartes-appro {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.carte-appro {
+  background: var(--panneau, #fff);
+  border: 1px solid var(--bordure, #e5eee8);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.carte-appro strong { font-size: 1.5rem; }
+.carte-appro small { color: #66756f; }
+/* Un plat epuise se voit de loin : c'est ce qu'il ne faut plus proposer. */
+.carte-appro.alerte { border-color: #b4232d; background: #fff5f6; }
+.carte-appro.attention { border-color: #c98a00; background: #fffaf0; }
+
+.etiquette-etat {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.etat-ok { background: #e7f8ee; color: #0b7f4d; }
+.etat-bientot { background: #fff2d6; color: #8a5d00; }
+.etat-epuise { background: #ffe2e6; color: #b4232d; }
+.etat-non-suivi { background: #eef1f0; color: #66756f; }
+
+.tableau-appro .actions-ligne { white-space: nowrap; }
+.tableau-appro small.bloc { display: block; }
+.montant-negatif { color: #b4232d; font-weight: 800; }

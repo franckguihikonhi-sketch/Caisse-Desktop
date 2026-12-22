@@ -81,6 +81,14 @@ contextBridge.exposeInMainWorld('caisse', {
     mouvement: appeler('stock:mouvement'),
     lister: appeler('stock:lister'),
   },
+  // Appro plats : la cuisine, jamais le bar.
+  approPlats: {
+    lister: appeler('approPlats:lister'),
+    approvisionner: appeler('approPlats:approvisionner'),
+    perte: appeler('approPlats:perte'),
+    fixerPrix: appeler('approPlats:fixerPrix'),
+    suivreStock: appeler('approPlats:suivreStock'),
+  },
   inventaires: {
     preparer: appeler('inventaires:preparer'),
     enregistrer: appeler('inventaires:enregistrer'),
