@@ -11,10 +11,9 @@ on:
   workflow_dispatch:
   push:
     branches: [arena/01a0c660-caisse-desktop]
-    paths:
-      - 'config/*.json'
-      - '.github/workflows/build-enseigne.yml'
-      - 'src/donnees/preconfiguration.js'
+    # Pas de filtre de chemins : un installateur d'enseigne doit contenir les
+    # memes corrections que l'installateur generique. Un filtre l'avait laisse
+    # en arriere d'une version.
 
 jobs:
   build-enseigne:
