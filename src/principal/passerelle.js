@@ -88,6 +88,8 @@ contextBridge.exposeInMainWorld('caisse', {
     perte: appeler('approPlats:perte'),
     fixerPrix: appeler('approPlats:fixerPrix'),
     suivreStock: appeler('approPlats:suivreStock'),
+    historique: appeler('approPlats:historique'),
+    annuler: appeler('approPlats:annuler'),
   },
   inventaires: {
     preparer: appeler('inventaires:preparer'),

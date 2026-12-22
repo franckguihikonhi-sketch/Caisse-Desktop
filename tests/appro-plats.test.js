@@ -274,3 +274,89 @@ test('le tableau des plats a autant de colonnes que son en-tete', () => {
   assert.equal(colspan, colonnes,
     'la ligne « aucun plat » doit couvrir exactement ' + colonnes + ' colonnes');
 });
+
+test('annuler un appro remet le stock comme avant', () => {
+  const { base, plat } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 200, prixAchatUnitaire: 900 });
+  assert.equal(approPlats.lister(base).plats[0].stock, 200);
+
+  const [appro] = approPlats.listerAppros(base);
+  assert.equal(appro.quantite, 200);
+  assert.equal(appro.cout, 180000);
+  assert.equal(appro.annule, false);
+
+  const fait = approPlats.annulerAppro(base, { mouvementId: appro.id, motif: '20 et non 200' });
+  assert.equal(fait.annule, true);
+  assert.equal(fait.plat.stock, 0);
+  base.close();
+});
+
+test('l appro annule reste dans l historique, jamais efface', () => {
+  const { base, plat } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 30 });
+  const [appro] = approPlats.listerAppros(base);
+  approPlats.annulerAppro(base, { mouvementId: appro.id, motif: 'mauvais plat' });
+
+  const historique = approPlats.listerAppros(base);
+  assert.equal(historique.length, 1, 'la trace du premier geste doit rester');
+  assert.equal(historique[0].annule, true);
+  assert.match(historique[0].motifAnnulation, /mauvais plat/);
+
+  // Le mouvement d'annulation n'est pas lui-meme un appro.
+  assert.equal(historique.filter((a) => a.quantite === 30).length, 1);
+  base.close();
+});
+
+test('on ne peut pas annuler deux fois, ni sans raison', () => {
+  const { base, plat } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 10 });
+  const [appro] = approPlats.listerAppros(base);
+
+  assert.throws(() => approPlats.annulerAppro(base, { mouvementId: appro.id, motif: '  ' }), /pourquoi/);
+  approPlats.annulerAppro(base, { mouvementId: appro.id, motif: 'erreur' });
+  assert.throws(() => approPlats.annulerAppro(base, { mouvementId: appro.id, motif: 'encore' }), /deja ete annule/);
+  assert.throws(() => approPlats.annulerAppro(base, { mouvementId: 9999, motif: 'x' }), /introuvable/);
+  base.close();
+});
+
+test('un appro deja vendu ne peut pas etre annule en creant du stock negatif', () => {
+  const { base, plat } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 20 });
+  const [appro] = approPlats.listerAppros(base);
+
+  // Quinze portions parties en salle.
+  base.prepare('UPDATE articles SET stock = 5 WHERE id = ?').run(plat.id);
+  assert.throws(
+    () => approPlats.annulerAppro(base, { mouvementId: appro.id, motif: 'trop tard' }),
+    /il ne reste que 5 portion/
+  );
+  assert.equal(approPlats.lister(base).plats[0].stock, 5, 'le stock ne doit pas avoir bouge');
+  base.close();
+});
+
+test('l historique ne montre que la cuisine', () => {
+  const { base, plat, biere } = carte();
+  approPlats.approvisionner(base, { articleId: plat.id, quantite: 5 });
+  // Une entree de boissons, faite par Achats.
+  require('../src/donnees/stocks').mouvement(base, {
+    articleId: biere.id, type: 'entree', quantite: 24, unite: 'piece', motif: 'Achat casier',
+  });
+
+  const historique = approPlats.listerAppros(base);
+  assert.deepEqual(historique.map((a) => a.designation), ['Attieke poisson']);
+  base.close();
+});
+
+test('seul l administrateur peut annuler un appro', () => {
+  const utilisateurs = require('../src/donnees/utilisateurs');
+  assert.equal(utilisateurs.PERMISSIONS.APPRO_ANNULER, 'appro:annuler');
+  assert.equal(utilisateurs.permissionsDuRole('administrateur').includes('appro:annuler'), true);
+  for (const role of ['gerant', 'caissier', 'stock', 'comptable']) {
+    assert.equal(utilisateurs.permissionsDuRole(role).includes('appro:annuler'), false,
+      'le role ' + role + ' ne doit pas pouvoir annuler un appro');
+  }
+
+  // Le canal exige ce droit, et l'ecran cache le bouton sans lui.
+  assert.match(lire('src', 'principal', 'canaux.js'), /approPlats:annuler[\s\S]{0,400}APPRO_ANNULER/);
+  assert.match(lire('src', 'rendu', 'appro-plats.js'), /App\.peut\('appro:annuler'\)/);
+});

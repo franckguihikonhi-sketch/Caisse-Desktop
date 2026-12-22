@@ -198,6 +198,14 @@ function enregistrerCanaux(bd, session) {
     droit(P.ARTICLES_GERER,
       (_a, r) => ({ action: 'suivi', entite: 'plat', entiteId: r.id, resume: r.designation + (r.suiviStock ? ' : portions decomptees' : ' : sans decompte'), details: r })));
 
+  repondre('approPlats:historique', (options) => approPlats.listerAppros(bd, options ?? {}), droit(P.STOCK_LIRE));
+  // Annuler un appro refait le stock a l'envers : droit reserve au patron.
+  repondre('approPlats:annuler', (demande) => {
+    const motif = exigerMotif(demande?.motif, "L annulation d un appro");
+    return approPlats.annulerAppro(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
+  }, droit(P.APPRO_ANNULER,
+    (_a, r) => ({ action: 'annulation', entite: 'appro', entiteId: r.id, resume: 'Appro annule : ' + r.designation + ' -' + r.quantite + ' portion(s) - ' + r.motifAnnulation, details: r })));
+
   repondre('inventaires:preparer', () => inventaires.preparer(bd), droit(P.INVENTAIRE_GERER));
   repondre('inventaires:lister', (options) => inventaires.lister(bd, options ?? {}), droit(P.INVENTAIRE_GERER));
   repondre('inventaires:enregistrer', (donnees) => inventaires.enregistrer(bd, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.INVENTAIRE_GERER,

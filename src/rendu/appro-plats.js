@@ -25,6 +25,10 @@ const ApproPlats = {
         sur: { click: () => this.choisirPuisApprovisionner() },
       }),
       creer('button', {
+        classe: 'bouton discret espace-gauche', texte: 'Historique des appros',
+        sur: { click: () => this.ouvrirHistorique() },
+      }),
+      creer('button', {
         classe: 'bouton discret espace-gauche', texte: 'Actualiser',
         sur: { click: () => this.charger() },
       })
@@ -296,6 +300,106 @@ const ApproPlats = {
 
     if (fait) {
       annoncer('Prix enregistres pour ' + fait.designation + '.', 'succes');
+      await this.charger();
+    }
+  },
+
+  /* --- Historique des appros ------------------------------------------------
+     Le patron se trompe parfois de plat ou de nombre. Il doit pouvoir defaire
+     son geste lui-meme, sans toucher a la base. L'appro annule reste visible,
+     barre : on ne cache pas une erreur, on la corrige au vu de tous. */
+
+  async ouvrirHistorique() {
+    let appros = [];
+    try {
+      appros = await appeler(window.caisse.approPlats.historique({ limite: 100 }));
+    } catch (erreur) {
+      return annoncer(erreur.message, 'erreur');
+    }
+
+    const peutAnnuler = App.peut('appro:annuler');
+    await ouvrirBoite((fermer) => {
+      const liste = creer('div', { classe: 'liste-choix' });
+
+      if (appros.length === 0) {
+        liste.append(creer('p', { classe: 'vide', texte: 'Aucun appro enregistre pour le moment.' }));
+      }
+
+      for (const appro of appros) {
+        const titre = appro.quantite + ' x ' + appro.designation
+          + (appro.cout > 0 ? '  -  ' + formater(appro.cout) : '');
+        const detail = heureDe(appro.date) + (appro.utilisateur ? '  -  ' + appro.utilisateur : '');
+
+        liste.append(creer('div', { classe: 'ligne-appro' + (appro.annule ? ' annule' : '') }, [
+          creer('div', {}, [
+            creer('strong', { texte: titre }),
+            creer('small', { classe: 'libelle-doux', texte: detail }),
+            appro.annule
+              ? creer('small', { classe: 'libelle-doux', texte: 'Annule : ' + (appro.motifAnnulation ?? '') })
+              : creer('span'),
+          ]),
+          !appro.annule && peutAnnuler
+            ? creer('button', {
+              classe: 'bouton discret petit', texte: 'Annuler',
+              sur: { click: () => { fermer(null); this.annulerAppro(appro); } },
+            })
+            : creer('span'),
+        ]));
+      }
+
+      return creer('div', {}, [
+        creer('h3', { texte: 'Historique des appros' }),
+        creer('p', {
+          classe: 'aide',
+          texte: peutAnnuler
+            ? 'Annuler un appro remet le stock comme avant. L appro reste affiche, barre, avec la raison.'
+            : 'Seul l administrateur peut annuler un appro.',
+        }),
+        liste,
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton', texte: 'Fermer', sur: { click: () => fermer(null) } }),
+        ]),
+      ]);
+    });
+  },
+
+  async annulerAppro(appro) {
+    const erreur = creer('p', { classe: 'message erreur' });
+    const motif = creer('input', { attributs: { type: 'text', placeholder: 'erreur de saisie, mauvais plat...' } });
+
+    const fait = await ouvrirBoite((fermer) => creer('div', {}, [
+      creer('h3', { texte: 'Annuler cet appro ?' }),
+      creer('p', {
+        classe: 'aide',
+        texte: appro.quantite + ' x ' + appro.designation + ' du ' + heureDe(appro.date)
+          + '. Les ' + appro.quantite + ' portion(s) vont ressortir du stock.',
+      }),
+      erreur,
+      creer('label', { texte: 'Pourquoi' }, [motif]),
+      creer('div', { classe: 'actions' }, [
+        creer('button', { classe: 'bouton discret', texte: 'Revenir', sur: { click: () => fermer(null) } }),
+        creer('button', {
+          classe: 'bouton', texte: 'Annuler l appro',
+          sur: {
+            click: async () => {
+              if (!motif.value.trim()) {
+                return afficherMessage(erreur, 'Dites pourquoi cet appro est annule.');
+              }
+              try {
+                fermer(await appeler(window.caisse.approPlats.annuler({
+                  mouvementId: appro.id, motif: motif.value.trim(),
+                })));
+              } catch (probleme) {
+                afficherMessage(erreur, probleme.message);
+              }
+            },
+          },
+        }),
+      ]),
+    ]));
+
+    if (fait) {
+      annoncer('Appro annule. ' + fait.plat.designation + ' : ' + fait.plat.stock + ' portion(s).', 'succes');
       await this.charger();
     }
   },

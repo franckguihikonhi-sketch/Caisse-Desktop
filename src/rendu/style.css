@@ -7170,3 +7170,17 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 /* La famille du plat, sous son nom. */
 .tableau-appro td .libelle-doux { display: block; margin-top: 2px; font-size: .82rem; }
 .montant-negatif { color: #b4232d; font-weight: 800; }
+
+/* Historique des appros : un appro annule reste visible, barre. */
+.ligne-appro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--bordure, #e5eee8);
+  border-radius: 10px;
+}
+.ligne-appro small { display: block; }
+.ligne-appro.annule { opacity: .6; }
+.ligne-appro.annule strong { text-decoration: line-through; }

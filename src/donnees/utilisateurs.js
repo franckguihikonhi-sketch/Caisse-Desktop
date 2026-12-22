@@ -24,6 +24,9 @@ const PERMISSIONS = Object.freeze({
   STOCK_LIRE: 'stock:lire',
   STOCK_MOUVEMENT: 'stock:mouvement',
   INVENTAIRE_GERER: 'inventaire:gerer',
+  // Annuler un appro de cuisine refait le stock a l'envers : reserve au
+  // patron, meme un gerant ne l'a pas.
+  APPRO_ANNULER: 'appro:annuler',
   CLIENTS_LIRE: 'clients:lire',
   CLIENTS_GERER: 'clients:gerer',
   CLIENTS_REGLER: 'clients:regler',
