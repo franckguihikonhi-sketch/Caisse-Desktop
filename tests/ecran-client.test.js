@@ -186,3 +186,17 @@ test('un installateur d enseigne peut livrer l ecran client deja allume', () => 
   const preconfiguration = require('../src/donnees/preconfiguration');
   assert.equal(preconfiguration.CLES_AUTORISEES.includes('affichage.ecran_client'), true);
 });
+
+test('l ecran client est en fond blanc et ecriture rouge', () => {
+  const page = lire('src', 'rendu', 'ecran-client.html');
+
+  assert.match(page, /background: #fff;/, 'le fond doit etre blanc');
+  assert.match(page, /--rouge: #c1121f/, 'le texte doit etre rouge');
+  // Plus aucune trace du fond sombre d'origine, sinon des zones resteraient noires.
+  assert.equal(page.includes('#0f1b2a'), false, 'fond sombre oublie quelque part');
+  assert.equal(page.includes('#0b7f4d'), false, 'bandeau vert oublie en haut');
+  assert.equal(page.includes('color: #fff;\n    display: flex'), false);
+
+  // La fenetre s'ouvre en blanc : sinon l'acheteur voit un eclair noir.
+  assert.match(lire('src', 'principal', 'fenetre-client.js'), /backgroundColor: '#ffffff'/);
+});

@@ -8,12 +8,22 @@
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:;">
 <title>Ecran client</title>
 <style>
+  /* Fond blanc, ecriture rouge : demande du patron.
+     Deux rouges seulement -- un rouge franc pour ce que le client doit lire de
+     loin (nom, total, monnaie) et un rouge sombre pour le detail des lignes,
+     qui se lit de pres. Sur fond blanc, un rouge trop clair devient illisible
+     des qu'une lampe du maquis se reflete sur l'ecran. */
+  :root {
+    --rouge: #c1121f;
+    --rouge-sombre: #8d0f18;
+    --trait: #f1c9cc;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
     font-family: Segoe UI, system-ui, sans-serif;
-    background: #0f1b2a;
-    color: #fff;
+    background: #fff;
+    color: var(--rouge);
     display: flex;
     flex-direction: column;
     cursor: none;              /* rien a cliquer de ce cote du comptoir */
@@ -22,7 +32,9 @@
   }
   header {
     padding: 2.2vh 3vw;
-    background: #0b7f4d;
+    background: #fff;
+    color: var(--rouge);
+    border-bottom: 4px solid var(--rouge);
     font-size: 3.4vh;
     font-weight: 900;
     letter-spacing: .5px;
@@ -31,7 +43,7 @@
     align-items: baseline;
     gap: 2vw;
   }
-  header small { font-size: 2.1vh; font-weight: 600; opacity: .85; }
+  header small { font-size: 2.1vh; font-weight: 700; color: var(--rouge-sombre); }
 
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2vh 3vw; }
 
@@ -44,8 +56,8 @@
     gap: 2vh;
     text-align: center;
   }
-  #accueil .titre { font-size: 6vh; font-weight: 900; }
-  #accueil .sous { font-size: 2.6vh; opacity: .7; }
+  #accueil .titre { font-size: 6vh; font-weight: 900; color: var(--rouge); }
+  #accueil .sous { font-size: 2.6vh; color: var(--rouge-sombre); opacity: .75; }
 
   #lignes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1vh; overflow: hidden; }
   .ligne {
@@ -54,32 +66,45 @@
     align-items: baseline;
     gap: 1.5vw;
     font-size: 3.2vh;
+    color: var(--rouge-sombre);
     padding: 1vh 0;
-    border-bottom: 1px solid rgba(255,255,255,.12);
+    border-bottom: 1px solid var(--trait);
   }
-  .ligne .qte { font-weight: 900; color: #7ee3b0; }
+  .ligne .qte { font-weight: 900; color: var(--rouge); }
   .ligne .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ligne .prix { font-variant-numeric: tabular-nums; font-weight: 700; }
-  .masquees { font-size: 2.2vh; opacity: .6; padding-top: .8vh; }
+  .masquees { font-size: 2.2vh; color: var(--rouge-sombre); opacity: .7; padding-top: .8vh; }
 
-  footer { padding: 2vh 3vw 3vh; background: #0a1420; }
+  footer { padding: 2vh 3vw 3vh; background: #fff; border-top: 4px solid var(--rouge); }
   .total {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     font-size: 7vh;
     font-weight: 900;
+    color: var(--rouge);
     font-variant-numeric: tabular-nums;
   }
-  .total .mot { font-size: 3.4vh; opacity: .8; }
+  .total .mot { font-size: 3.4vh; color: var(--rouge-sombre); }
   .appoint {
     display: flex;
     justify-content: space-between;
     font-size: 3vh;
+    color: var(--rouge-sombre);
     margin-top: 1.2vh;
     font-variant-numeric: tabular-nums;
   }
-  .appoint.rendu { color: #ffd34d; font-weight: 900; font-size: 4.2vh; }
+  /* La monnaie a rendre est la ligne qui evite les disputes au comptoir :
+     elle est encadree pour qu'on la voie sans chercher. */
+  .appoint.rendu {
+    color: #fff;
+    background: var(--rouge);
+    font-weight: 900;
+    font-size: 4.2vh;
+    padding: 1vh 1.5vw;
+    border-radius: 10px;
+    margin-top: 1.5vh;
+  }
   [hidden] { display: none !important; }
 </style>
 </head>

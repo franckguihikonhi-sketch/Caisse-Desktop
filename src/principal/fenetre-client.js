@@ -69,7 +69,8 @@ function appliquer(actif) {
     fullscreen: true,
     skipTaskbar: true,
     focusable: false,          // un clic de l'acheteur ne vole pas la saisie
-    backgroundColor: '#0f1b2a',
+    // Blanc comme la page : sans cela l'ecran clignote en sombre a l'ouverture.
+    backgroundColor: '#ffffff',
     title: 'Ecran client',
     webPreferences: {
       preload: path.join(__dirname, 'passerelle-client.js'),
