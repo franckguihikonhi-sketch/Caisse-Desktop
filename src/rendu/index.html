@@ -475,6 +475,20 @@
             </div>
           </form>
 
+          <form class="panneau" id="formulaire-ecran-client">
+            <h3>Ecran client (caisse a double ecran)</h3>
+            <p class="aide">Si votre caisse a un deuxieme ecran tourne vers l'acheteur, il affiche les articles passes, le total et la monnaie a rendre. Rien d'autre : ni marge, ni stock, ni bouton. Windows doit etre en mode <strong>Etendre</strong> (touche Windows + P), pas « Dupliquer ».</p>
+            <p class="message succes" id="message-ecran-client"></p>
+            <label class="ligne-case">
+              <input type="checkbox" name="affichage.ecran_client">
+              Afficher le ticket sur le deuxieme ecran
+            </label>
+            <div class="actions empilees-mobile">
+              <button type="submit" class="bouton">Enregistrer et appliquer</button>
+            </div>
+            <div id="etat-ecran-client"></div>
+          </form>
+
           <form class="panneau" id="formulaire-salle">
             <h3>Prise de commande en salle</h3>
             <p class="aide">Les telephones du service, sur le meme Wi-Fi, prennent la commande en salle : ils ouvrent une table, posent les plats et envoient les bons sur l'imprimante de ce poste. Aucun encaissement depuis un telephone : l'argent passe toujours par la caisse. Laissez <strong>0</strong> pour garder ce poste hors reseau.</p>

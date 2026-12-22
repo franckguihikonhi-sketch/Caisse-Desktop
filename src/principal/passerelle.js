@@ -34,6 +34,12 @@ contextBridge.exposeInMainWorld('caisse', {
   tableauDeBord: {
     lire: appeler('tableauDeBord:lire'),
   },
+  // Caisses a double ecran : ce que voit l'acheteur.
+  ecranClient: {
+    etat: appeler('ecranClient:etat'),
+    appliquer: appeler('ecranClient:appliquer'),
+    afficher: appeler('ecranClient:afficher'),
+  },
   benefices: {
     lister: appeler('benefices:lister'),
   },

@@ -20,6 +20,7 @@ const Reglages = {
     this.chargerImpression();
     this.chargerSecurite();
     await this.chargerSalle();
+    await this.chargerEcranClient();
 
     // Les comptes ont leur propre onglet ; ici on ne garde qu'un raccourci.
     const panneauComptes = $('#bouton-aller-utilisateurs').closest('.panneau');
@@ -84,6 +85,84 @@ const Reglages = {
       afficherMessage($('#message-impression'), 'Reglages d impression enregistres.', 'succes');
     } catch (erreur) {
       afficherMessage($('#message-impression'), erreur.message, 'erreur');
+    }
+  },
+
+  /* --- Ecran client ---------------------------------------------------------
+     Les caisses a double ecran montrent a l'acheteur ce qu'il achete et la
+     monnaie a lui rendre. On dit aussi combien d'ecrans sont branches : c'est
+     la premiere chose a verifier quand « rien ne s'affiche ». */
+
+  async chargerEcranClient() {
+    const formulaire = $('#formulaire-ecran-client');
+    if (!formulaire) return;
+    formulaire.hidden = !App.peut('parametres:gerer');
+    if (formulaire.hidden) return;
+    const case_ = formulaire.querySelector('[name="affichage.ecran_client"]');
+    case_.checked = String(App.parametres['affichage.ecran_client'] ?? '0') === '1';
+    await this.afficherEtatEcranClient();
+  },
+
+  async afficherEtatEcranClient(etat = null) {
+    const zone = $('#etat-ecran-client');
+    if (!zone) return;
+    vider(zone);
+    let infos = etat;
+    if (!infos) {
+      try {
+        infos = await appeler(window.caisse.ecranClient.etat());
+      } catch (_probleme) {
+        return;
+      }
+    }
+
+    zone.append(creer('p', {
+      classe: 'aide',
+      texte: 'Ecrans branches sur ce poste : ' + infos.ecrans + '.',
+    }));
+
+    if (!infos.actif) {
+      zone.append(creer('p', { classe: 'aide', texte: 'Ecran client eteint.' }));
+      return;
+    }
+    if (!infos.deuxiemeEcran) {
+      // Le cas le plus frequent : cable debranche, ou Windows en mode
+      // « Dupliquer » qui ne presente qu'un seul ecran aux programmes.
+      const alerte = creer('p', {
+        classe: 'message erreur',
+        texte: 'Un seul ecran detecte. Branchez le deuxieme ecran, puis mettez Windows '
+          + 'en mode « Etendre » (touche Windows + P). En mode « Dupliquer », '
+          + "l'acheteur verrait l'ecran du caissier.",
+      });
+      alerte.hidden = false;
+      zone.append(alerte);
+      return;
+    }
+    zone.append(creer('p', {
+      classe: 'base-active',
+      texte: infos.ouvert
+        ? 'Ecran client allume sur le deuxieme ecran.'
+        : 'Deuxieme ecran detecte. Enregistrez pour l allumer.',
+    }));
+  },
+
+  async enregistrerEcranClient(evenement) {
+    evenement.preventDefault();
+    const case_ = evenement.target.querySelector('[name="affichage.ecran_client"]');
+    const valeur = case_.checked ? '1' : '0';
+    try {
+      App.parametres = await appeler(window.caisse.parametres.ecrire({ 'affichage.ecran_client': valeur }));
+      const infos = await appeler(window.caisse.ecranClient.appliquer());
+      await this.afficherEtatEcranClient(infos);
+      afficherMessage($('#message-ecran-client'),
+        !infos.actif
+          ? 'Ecran client eteint.'
+          : infos.ouvert
+            ? 'Ecran client allume sur le deuxieme ecran.'
+            : 'Reglage enregistre, mais aucun deuxieme ecran n est detecte pour l instant.',
+        infos.actif && !infos.ouvert ? 'erreur' : 'succes');
+    } catch (erreur) {
+      afficherMessage($('#message-ecran-client'), erreur.message, 'erreur');
     }
   },
 

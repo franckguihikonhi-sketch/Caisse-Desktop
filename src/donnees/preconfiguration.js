@@ -36,6 +36,7 @@ const CLES_AUTORISEES = Object.freeze([
   'impression.taille_police',
   'impression.mode',
   'impression.silencieuse',
+  'affichage.ecran_client',
   'securite.verrouillage_minutes',
 ]);
 

@@ -26,7 +26,11 @@ const Vente = {
     });
 
     $('#remise-globale').addEventListener('input', () => this.rafraichirTotaux());
-    $('#montant-recu').addEventListener('input', () => this.rafraichirRendu());
+    $('#montant-recu').addEventListener('input', () => {
+      this.rafraichirRendu();
+      // L'acheteur doit voir sa monnaie se calculer pendant qu'on tape.
+      this.envoyerEcranClient();
+    });
     $('#bouton-choisir-client').addEventListener('click', () => this.choisirClientCredit());
     $('#bouton-encaisser').addEventListener('click', () => this.encaisser());
 
@@ -675,6 +679,24 @@ const Vente = {
     }
     const afficheur = $('#afficheur-total-vente');
     if (afficheur) afficheur.textContent = formater(this.totaux?.totalTtc ?? 0);
+    this.envoyerEcranClient();
+  },
+
+  /* Caisses a double ecran : l'acheteur suit ce qui passe et voit sa monnaie.
+     Appel volontairement silencieux -- un ecran client en panne ne doit
+     jamais bloquer un encaissement. */
+  envoyerEcranClient() {
+    if (!window.caisse?.ecranClient) return;
+    window.caisse.ecranClient.afficher({
+      panier: this.panier.map((ligne) => ({
+        libelle: ligne.libelle ?? ligne.nom,
+        quantite: ligne.quantite,
+        totalTtc: ligne.totalTtc ?? ligne.total,
+      })),
+      totaux: this.totaux ? { totalTtc: this.totaux.totalTtc } : null,
+      mode: this.mode,
+      recu: Number($('#montant-recu')?.value) || 0,
+    }).catch(() => {});
   },
 
   async ouvrirCaisseRapide() {

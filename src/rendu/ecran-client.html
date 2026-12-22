@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Page tournee vers l'acheteur. Aucun bouton, aucune donnee de gestion.
+     Pas de reseau : tout vient du poste de caisse par le pont interne. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:;">
+<title>Ecran client</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Segoe UI, system-ui, sans-serif;
+    background: #0f1b2a;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    cursor: none;              /* rien a cliquer de ce cote du comptoir */
+    user-select: none;
+    overflow: hidden;
+  }
+  header {
+    padding: 2.2vh 3vw;
+    background: #0b7f4d;
+    font-size: 3.4vh;
+    font-weight: 900;
+    letter-spacing: .5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2vw;
+  }
+  header small { font-size: 2.1vh; font-weight: 600; opacity: .85; }
+
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2vh 3vw; }
+
+  #accueil {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2vh;
+    text-align: center;
+  }
+  #accueil .titre { font-size: 6vh; font-weight: 900; }
+  #accueil .sous { font-size: 2.6vh; opacity: .7; }
+
+  #lignes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1vh; overflow: hidden; }
+  .ligne {
+    display: grid;
+    grid-template-columns: 7vh 1fr auto;
+    align-items: baseline;
+    gap: 1.5vw;
+    font-size: 3.2vh;
+    padding: 1vh 0;
+    border-bottom: 1px solid rgba(255,255,255,.12);
+  }
+  .ligne .qte { font-weight: 900; color: #7ee3b0; }
+  .ligne .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ligne .prix { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .masquees { font-size: 2.2vh; opacity: .6; padding-top: .8vh; }
+
+  footer { padding: 2vh 3vw 3vh; background: #0a1420; }
+  .total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 7vh;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+  .total .mot { font-size: 3.4vh; opacity: .8; }
+  .appoint {
+    display: flex;
+    justify-content: space-between;
+    font-size: 3vh;
+    margin-top: 1.2vh;
+    font-variant-numeric: tabular-nums;
+  }
+  .appoint.rendu { color: #ffd34d; font-weight: 900; font-size: 4.2vh; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <header>
+    <span id="enseigne">Ivoire-Gestion</span>
+    <small id="compteur"></small>
+  </header>
+
+  <main>
+    <div id="accueil">
+      <div class="titre" id="accueil-titre">Bienvenue</div>
+      <div class="sous">Votre ticket s'affichera ici</div>
+    </div>
+    <div id="lignes" hidden></div>
+    <div class="masquees" id="masquees" hidden></div>
+  </main>
+
+  <footer id="pied" hidden>
+    <div class="total"><span class="mot">TOTAL A PAYER</span><span id="total">0</span></div>
+    <div class="appoint" id="bloc-recu" hidden><span>Recu</span><span id="recu">0</span></div>
+    <div class="appoint rendu" id="bloc-rendu" hidden><span>MONNAIE A RENDRE</span><span id="rendu">0</span></div>
+  </footer>
+
+  <script src="ecran-client.js"></script>
+</body>
+</html>

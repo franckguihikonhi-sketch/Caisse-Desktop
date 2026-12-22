@@ -7092,3 +7092,20 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 
 /* Le champ de fichier natif est laid et deroutant : on garde notre bouton. */
 .champ-photo-cachee { display: none; }
+
+/* Case a cocher alignee avec son texte : sans cela le label se met sous la
+   case et la ligne parait cassee. */
+.ligne-case {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ligne-case input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: #0b7f4d;
+  cursor: pointer;
+}

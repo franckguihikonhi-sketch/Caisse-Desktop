@@ -329,6 +329,8 @@ window.caisse = {
  base:{infos:()=>ok({mode:'local',fichier:'caisse.db',chemin:'demo/caisse.db',dossier:'demo',reseau:false}),sauvegardes:()=>ok([{nom:'caisse-2026-09-21.db',date:'2026-09-21T07:00:00Z',chemin:'demo'}]),testerReseau:()=>ok({ok:true,latenceMs:3,integrite:'ok',journal:'delete'}),choisirDossier:()=>ok({annule:true}),retablirLocale:()=>ok({mode:'local'}),sauvegarder:()=>ok({chemin:'demo.db'}),restaurerSauvegarde:()=>ok({annule:true}),redemarrer:()=>ok(true)},
  exports:{csv:()=>ok({dossier:'demo-export',nombreFichiers:6,fichiers:[]})},
  salle:{infos:()=>ok({actif:false,port:0,adresses:[]}),appliquer:()=>ok({actif:false,port:0,adresses:[]})},
+ // Ecran client : l'apercu navigateur n'a qu'un seul ecran.
+ ecranClient:{etat:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),appliquer:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),afficher:()=>ok(false)},
  ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},
  etiquettes:{formats:()=>[{id:'a4-3x8',nom:'Planche A4'}],imprimer:()=>ok({chemin:'e.pdf'}),pdf:()=>ok({chemin:'e.pdf'})},
  calcul:{formater:fmt,panier:panier,arrondirEspeces:(m)=>Math.round(+m/5)*5,rendreMonnaie:(d,r)=>({montantRecu:+r,rendu:Math.max(0,+r-+d)}),

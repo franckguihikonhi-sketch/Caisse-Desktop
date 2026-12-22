@@ -366,6 +366,7 @@ $('#formulaire-boutique').addEventListener('submit', (e) => Reglages.enregistrer
 $('#formulaire-impression').addEventListener('submit', (e) => Reglages.enregistrerImpression(e));
 $('#formulaire-securite').addEventListener('submit', (e) => Reglages.enregistrerSecurite(e));
 $('#formulaire-salle').addEventListener('submit', (e) => Reglages.enregistrerSalle(e));
+$('#formulaire-ecran-client').addEventListener('submit', (e) => Reglages.enregistrerEcranClient(e));
 $('#bouton-tester-impression').addEventListener('click', () => Reglages.testerImpression());
 $('#bouton-aller-utilisateurs').addEventListener('click', () => ouvrirVue('utilisateurs'));
 $('#bouton-tester-base-reseau').addEventListener('click', () => Reglages.testerBaseReseau());

@@ -12,6 +12,8 @@ const { enregistrerCanaux } = require('./canaux');
 const impression = require('./impression');
 const { creerServeurSalle } = require('./serveur-salle');
 const parefeu = require('./parefeu');
+const fenetreClient = require('./fenetre-client');
+const metierEcranClient = require('../metier/ecran-client');
 const configurationBase = require('./configuration-base');
 const sauvegardes = require('./sauvegardes');
 const exportsRapports = require('./exports');
@@ -713,6 +715,42 @@ function canauxSalle() {
   repondreIpc('salle:appliquer', () => demarrerServeurSalle(), { permission: P.PARAMETRES_GERER });
 }
 
+/* ---------------------------------------------------------------------------
+   Ecran client
+   Les caisses a double ecran montrent a l'acheteur ce qu'il achete et la
+   monnaie a lui rendre. Eteint tant que le patron ne l'allume pas.
+   --------------------------------------------------------------------------- */
+
+function ecranClientActif() {
+  return metierEcranClient.ecranClientDemande(lireParametres(bd));
+}
+
+function appliquerEcranClient() {
+  try {
+    return fenetreClient.appliquer(ecranClientActif());
+  } catch (erreur) {
+    noterDemarrage('Ecran client impossible : ' + erreur.message);
+    return { ouvert: false, ecrans: 0, deuxiemeEcran: false };
+  }
+}
+
+function canauxEcranClient() {
+  const P = utilisateurs.PERMISSIONS;
+  repondreIpc('ecranClient:etat', () => ({ ...fenetreClient.etat(), actif: ecranClientActif() }));
+  repondreIpc('ecranClient:appliquer', () => ({ ...appliquerEcranClient(), actif: ecranClientActif() }),
+    { permission: P.PARAMETRES_GERER });
+
+  // Envoye a chaque changement du panier : c'est le seul canal qui parle a
+  // l'acheteur. On remet en forme ici, le rendu n'impose rien.
+  repondreIpc('ecranClient:afficher', (vue = {}) => {
+    if (!ecranClientActif()) return false;
+    const parametres = lireParametres(bd);
+    const etat = metierEcranClient.etatAffiche({ ...vue, boutique: parametres['boutique.nom'] ?? '' });
+    etat.accueil = metierEcranClient.messageAccueil(parametres['boutique.nom'] ?? '');
+    return fenetreClient.peindre(etat);
+  });
+}
+
 /** Les memes actions, accessibles depuis l'interface et pas seulement du menu. */
 function canauxCatalogueBases() {
   const P = utilisateurs.PERMISSIONS;
@@ -770,6 +808,7 @@ app.whenReady().then(() => {
   canauxBaseDeDonnees();
   canauxCatalogueBases();
   canauxSalle();
+  canauxEcranClient();
   // La base en cours figure toujours dans les bases recentes : on la retrouve
   // meme apres etre passe sur une autre.
   try {
@@ -783,6 +822,7 @@ app.whenReady().then(() => {
   creerFenetre();
   construireMenu();
   demarrerServeurSalle();
+  appliquerEcranClient();
   noterDemarrage('Fenetre ouverte sur la base ' + baseActive.chemin);
 
   app.on('activate', () => {
@@ -796,5 +836,6 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   arreterServeurSalle();
+  fenetreClient.fermer();
   if (bd) bd.close();
 });
