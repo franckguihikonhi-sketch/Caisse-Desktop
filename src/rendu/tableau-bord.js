@@ -176,7 +176,25 @@ const TableauBord = {
             + ' : ' + formater(doublon.montant) + '. Gardez l un des deux.',
         }));
       }
-    } else if (jour.resultat < 0) {
+    }
+    /* La matiere des plats payee deux fois : une fois par le prix d achat
+       saisi dans Appro plats, une fois par les depenses du marche. */
+    if (jour.matiereDeuxFois) {
+      panneau.append(creer('p', {
+        classe: 'aide alerte',
+        texte: 'Attention : la matiere de la cuisine est comptee deux fois. '
+          + formater(jour.matiereDeuxFois.coutPlats) + ' viennent du prix d achat des plats vendus, '
+          + 'et ' + formater(jour.matiereDeuxFois.depensesMatiere) + ' des depenses de marche. '
+          + 'Les vivres sont payes une seule fois : gardez une seule des deux methodes.',
+      }));
+      panneau.append(creer('p', {
+        classe: 'aide',
+        texte: 'Soit vous notez le prix d achat de chaque plat dans Appro plats et vous ne '
+          + 'passez plus le marche en depense matiere, soit l inverse. Le resultat ci-dessus '
+          + 'est trop bas de ' + formater(Math.min(jour.matiereDeuxFois.coutPlats, jour.matiereDeuxFois.depensesMatiere)) + '.',
+      }));
+    }
+    if (doublons.length === 0 && !jour.matiereDeuxFois && jour.resultat < 0) {
       panneau.append(creer('p', {
         classe: 'aide alerte',
         texte: 'La journee coute plus qu elle ne rapporte : verifiez les achats du marche et les prix de vente.',

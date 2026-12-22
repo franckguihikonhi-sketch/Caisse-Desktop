@@ -7,6 +7,8 @@ const fournisseurs = require('./fournisseurs');
 const achats = require('./achats');
 const articles = require('./articles');
 const depenses = require('./depenses');
+const { lireParametres } = require('./base');
+const { listeFamilles, destinationLigne } = require('../metier/service-salle');
 
 function ventesDuJour(base, date = jour()) {
   const totaux = base.prepare(
@@ -124,7 +126,11 @@ function valorisationStock(base) {
     'SELECT COUNT(*) AS articlesActifs, COALESCE(SUM(stock), 0) AS unitesStock, ' +
       'COALESCE(SUM(stock * (' + coutPiece + ')), 0) AS valeurAchat, ' +
       'COALESCE(SUM(stock * prix_unitaire), 0) AS valeurVente, ' +
-      'COALESCE(SUM(CASE WHEN stock <= seuil_alerte THEN 1 ELSE 0 END), 0) AS articlesSousSeuil ' +
+      'COALESCE(SUM(CASE WHEN COALESCE(suivi_stock, 1) = 1 AND seuil_alerte > 0 ' +
+        'AND stock <= seuil_alerte THEN 1 ELSE 0 END), 0) AS articlesSousSeuil ' +
+      // Un plat prepare a la demande n'a pas de rayon : son stock vaut 0 en
+      // permanence. Le compter manquant afficherait « 5 articles en rupture »
+      // sur une carte de maquis parfaitement servie.
       'FROM articles WHERE actif = 1'
   ).get();
   const margePotentielle = ligne.valeurVente - ligne.valeurAchat;
@@ -191,6 +197,33 @@ function partSansCoutAchat(base, debut, fin) {
   ).get(debut, fin).total;
 }
 
+/**
+ * Ce que la matiere des PLATS a coute, vu depuis les prix d'achat saisis dans
+ * Appro plats.
+ *
+ * Ce montant et les depenses de marche paient la meme chose : les vivres. Les
+ * retirer tous les deux du chiffre d'affaires ferait disparaitre le benefice
+ * sans que personne comprenne pourquoi. On ne corrige rien ici, on mesure,
+ * pour pouvoir prevenir.
+ */
+function coutMatierePlats(base, debut, fin) {
+  const familles = listeFamilles(lireParametres(base)['restaurant.familles_bar']);
+  const lignes = base.prepare(
+    "SELECT COALESCE(articles.categorie, '') AS categorie, " +
+      'COALESCE(SUM(lignes_vente.prix_achat_unitaire * lignes_vente.quantite), 0) AS cout ' +
+      'FROM lignes_vente ' +
+      'JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
+      'JOIN articles ON articles.id = lignes_vente.article_id ' +
+      'WHERE date(ventes.date_vente) BETWEEN ? AND ? AND ventes.annulee = 0 ' +
+      'AND COALESCE(lignes_vente.prix_achat_unitaire, 0) > 0 ' +
+      'GROUP BY articles.categorie'
+  ).all(debut, fin);
+
+  return lignes
+    .filter((l) => destinationLigne({ categorie: l.categorie }, familles) === 'cuisine')
+    .reduce((somme, l) => somme + l.cout, 0);
+}
+
 function resultatPeriode(base, { du = jour(), au = null } = {}) {
   const debut = String(du).slice(0, 10);
   const fin = String(au ?? du).slice(0, 10);
@@ -207,6 +240,12 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
   // Une marchandise saisie en achat ET en depense matiere est retiree deux
   // fois : le benefice affiche serait trop bas sans qu'on sache pourquoi.
   const doublons = depenses.doublonsMatiere(base, { du: debut, au: fin });
+  // Meme piege, autre porte : la matiere des plats saisie dans Appro plats ET
+  // au marche. Les deux sortent du resultat, la cuisine est payee deux fois.
+  const coutPlats = coutMatierePlats(base, debut, fin);
+  const matiereDeuxFois = coutPlats > 0 && ventilation.matiere > 0
+    ? { coutPlats, depensesMatiere: ventilation.matiere }
+    : null;
 
   return {
     du: debut,
@@ -216,6 +255,7 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
     ventesSansCoutAchat: sansCout,
     doublonsMatiere: doublons.lignes,
     montantDoublons: doublons.montant,
+    matiereDeuxFois,
     depenses: {
       total: ventilation.total,
       matiere: ventilation.matiere,
@@ -229,7 +269,10 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
 
 function lire(base, { date = jour() } = {}) {
   const stockBas = articles.sousLeSeuil(base).slice(0, 8);
-  const rupture = base.prepare('SELECT COUNT(*) AS n FROM articles WHERE actif = 1 AND stock <= 0').get().n;
+  const rupture = base.prepare(
+    'SELECT COUNT(*) AS n FROM articles WHERE actif = 1 AND stock <= 0 ' +
+    'AND COALESCE(suivi_stock, 1) = 1'
+  ).get().n;
   const clientsResume = clients.synthese(base);
   const fournisseursResume = fournisseurs.synthese(base);
   const mois = bornesMois(date);
@@ -275,4 +318,5 @@ function lire(base, { date = jour() } = {}) {
 
 module.exports = {
   lire, ventesParJour, bornesMois, ventesPeriode, rentabilitePeriode, resultatPeriode, valorisationStock,
+  coutMatierePlats,
 };

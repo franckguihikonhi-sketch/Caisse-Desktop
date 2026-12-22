@@ -27,6 +27,8 @@ const benefices = require('./benefices');
 // besoin de la ventilation des depenses. Se requerir mutuellement au sommet
 // donnerait un module vide a l'un des deux.
 const depenses = () => require('./depenses');
+// Meme raison : la mesure de la matiere des plats vit dans le tableau de bord.
+const tableauDeBord = () => require('./tableau-de-bord');
 
 const METHODE = 'fifo';
 
@@ -173,6 +175,12 @@ function apercu(base, { du = null, au = null } = {}) {
   // Meme controle que le tableau de bord : une marchandise saisie a la fois
   // en achat et en depense matiere est retiree deux fois du resultat.
   const doublons = depenses().doublonsMatiere(base, { du: debut, au: fin });
+  // Et la matiere des plats, qui peut etre payee une fois par le prix d achat
+  // saisi dans Appro plats, une fois par le marche du matin.
+  const coutPlats = tableauDeBord().coutMatierePlats(base, debut, fin);
+  const matiereDeuxFois = coutPlats > 0 && ventilation.matiere > 0
+    ? { coutPlats, depensesMatiere: ventilation.matiere }
+    : null;
 
   const margeStock = chiffreAffaires - coutMarchandises;
   const resultat = ventesPeriode - coutMarchandises - ventilation.total;
@@ -193,6 +201,7 @@ function apercu(base, { du = null, au = null } = {}) {
     ventesSansAchatConnu: sansAchat.reduce((s, a) => s + a.chiffreAffaires, 0),
     doublonsMatiere: doublons.lignes,
     montantDoublons: doublons.montant,
+    matiereDeuxFois,
     lignesSansAchatConnu: sansAchat.length,
     depenses: {
       total: ventilation.total,

@@ -228,6 +228,16 @@ const Clotures = {
               }));
             }
           }
+          if (vue.matiereDeuxFois) {
+            resume.append(creer('p', {
+              classe: 'aide alerte',
+              texte: 'Attention : la matiere de la cuisine est comptee deux fois. '
+                + formater(vue.matiereDeuxFois.coutPlats) + ' viennent du prix d achat des plats vendus, '
+                + 'et ' + formater(vue.matiereDeuxFois.depensesMatiere) + ' des depenses de marche. '
+                + 'Gardez une seule des deux methodes : le benefice affiche est trop bas de '
+                + formater(Math.min(vue.matiereDeuxFois.coutPlats, vue.matiereDeuxFois.depensesMatiere)) + '.',
+            }));
+          }
         } catch (erreur) {
           signaler(erreur.message);
         }

@@ -327,7 +327,8 @@ function lister(base, { inclureInactifs = false } = {}) {
 
 function sousLeSeuil(base) {
   return base
-    .prepare(sqlArticles('') + 'WHERE articles.actif = 1 AND articles.seuil_alerte > 0 AND articles.stock <= articles.seuil_alerte ORDER BY articles.stock')
+    .prepare(sqlArticles('') + 'WHERE articles.actif = 1 AND COALESCE(articles.suivi_stock, 1) = 1 ' +
+      'AND articles.seuil_alerte > 0 AND articles.stock <= articles.seuil_alerte ORDER BY articles.stock')
     .all()
     .map(enLigne);
 }
