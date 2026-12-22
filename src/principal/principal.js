@@ -165,7 +165,13 @@ function creerFenetre() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
-  fenetre.on('closed', () => { fenetre = null; });
+  fenetre.on('closed', () => {
+    fenetre = null;
+    // L'ecran client n'a ni cadre ni bouton de fermeture et ne figure pas dans
+    // la barre des taches : laisse seul, il garde l'application vivante sans
+    // que personne puisse la fermer, et la mise a jour refuse de s'installer.
+    fenetreClient.fermer();
+  });
 }
 
 function repondreIpc(nom, traitement, { exigeSession = true, permission = null } = {}) {

@@ -200,3 +200,14 @@ test('l ecran client est en fond blanc et ecriture rouge', () => {
   // La fenetre s'ouvre en blanc : sinon l'acheteur voit un eclair noir.
   assert.match(lire('src', 'principal', 'fenetre-client.js'), /backgroundColor: '#ffffff'/);
 });
+
+test('fermer la caisse ferme aussi l ecran client', () => {
+  const principal = lire('src', 'principal', 'principal.js');
+
+  // Sans cela, l'ecran client -- sans cadre, absent de la barre des taches --
+  // garde l'application en vie : la mise a jour affiche
+  // « Ivoire-Gestion is running » et personne ne sait quoi fermer.
+  assert.match(principal, /fenetre\.on\('closed'[\s\S]{0,400}fenetreClient\.fermer\(\)/);
+  // Et a la fermeture complete de l'application.
+  assert.match(principal, /before-quit[\s\S]{0,200}fenetreClient\.fermer\(\)/);
+});
