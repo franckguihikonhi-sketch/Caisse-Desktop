@@ -52,9 +52,14 @@ function nombre(valeur) {
  */
 function etatAffiche({ panier = [], totaux = null, mode = 'especes', recu = 0, boutique = '' } = {}) {
   const lignes = (Array.isArray(panier) ? panier : []).map((ligne) => ({
-    libelle: String(ligne?.libelle ?? ligne?.nom ?? 'Article'),
+    // « designation » est le nom tel que la caisse le connait ; les autres
+    // noms sont acceptes pour qu'un appel d'un autre ecran marche aussi.
+    libelle: String(ligne?.libelle || ligne?.designation || ligne?.nom || 'Article'),
     quantite: nombre(ligne?.quantite),
-    total: nombre(ligne?.totalTtc ?? ligne?.total ?? nombre(ligne?.prix) * nombre(ligne?.quantite)),
+    total: nombre(
+      ligne?.totalTtc ?? ligne?.total ??
+      nombre(ligne?.prixUnitaire ?? ligne?.prix) * nombre(ligne?.quantite)
+    ),
   }));
 
   const total = nombre(totaux?.totalTtc);

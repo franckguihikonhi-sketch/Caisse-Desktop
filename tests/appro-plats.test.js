@@ -194,3 +194,44 @@ test('le ticket d encaissement propose le retour tout de suite', () => {
   // Et c'est le MEME retour que depuis l'onglet Caisse : une seule mecanique.
   assert.match(vente, /Journal\.retourner\(vente\)/);
 });
+
+test('un onglet n apparait que si le role ET le metier le permettent', () => {
+  const app = lire('src', 'rendu', 'app.js');
+
+  // Les deux regles vivaient a deux endroits : la seconde boucle ecrasait la
+  // premiere, donc l'appro des plats restait invisible au maquis et les
+  // ecrans de maquis apparaissaient dans une boutique.
+  assert.match(app, /function ongletVisible\(bouton\)[\s\S]{0,400}vueAutorisee\(bouton\)[\s\S]{0,300}dataset\.restaurant/);
+  assert.equal(/bouton\.hidden = !vueAutorisee\(bouton\)/.test(app), false,
+    'plus aucune boucle ne doit fixer la visibilite en ignorant le metier');
+  // Une seule fonction fixe la visibilite, appelee au demarrage et au
+  // changement de metier.
+  assert.equal((app.match(/appliquerVisibiliteOnglets\(\)/g) || []).length >= 3, true);
+  assert.match(lire('src', 'rendu', 'reglages.js'), /appliquerActivite\(\)/,
+    'basculer en restaurant doit faire apparaitre l onglet sans redemarrer');
+});
+
+test('l ecran client affiche le nom du plat, pas seulement la quantite', () => {
+  const ecran = require('../src/metier/ecran-client');
+
+  // La caisse nomme ses lignes « designation ». L'ecran client lisait
+  // « libelle » : l'acheteur voyait « x1 » sans nom et sans prix.
+  const etat = ecran.etatAffiche({
+    panier: [{ designation: 'Attieke poisson', quantite: 2, totalTtc: 5000 }],
+    totaux: { totalTtc: 5000 },
+  });
+  assert.equal(etat.lignes[0].libelle, 'Attieke poisson');
+  assert.equal(etat.lignes[0].total, 5000);
+
+  // Repli quand le total n'a pas encore ete calcule.
+  const repli = ecran.etatAffiche({
+    panier: [{ designation: 'Poulet braise', quantite: 2, prixUnitaire: 3000 }],
+  });
+  assert.equal(repli.lignes[0].libelle, 'Poulet braise');
+  assert.equal(repli.lignes[0].total, 6000);
+
+  // L'ecran de vente doit envoyer les lignes calculees, remise comprise.
+  const vente = lire('src', 'rendu', 'vente.js');
+  assert.match(vente, /this\.totaux\?\.lignes \?\? this\.panier/);
+  assert.match(vente, /libelle: ligne\.designation/);
+});

@@ -88,10 +88,11 @@ function appliquerActivite() {
     marque.textContent = motPiece(pluriel ? 2 : 1, { majuscule });
   }
 
-  // Ecrans propres a un metier : les depenses de marche n'ont de sens qu'au
-  // maquis. On masque l'onglet plutot que de le montrer vide a une boutique.
+  // Ecrans propres a un metier : les depenses de marche et l'appro des plats
+  // n'ont de sens qu'au maquis. On masque l'onglet plutot que de le montrer
+  // vide a une boutique.
+  appliquerVisibiliteOnglets();
   for (const bouton of $$('.navigation button[data-restaurant="oui"]')) {
-    bouton.hidden = !restaurant;
     if (!restaurant && bouton.classList.contains('actif')) ouvrirVue('tableauBord');
   }
 
@@ -102,6 +103,26 @@ function appliquerActivite() {
 
 function montrerEcran(nom) {
   for (const ecran of $$('.ecran')) ecran.classList.toggle('actif', ecran.id === 'ecran-' + nom);
+}
+
+/**
+ * Un onglet s'affiche quand les DEUX conditions sont remplies : le role y
+ * donne droit, et le metier le concerne.
+ *
+ * Les deux regles vivaient a deux endroits et s'ecrasaient l'une l'autre selon
+ * l'ordre d'appel : un onglet de maquis apparaissait dans une boutique, et
+ * l'appro des plats restait invisible au maquis. Une seule fonction, donc.
+ */
+function ongletVisible(bouton) {
+  if (!vueAutorisee(bouton)) return false;
+  if (bouton.dataset.restaurant === 'oui' && modeActivite() !== 'restaurant') return false;
+  return true;
+}
+
+function appliquerVisibiliteOnglets() {
+  for (const bouton of $$('.navigation button')) {
+    bouton.hidden = !ongletVisible(bouton);
+  }
 }
 
 function vueAutorisee(bouton) {
@@ -167,9 +188,7 @@ async function entrerDansApplication(utilisateur) {
   $('#nom-utilisateur').textContent = utilisateur.nom;
   $('#role-utilisateur').textContent = utilisateur.roleLibelle || utilisateur.role;
 
-  for (const bouton of $$('.navigation button')) {
-    bouton.hidden = !vueAutorisee(bouton);
-  }
+  appliquerVisibiliteOnglets();
 
   montrerEcran('application');
   Vente.reinitialiser();

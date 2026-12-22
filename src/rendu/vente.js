@@ -687,11 +687,15 @@ const Vente = {
      jamais bloquer un encaissement. */
   envoyerEcranClient() {
     if (!window.caisse?.ecranClient) return;
+    // Les lignes calculees portent le nom ET le total remise comprise. Le
+    // panier brut ne sert que si le calcul a echoue : sans cela l'acheteur
+    // voyait « x1 » sans nom et sans prix.
+    const source = this.totaux?.lignes ?? this.panier;
     window.caisse.ecranClient.afficher({
-      panier: this.panier.map((ligne) => ({
-        libelle: ligne.libelle ?? ligne.nom,
+      panier: source.map((ligne) => ({
+        libelle: ligne.designation,
         quantite: ligne.quantite,
-        totalTtc: ligne.totalTtc ?? ligne.total,
+        totalTtc: ligne.totalTtc ?? (ligne.prixUnitaire ?? 0) * (ligne.quantite ?? 0),
       })),
       totaux: this.totaux ? { totalTtc: this.totaux.totalTtc } : null,
       mode: this.mode,
