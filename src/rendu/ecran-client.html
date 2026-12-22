@@ -22,6 +22,9 @@
   html, body { height: 100%; }
   body {
     font-family: Segoe UI, system-ui, sans-serif;
+    /* Taille de base demandee : 18. Toutes les tailles ci-dessous partent de
+       la, et grandissent encore sur un grand ecran grace au max(). */
+    font-size: 18px;
     background: #fff;
     color: var(--rouge);
     display: flex;
@@ -35,7 +38,7 @@
     background: #fff;
     color: var(--rouge);
     border-bottom: 4px solid var(--rouge);
-    font-size: 3.4vh;
+    font-size: max(26px, 3.4vh);
     font-weight: 900;
     letter-spacing: .5px;
     display: flex;
@@ -43,7 +46,7 @@
     align-items: baseline;
     gap: 2vw;
   }
-  header small { font-size: 2.1vh; font-weight: 700; color: var(--rouge-sombre); }
+  header small { font-size: max(18px, 2.1vh); font-weight: 700; color: var(--rouge-sombre); }
 
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2vh 3vw; }
 
@@ -56,8 +59,8 @@
     gap: 2vh;
     text-align: center;
   }
-  #accueil .titre { font-size: 6vh; font-weight: 900; color: var(--rouge); }
-  #accueil .sous { font-size: 2.6vh; color: var(--rouge-sombre); opacity: .75; }
+  #accueil .titre { font-size: max(40px, 6vh); font-weight: 900; color: var(--rouge); }
+  #accueil .sous { font-size: max(20px, 2.6vh); color: var(--rouge-sombre); opacity: .75; }
 
   #lignes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1vh; overflow: hidden; }
   .ligne {
@@ -65,7 +68,7 @@
     grid-template-columns: 7vh 1fr auto;
     align-items: baseline;
     gap: 1.5vw;
-    font-size: 3.2vh;
+    font-size: max(24px, 3.2vh);
     color: var(--rouge-sombre);
     padding: 1vh 0;
     border-bottom: 1px solid var(--trait);
@@ -73,23 +76,23 @@
   .ligne .qte { font-weight: 900; color: var(--rouge); }
   .ligne .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ligne .prix { font-variant-numeric: tabular-nums; font-weight: 700; }
-  .masquees { font-size: 2.2vh; color: var(--rouge-sombre); opacity: .7; padding-top: .8vh; }
+  .masquees { font-size: max(18px, 2.2vh); color: var(--rouge-sombre); opacity: .7; padding-top: .8vh; }
 
   footer { padding: 2vh 3vw 3vh; background: #fff; border-top: 4px solid var(--rouge); }
   .total {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 7vh;
+    font-size: max(52px, 7vh);
     font-weight: 900;
     color: var(--rouge);
     font-variant-numeric: tabular-nums;
   }
-  .total .mot { font-size: 3.4vh; color: var(--rouge-sombre); }
+  .total .mot { font-size: max(26px, 3.4vh); color: var(--rouge-sombre); }
   .appoint {
     display: flex;
     justify-content: space-between;
-    font-size: 3vh;
+    font-size: max(22px, 3vh);
     color: var(--rouge-sombre);
     margin-top: 1.2vh;
     font-variant-numeric: tabular-nums;
@@ -100,7 +103,7 @@
     color: #fff;
     background: var(--rouge);
     font-weight: 900;
-    font-size: 4.2vh;
+    font-size: max(32px, 4.2vh);
     padding: 1vh 1.5vw;
     border-radius: 10px;
     margin-top: 1.5vh;

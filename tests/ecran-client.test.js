@@ -211,3 +211,19 @@ test('fermer la caisse ferme aussi l ecran client', () => {
   // Et a la fermeture complete de l'application.
   assert.match(principal, /before-quit[\s\S]{0,200}fenetreClient\.fermer\(\)/);
 });
+
+test('l ecriture de l ecran client ne descend jamais sous 18', () => {
+  const page = lire('src', 'rendu', 'ecran-client.html');
+  assert.match(page, /font-size: 18px;/, 'taille de base demandee');
+
+  // Chaque taille garde un plancher en pixels : sur un petit deuxieme ecran,
+  // les « vh » seuls donnaient un texte minuscule au bout du comptoir.
+  const tailles = [...page.matchAll(/font-size: ([^;]+);/g)].map((m) => m[1].trim());
+  for (const taille of tailles) {
+    if (taille === '18px') continue;
+    assert.match(taille, /^max\((\d+)px, [\d.]+vh\)$/, 'taille sans plancher : ' + taille);
+    assert.ok(Number(taille.match(/(\d+)px/)[1]) >= 18, 'plancher sous 18 : ' + taille);
+  }
+  // Le total reste la plus grosse chose de l'ecran.
+  assert.match(page, /\.total \{[\s\S]*?font-size: max\(52px/);
+});
