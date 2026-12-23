@@ -150,8 +150,6 @@ window.caisse = {
  notes:{
   lister:({statut}={})=>ok(Salle.notes.filter(n=>!statut||n.statut===statut).map(n=>Salle.totaux(n))),
   lire:({id})=>repondre(()=>Salle.totaux(Salle.trouver(id))),
-  occupants:()=>ok(Salle.notes.filter(n=>n.statut==='ouverte'||(n.statut==='payee'&&!n.libereeLe)).map(n=>Salle.totaux(n))),
-  liberer:({id})=>repondre(()=>{const n=Salle.trouver(id);n.libereeLe=new Date().toISOString();return Salle.totaux(n);}),
   ouvrir:({libelle,table})=>repondre(()=>Salle.ouvrir(libelle,table)),
   ouvrirSurTable:({table,libelle})=>repondre(()=>Salle.ouvrirSurTable(table,libelle)),
   renommer:({id,libelle})=>repondre(()=>{const n=Salle.trouver(id);n.libelle=Salle.libelleLibre(libelle,n.id);return Salle.totaux(n);}),

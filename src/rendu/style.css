@@ -5360,23 +5360,6 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   text-align: center;
 }
 
-/* Table payee dont les clients sont encore assis : ni rouge (rien a
-   encaisser), ni verte (la place n'est pas disponible). */
-.table-salle.occupee.payee {
-  border-color: rgba(213, 133, 18, 0.65);
-  background: rgba(213, 133, 18, 0.16);
-}
-
-.table-salle.occupee.payee .etat-table { color: #d58512; font-weight: 800; }
-
-/* Bouton a deux etats : dit ce qui se passera, pas ce qu'il faut cliquer. */
-.mini-action.bascule.actif {
-  border-color: rgba(213, 133, 18, 0.6);
-  background: rgba(213, 133, 18, 0.18);
-  color: #d58512;
-  font-weight: 800;
-}
-
 /* Produit vendu en plusieurs formats : une seule carte, le prix se fixe au
    clic. Le lisere pointille dit qu'un choix reste a faire. */
 .article.fiche.declinee { border-style: dashed; }

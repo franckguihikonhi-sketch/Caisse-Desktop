@@ -67,7 +67,7 @@ const GUIDE_UTILISATEUR = [
     id: 'tables-salle',
     titre: 'Tables de la salle : occuper et liberer',
     resume: 'Voir toute la salle, ouvrir une table d un clic, et la liberer en encaissant.',
-    motsCles: ['table', 'salle', 'note', 'addition', 'maquis', 'restaurant', 'liberer', 'occupee', 'paye', 'encore assis', 'partager'],
+    motsCles: ['table', 'salle', 'note', 'addition', 'maquis', 'restaurant', 'liberer', 'occupee', 'partager'],
     etapes: [
       'Dans Reglages, ecrivez les tables de la salle : Table 1-12, Terrasse 1-4, Bar.',
       'Dans Vente, toutes les tables s affichent : vertes quand elles sont libres, rouges avec le montant quand elles sont occupees.',
@@ -75,11 +75,10 @@ const GUIDE_UTILISATEUR = [
       'Un client seul a une grande table n empeche personne de s asseoir : cliquez le petit + sur la table pour ouvrir une deuxieme addition, independante de la premiere.',
       'Une table partagee affiche le nombre de clients et le total de toutes leurs additions ; un clic dessus demande de quelle addition il s agit avant d ajouter la tournee.',
       'Quand les clients partent, ouvrez leur table et encaissez : la table repasse au vert quand la derniere addition est payee.',
-      'S ils paient mais restent assis, cliquez Reste a table apres paiement avant d encaisser : la table devient orange, Paye - a table, et personne ne vient s y asseoir. Cliquez-la quand ils se levent, puis Liberer la table.',
       'S ils sont partis sans payer, utilisez Abandonner et donnez le motif : la table se libere sans rien vendre.',
     ],
     vigilance: [
-      'Une table ne se libere que par l encaissement ou par un abandon motive : on ne peut pas la vider en douce. Une table payee qu on oublie de debarrasser se libere toute seule a la fermeture de la caisse.',
+      'Une table ne se libere que par l encaissement ou par un abandon motive : on ne peut pas la vider en douce.',
       'Plusieurs groupes peuvent partager une table, mais deux additions ne portent jamais le meme nom : la deuxieme devient Table 4 - Client 2, pour qu on sache a qui l apporter.',
       'Chaque groupe paie separement : encaisser l un ne libere pas la table de l autre.',
       'La pastille orange sur une table compte ce qui attend encore de partir en cuisine ou au bar.',

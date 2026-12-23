@@ -799,6 +799,21 @@ const MIGRATIONS = [
       ).run();
     },
   },
+  {
+    version: 25,
+    intitule: 'Encaisser libere la table, sans exception',
+    appliquer(base) {
+      // L'essai « paye mais encore assis » laissait des tables orange que
+      // personne ne libererait jamais : a l'ecran, une salle pleine de
+      // fantomes. On revient a la regle simple et previsible - l'addition
+      // payee rend la table - et on debloque d'un coup celles qui etaient
+      // restees prises.
+      base.prepare(
+        'UPDATE notes_table SET liberee_le = COALESCE(fermee_le, ouverte_le) ' +
+          "WHERE statut <> 'ouverte' AND liberee_le IS NULL"
+      ).run();
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

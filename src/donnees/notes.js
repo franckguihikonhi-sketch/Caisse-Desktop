@@ -10,10 +10,6 @@
  * l'encaissement, qui passe par le meme chemin que la vente ordinaire, donc
  * avec les memes controles de prix, de stock et de caisse ouverte.
  *
- * Payer ne fait pas se lever : une note peut etre payee alors que les clients
- * sont encore assis. La place n'est rendue qu'au moment ou on le dit
- * (`libererTable`), ou tout de suite si le serveur n'a rien precise.
- *
  * Une table n'est pas une note. Une grande table peut porter plusieurs notes
  * en meme temps : deux amis a un bout, une famille a l'autre. Chaque groupe a
  * son addition, mais tous occupent la meme table. D'ou deux noms sur une note :
@@ -156,9 +152,7 @@ function lire(base, id) {
     ouverteParId: l.ouverte_par_id,
     ouverteParNom: l.ouverte_par_nom,
     fermeeLe: l.fermee_le,
-    // Payee mais pas encore libre : les clients sont toujours a table.
     libereeLe: l.liberee_le ?? null,
-    encoreAssis: l.statut === 'payee' && !l.liberee_le,
     venteId: l.vente_id,
     venteNumero: l.vente_numero,
     motifAnnulation: l.motif_annulation,
@@ -400,7 +394,7 @@ function scinder(base, id, { libelle, table = null, parts = [], utilisateurId = 
  * stock sort et que la caisse encaisse.
  */
 function encaisser(base, id, {
-  paiement, remiseGlobalePourcent = 0, clientId = null, resteAssis = false, utilisateurId = null,
+  paiement, remiseGlobalePourcent = 0, clientId = null, utilisateurId = null,
 } = {}) {
   return base.transaction(() => {
     const note = exigerNoteOuverte(base, id);
@@ -419,15 +413,15 @@ function encaisser(base, id, {
       utilisateurId,
     });
 
-    // `resteAssis` garde la place prise : la vente est faite, la table non
-    // rendue. Sans cette mention, la table se libere comme avant.
+    // Encaisser rend la table, et c'est le seul comportement : une table dont
+    // l'addition est payee repasse au vert tout de suite.
     const date = horodater();
     base
       .prepare(
         "UPDATE notes_table SET statut = 'payee', fermee_le = ?, fermee_par_id = ?, " +
           'vente_id = ?, liberee_le = ? WHERE id = ?'
       )
-      .run(date, utilisateurId, vente.id, resteAssis ? null : date, id);
+      .run(date, utilisateurId, vente.id, date, id);
 
     return { note: lire(base, id), vente: ventes.lire(base, vente.id) };
   })();
@@ -473,47 +467,6 @@ function marquerEnvoyees(base, id) {
   })();
 }
 
-/**
- * Rend la place : les clients se sont enfin leves.
- *
- * On ne libere que ce qui est paye. Une note encore ouverte se libere en
- * l'encaissant ou en l'abandonnant avec un motif - jamais en douce, sinon une
- * table pourrait disparaitre de l'ecran sans que l'argent soit passe.
- */
-function libererTable(base, id, { utilisateurId = null } = {}) {
-  return base.transaction(() => {
-    const note = lire(base, id);
-    if (!note) throw new RangeError('Note introuvable.');
-    if (note.statut === 'ouverte') {
-      throw new RangeError(
-        note.libelle + ' n est pas encore payee : encaissez-la, ou abandonnez-la avec un motif.'
-      );
-    }
-    if (note.libereeLe) throw new RangeError(note.libelle + ' est deja liberee.');
-    base.prepare('UPDATE notes_table SET liberee_le = ? WHERE id = ?').run(horodater(), id);
-    return lire(base, id);
-  })();
-}
-
-/**
- * Tout ce qui occupe la salle en ce moment : les notes ouvertes, et celles qui
- * sont payees mais dont les clients sont encore assis.
- *
- * C'est la liste que regarde le plan de salle. Une table n'y figure plus
- * quand elle est payee ET rendue.
- */
-function occupants(base) {
-  const lignes = base
-    .prepare(
-      "SELECT id FROM notes_table WHERE statut = 'ouverte' " +
-        "OR (statut = 'payee' AND liberee_le IS NULL) " +
-        "ORDER BY CASE statut WHEN 'ouverte' THEN 0 ELSE 1 END, " +
-        'COALESCE(table_libelle, libelle) COLLATE NOCASE, ouverte_le, id'
-    )
-    .all();
-  return lignes.map((l) => lire(base, l.id));
-}
-
 /** Ce que la salle doit encore encaisser, pour le tableau de bord. */
 function enCours(base) {
   const ouvertes = lister(base, { statut: 'ouverte' });
@@ -526,6 +479,6 @@ function enCours(base) {
 
 module.exports = {
   ouvrir, ouvrirSurTable, notesDeTable, nomGroupeLibre, lister, lire, ajouterLigne, changerQuantite, retirerLigne,
-  renommer, scinder, encaisser, annuler, enCours, libererTable, occupants,
+  renommer, scinder, encaisser, annuler, enCours,
   lignesAEnvoyer, marquerEnvoyees, STATUTS,
 };

@@ -77,32 +77,13 @@ test('une note au nom non declare reste visible, signalee hors plan', () => {
   assert.equal(hors.occupee, true);
 });
 
-test('une note payee ET liberee ne retient plus sa table', () => {
+test('une note deja payee ne retient plus sa table', () => {
   const payee = {
-    id: 4, libelle: 'Table 1', statut: 'payee', libereeLe: '2026-01-01T20:00:00',
+    id: 4, libelle: 'Table 1', statut: 'payee',
     totalTtc: 9000, nombreArticles: 2, aEnvoyer: 0,
   };
   const places = plan.construirePlan({ tables: 'Table 1-2', notes: [payee] });
   assert.ok(places.every((p) => !p.occupee));
-});
-
-test('payee mais encore assis : la table reste prise', () => {
-  // Les clients ont regle, ils n'ont pas quitte la table.
-  const payee = {
-    id: 5, libelle: 'Table 1', statut: 'payee', libereeLe: null,
-    totalTtc: 9000, nombreArticles: 2, aEnvoyer: 0,
-  };
-  const places = plan.construirePlan({ tables: 'Table 1-2', notes: [payee] });
-  const table1 = places.find((p) => p.libelle === 'Table 1');
-  assert.equal(table1.occupee, true, 'la place est toujours prise');
-  assert.equal(table1.toutPaye, true);
-  assert.equal(table1.nombrePayes, 1);
-  assert.equal(table1.resteAEncaisser, 0, 'il n y a plus rien a encaisser');
-
-  const resume = plan.resumerPlan(places);
-  assert.equal(resume.libres, 1, 'une seule table reste libre');
-  assert.equal(resume.aLiberer, 1);
-  assert.equal(resume.encaisse, 0, 'ce total ne compte que ce qui reste a encaisser');
 });
 
 test('encaisser la note libere la table du plan, et le nom redevient ouvrable', () => {

@@ -21,6 +21,36 @@ function ecrire(contenu) {
   return chemin;
 }
 
+/**
+ * Joue un essai avec le fichier d'enseigne reellement en place, comme sur le
+ * poste du commercant.
+ */
+function avecCarteLivree(essai) {
+  const racine = path.join(__dirname, '..');
+  const livre = path.join(racine, 'preconfiguration.json');
+  const existait = fs.existsSync(livre);
+  const sauvegarde = existait ? fs.readFileSync(livre) : null;
+  fs.copyFileSync(CONFIG, livre);
+  const vider = () => {
+    for (const cle of Object.keys(require.cache)) {
+      if (cle.includes(path.join('src', 'donnees'))) delete require.cache[cle];
+    }
+  };
+
+  vider();
+  const donnees = require('../src/donnees/base');
+  const articles = require('../src/donnees/articles');
+  const base = donnees.ouvrir(':memory:');
+  try {
+    essai({ base, articles, semerCarteLivree: donnees.semerCarteLivree });
+  } finally {
+    base.close();
+    if (existait) fs.writeFileSync(livre, sauvegarde);
+    else fs.unlinkSync(livre);
+    vider();
+  }
+}
+
 /* --- La carte de Resto Kelly ---------------------------------------------- */
 
 test('la carte livree porte tous les articles demandes, avec leur prix', () => {
@@ -69,23 +99,12 @@ test('la carte livree porte tous les articles demandes, avec leur prix', () => {
   assert.equal(carte.length, Object.keys(attendu).length, 'ni article en trop, ni doublon');
 });
 
-test('chaque article de la carte est range dans une famille connue', () => {
+test('toute la carte livree est rangee dans la famille Extra', () => {
   const carte = preconfiguration.carteLivree(CONFIG);
-  const connues = ['Entrees', 'Desserts', 'Sucreries', 'Bieres', 'Alcools', 'Boissons'];
+  // Choix de l'exploitant : ces articles se retrouvent dans un seul onglet.
   for (const article of carte) {
-    assert.ok(connues.includes(article.categorie),
-      article.designation + ' : famille inattendue ' + article.categorie);
-  }
-  // Les familles de bar reglees pour l'enseigne doivent couvrir les boissons,
-  // sinon les bons partiraient en cuisine au lieu du bar.
-  const reglages = JSON.parse(fs.readFileSync(CONFIG, 'utf8')).parametres;
-  const familles = reglages['restaurant.familles_bar'].toLowerCase();
-  for (const famille of ['Sucreries', 'Bieres', 'Alcools', 'Boissons']) {
-    assert.ok(familles.includes(famille.toLowerCase()), famille + ' doit etre une famille de bar');
-  }
-  // Ce qui se prepare en cuisine n'y est pas.
-  for (const famille of ['Entrees', 'Desserts']) {
-    assert.ok(!familles.includes(famille.toLowerCase()), famille + ' doit rester en cuisine');
+    assert.equal(article.categorie, 'Extra',
+      article.designation + ' doit etre dans Extra, pas dans ' + article.categorie);
   }
 });
 
@@ -139,21 +158,7 @@ test('la carte livree est bornee', () => {
 /* --- Semis dans la base --------------------------------------------------- */
 
 test('une base neuve de l enseigne s ouvre avec sa carte deja saisie', () => {
-  const racine = path.join(__dirname, '..');
-  const livre = path.join(racine, 'preconfiguration.json');
-  const existait = fs.existsSync(livre);
-  const sauvegarde = existait ? fs.readFileSync(livre) : null;
-  fs.copyFileSync(CONFIG, livre);
-
-  try {
-    // Les modules lisent le fichier a l'ouverture de la base : on recharge.
-    for (const cle of Object.keys(require.cache)) {
-      if (cle.includes(path.join('src', 'donnees'))) delete require.cache[cle];
-    }
-    const { ouvrir } = require('../src/donnees/base');
-    const articles = require('../src/donnees/articles');
-    const base = ouvrir(':memory:');
-
+  avecCarteLivree(({ base, articles }) => {
     const liste = articles.lister(base, {});
     const tous = liste.articles ?? liste;
     assert.equal(tous.length, 33, 'la carte doit etre posee a la creation');
@@ -161,21 +166,41 @@ test('une base neuve de l enseigne s ouvre avec sa carte deja saisie', () => {
     const fanta = articles.lireParReference(base, 'SUC-FAN');
     assert.equal(fanta.designation, 'Fanta');
     assert.equal(fanta.prixUnitaire, 1000);
+    assert.equal(fanta.categorie, 'Extra');
     // Rien n'est invente sur le stock : il se compte au premier inventaire.
     assert.equal(fanta.stock, 0);
+  });
+});
 
-    // Une deuxieme ouverture ne duplique rien, et un catalogue deja rempli
-    // n'est jamais complete d'office.
-    const { semerCarteLivree } = require('../src/donnees/base');
-    assert.equal(semerCarteLivree(base), 0);
-    base.close();
-  } finally {
-    if (existait) fs.writeFileSync(livre, sauvegarde);
-    else fs.unlinkSync(livre);
-    for (const cle of Object.keys(require.cache)) {
-      if (cle.includes(path.join('src', 'donnees'))) delete require.cache[cle];
-    }
-  }
+test('la carte arrive aussi dans une base deja remplie, sans rien ecraser', () => {
+  avecCarteLivree(({ base, articles, semerCarteLivree }) => {
+    // Ce que l'exploitant avait deja saisi lui-meme.
+    articles.creer(base, {
+      reference: 'BRO-POU', designation: 'Brouchette de Poulet', prixUnitaire: 4000,
+      categorie: 'Brouchette', suiviStock: false,
+    });
+    // La carte a deja ete posee a la creation : on efface la memoire pour
+    // rejouer le cas d'une base d'avant la mise a jour.
+    base.prepare("DELETE FROM parametres WHERE cle = 'carte.livree_empreinte'").run();
+    base.prepare("DELETE FROM articles WHERE reference LIKE 'JUS-%'").run();
+
+    const poses = semerCarteLivree(base);
+    assert.equal(poses, 7, 'seuls les jus manquants sont reposes');
+    // L'article de l'exploitant n'est pas touche.
+    const sien = articles.lireParReference(base, 'BRO-POU');
+    assert.equal(sien.prixUnitaire, 4000);
+    assert.equal(sien.categorie, 'Brouchette');
+  });
+});
+
+test('la carte n est posee qu une fois : un article efface ne revient pas', () => {
+  avecCarteLivree(({ base, articles, semerCarteLivree }) => {
+    const fanta = articles.lireParReference(base, 'SUC-FAN');
+    base.prepare('DELETE FROM articles WHERE id = ?').run(fanta.id);
+
+    assert.equal(semerCarteLivree(base), 0, 'la carte livree ne se repose pas toute seule');
+    assert.equal(articles.lireParReference(base, 'SUC-FAN'), null);
+  });
 });
 
 /* --- Un produit, plusieurs prix ------------------------------------------- */
@@ -195,7 +220,7 @@ test('les trois APF forment une seule carte, les autres restent seules', () => {
   assert.equal(groupes.length, 1, 'seul l APF est decline');
   const apf = groupes[0];
   assert.equal(apf.produit, 'APF');
-  assert.equal(apf.categorie, 'Alcools');
+  assert.equal(apf.categorie, 'Extra');
   assert.deepEqual(apf.formats.map((f) => f.libelle), ['Petit', 'Moyen', 'Grand']);
   assert.equal(apf.prixMini, 2000);
   assert.equal(apf.prixMaxi, 3000);

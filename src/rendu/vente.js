@@ -15,11 +15,6 @@ const Vente = {
   // Notes de table : null = vente directe au comptoir.
   noteActive: null,
   notesOuvertes: [],
-  // Notes payees dont les clients sont encore a table : la place est prise,
-  // il n'y a plus rien a encaisser.
-  notesEnSalle: [],
-  // Coche de l'encaissement : le client reste-t-il assis apres avoir paye ?
-  resteAssis: false,
 
   initialiser() {
     $('#champ-recherche').addEventListener('input', (e) => this.rechercher(e.target.value));
@@ -109,12 +104,8 @@ const Vente = {
     bandeau.hidden = false;
     if (!this.modeRestaurant()) this.masquerPlanDeSalle();
     try {
-      // Une table payee dont les clients n'ont pas bouge occupe toujours la
-      // salle : le plan doit la voir, les onglets non.
-      this.notesEnSalle = await appeler(window.caisse.notes.occupants());
-      this.notesOuvertes = this.notesEnSalle.filter((n) => n.statut === 'ouverte');
+      this.notesOuvertes = await appeler(window.caisse.notes.lister({ statut: 'ouverte' }));
     } catch (_erreur) {
-      this.notesEnSalle = [];
       this.notesOuvertes = [];
     }
     if (this.noteActive) {
@@ -177,23 +168,6 @@ const Vente = {
             : 'Tout est envoye',
           attributs: { type: 'button', ...(this.noteActive.aEnvoyer > 0 ? {} : { disabled: 'disabled' }) },
           sur: { click: () => this.envoyerEnPreparation() },
-        }));
-      }
-      if (this.modeRestaurant()) {
-        /* Payer ne veut pas dire partir. Le serveur le dit avant d'encaisser,
-           et la table garde sa place au lieu de repasser au vert sous les
-           clients. */
-        actions.push(creer('button', {
-          classe: 'mini-action bascule' + (this.resteAssis ? ' actif' : ''),
-          texte: this.resteAssis ? 'Reste a table apres paiement' : 'Libere la table en payant',
-          attributs: {
-            type: 'button',
-            'aria-pressed': this.resteAssis ? 'true' : 'false',
-            title: this.resteAssis
-              ? 'Apres l encaissement, la table restera marquee occupee jusqu a ce que vous la liberiez.'
-              : 'Apres l encaissement, la table redeviendra libre tout de suite. Cliquez si les clients restent assis.',
-          },
-          sur: { click: () => { this.resteAssis = !this.resteAssis; this.afficherBandeauNotes(); } },
         }));
       }
       actions.push(
@@ -303,7 +277,7 @@ const Vente = {
     if (typeof PlanSalle === 'undefined') return [];
     const tables = PlanSalle.listerTables(App.parametres?.['restaurant.tables']);
     if (tables.length === 0) return [];
-    return PlanSalle.construirePlan({ tables, notes: this.notesEnSalle });
+    return PlanSalle.construirePlan({ tables, notes: this.notesOuvertes });
   },
 
   masquerPlanDeSalle() {
@@ -354,9 +328,6 @@ const Vente = {
    */
   construireCaseTable(place) {
     const classes = ['table-salle', place.occupee ? 'occupee' : 'libre'];
-    // Payee mais pas debarrassee : ni rouge (il n'y a plus rien a encaisser),
-    // ni verte (la place n'est pas disponible).
-    if (place.toutPaye) classes.push('payee');
     if (!place.auPlan) classes.push('hors-plan');
     if (place.occupee && place.groupes?.some((g) => g.noteId === this.noteActive?.id)) {
       classes.push('actif');
@@ -375,9 +346,7 @@ const Vente = {
       creer('span', { classe: 'nom-table', texte: place.libelle }),
       creer('span', {
         classe: 'etat-table',
-        texte: place.toutPaye
-          ? 'Paye - a table'
-          : (place.occupee ? formater(place.resteAEncaisser ?? place.total) : 'Libre'),
+        texte: place.occupee ? formater(place.total) : 'Libre',
       }),
       ...(place.partagee
         ? [creer('span', { classe: 'part-table', texte: place.nombreGroupes + ' clients' })]
@@ -411,10 +380,6 @@ const Vente = {
     if (!place.occupee) {
       return place.libelle + ' est libre. Cliquez pour ouvrir la table.';
     }
-    if (place.toutPaye) {
-      return place.libelle + ' : tout est paye, les clients sont encore assis. '
-        + 'Cliquez pour liberer la place quand ils se levent.';
-    }
     if (place.partagee) {
       return place.libelle + ' : ' + place.nombreGroupes + ' clients separes, '
         + formater(place.total) + ' en tout. Cliquez pour choisir l addition.';
@@ -430,62 +395,8 @@ const Vente = {
    */
   async toucherTable(place) {
     if (!place.occupee) return this.ouvrirTable(place.libelle);
-    // Plus rien a encaisser : la seule chose a faire ici est de rendre la
-    // place, ou d'y recommencer une consommation.
-    if (place.toutPaye) return this.libererPlace(place);
     if (!place.partagee) return this.ouvrirNote(place.noteId);
     return this.choisirGroupe(place);
-  },
-
-  /**
-   * Table payee, clients encore assis : on demande s'ils se sont leves.
-   *
-   * Tant qu'on n'a pas repondu, la table reste prise. C'est tout l'interet :
-   * personne ne vient asseoir d'autres clients sur des gens qui finissent
-   * tranquillement leur biere.
-   */
-  async libererPlace(place) {
-    const payes = place.groupes.filter((g) => g.payee);
-    const choix = await ouvrirBoite((fermer) => creer('div', {}, [
-      creer('h3', { texte: place.libelle + ' : les clients sont-ils partis ?' }),
-      creer('p', {
-        classe: 'aide',
-        texte: payes.length + ' addition(s) deja payee(s) sur cette table. '
-          + 'La place reste prise tant que vous ne la rendez pas.',
-      }),
-      creer('div', { classe: 'liste-choix' }, payes.map((groupe) => creer('div', {
-        classe: 'choix-ligne',
-      }, [
-        creer('span', { texte: groupe.libelle }),
-        creer('span', { texte: formater(groupe.total) + ' - paye' }),
-      ]))),
-      creer('div', { classe: 'actions' }, [
-        creer('button', {
-          classe: 'bouton discret', texte: 'Ils sont encore la',
-          attributs: { type: 'button' }, sur: { click: () => fermer(null) },
-        }),
-        creer('button', {
-          classe: 'bouton discret', texte: 'Nouvelle consommation',
-          attributs: { type: 'button' }, sur: { click: () => fermer('nouveau') },
-        }),
-        creer('button', {
-          classe: 'bouton', texte: 'Liberer la table',
-          attributs: { type: 'button' }, sur: { click: () => fermer('liberer') },
-        }),
-      ]),
-    ]));
-    if (!choix) return;
-    if (choix === 'nouveau') return this.nouveauGroupe(place.libelle);
-
-    try {
-      for (const groupe of payes) {
-        await appeler(window.caisse.notes.liberer({ id: groupe.noteId }));
-      }
-      await this.chargerNotes();
-      annoncer(place.libelle + ' est de nouveau libre.', 'succes');
-    } catch (erreur) {
-      annoncer(erreur.message, 'erreur');
-    }
   },
 
   /**
@@ -1676,9 +1587,8 @@ const Vente = {
 
       // Une table se solde par le meme chemin qu'une vente directe : c'est ici
       // seulement que le stock sort et que la caisse encaisse.
-      const resteAssis = Boolean(this.noteActive) && this.modeRestaurant() && this.resteAssis;
       const vente = this.noteActive
-        ? (await appeler(window.caisse.notes.encaisser({ id: this.noteActive.id, ...commande, resteAssis }))).vente
+        ? (await appeler(window.caisse.notes.encaisser({ id: this.noteActive.id, ...commande }))).vente
         : await appeler(window.caisse.ventes.enregistrer({
           ...commande,
           lignes: this.panier.map((l) => ({
@@ -1689,23 +1599,13 @@ const Vente = {
           })),
         }));
 
-      /* Une table ne se libere que par l'encaissement ou par un abandon
-         motive. Mais payer ne fait pas se lever : si le serveur l'a dit, la
-         place reste prise jusqu'a ce qu'il la rende. */
-      const table = this.noteActive?.table ?? this.noteActive?.libelle ?? null;
-      const nom = this.noteActive?.libelle ?? null;
+      // La table se libere par l'encaissement, et seulement par la : on le dit
+      // a haute voix pour que la salle sache qu'elle peut y asseoir du monde.
+      const tableLiberee = this.noteActive?.libelle ?? null;
       this.noteActive = null;
-      this.resteAssis = false;
       this.reinitialiser();
       await this.chargerNotes();
-      if (nom) {
-        annoncer(
-          resteAssis
-            ? nom + ' est payee. ' + table + ' reste occupee : liberez-la quand les clients se leveront.'
-            : nom + ' est encaissee et de nouveau libre.',
-          'succes'
-        );
-      }
+      if (tableLiberee) annoncer(tableLiberee + ' est encaissee et de nouveau libre.', 'succes');
       await this.rechercher($('#champ-recherche').value);
       await this.afficherTicket(vente);
     } catch (erreur) {
