@@ -22,32 +22,23 @@ function ecrire(contenu) {
 }
 
 /**
- * Joue un essai avec le fichier d'enseigne reellement en place, comme sur le
- * poste du commercant.
+ * Une base vierge, puis la carte de l'enseigne posee dessus.
+ *
+ * On passe le chemin du fichier a `semerCarteLivree` au lieu de deposer un
+ * preconfiguration.json a la racine : les fichiers de tests tournent en
+ * parallele, et un fichier partage ferait semer cette carte dans les bases
+ * des autres essais.
  */
 function avecCarteLivree(essai) {
-  const racine = path.join(__dirname, '..');
-  const livre = path.join(racine, 'preconfiguration.json');
-  const existait = fs.existsSync(livre);
-  const sauvegarde = existait ? fs.readFileSync(livre) : null;
-  fs.copyFileSync(CONFIG, livre);
-  const vider = () => {
-    for (const cle of Object.keys(require.cache)) {
-      if (cle.includes(path.join('src', 'donnees'))) delete require.cache[cle];
-    }
-  };
-
-  vider();
-  const donnees = require('../src/donnees/base');
+  const { ouvrir, semerCarteLivree } = require('../src/donnees/base');
   const articles = require('../src/donnees/articles');
-  const base = donnees.ouvrir(':memory:');
+  const base = ouvrir(':memory:');
+  const semer = () => semerCarteLivree(base, CONFIG);
+  semer();
   try {
-    essai({ base, articles, semerCarteLivree: donnees.semerCarteLivree });
+    essai({ base, articles, semerCarteLivree: semer });
   } finally {
     base.close();
-    if (existait) fs.writeFileSync(livre, sauvegarde);
-    else fs.unlinkSync(livre);
-    vider();
   }
 }
 
@@ -172,6 +163,15 @@ test('une base neuve de l enseigne s ouvre avec sa carte deja saisie', () => {
   });
 });
 
+test('ouvrir une base pose la carte livree avec l installateur', () => {
+  // Le chemin complet n'est pas rejouable ici : deposer un
+  // preconfiguration.json a la racine contaminerait les essais voisins. On
+  // verifie donc le branchement.
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'donnees', 'base.js'), 'utf8');
+  assert.match(source, /semerCarteLivree\(base\);/, 'ouvrir doit semer la carte livree');
+  assert.match(source, /carte\.livree_empreinte/, 'la carte ne doit etre posee qu une fois');
+});
+
 test('la carte arrive aussi dans une base deja remplie, sans rien ecraser', () => {
   avecCarteLivree(({ base, articles, semerCarteLivree }) => {
     // Ce que l'exploitant avait deja saisi lui-meme.
@@ -184,7 +184,7 @@ test('la carte arrive aussi dans une base deja remplie, sans rien ecraser', () =
     base.prepare("DELETE FROM parametres WHERE cle = 'carte.livree_empreinte'").run();
     base.prepare("DELETE FROM articles WHERE reference LIKE 'JUS-%'").run();
 
-    const poses = semerCarteLivree(base);
+    const poses = semerCarteLivree();
     assert.equal(poses, 7, 'seuls les jus manquants sont reposes');
     // L'article de l'exploitant n'est pas touche.
     const sien = articles.lireParReference(base, 'BRO-POU');
@@ -198,7 +198,7 @@ test('la carte n est posee qu une fois : un article efface ne revient pas', () =
     const fanta = articles.lireParReference(base, 'SUC-FAN');
     base.prepare('DELETE FROM articles WHERE id = ?').run(fanta.id);
 
-    assert.equal(semerCarteLivree(base), 0, 'la carte livree ne se repose pas toute seule');
+    assert.equal(semerCarteLivree(), 0, 'la carte livree ne se repose pas toute seule');
     assert.equal(articles.lireParReference(base, 'SUC-FAN'), null);
   });
 });

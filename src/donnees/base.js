@@ -144,8 +144,8 @@ function empreinteCarte(carte) {
  * Le stock reste a zero : ce qui est en rayon se compte au premier inventaire,
  * pas dans un fichier livre avec le logiciel.
  */
-function semerCarteLivree(base) {
-  const carte = preconfiguration.carteLivree();
+function semerCarteLivree(base, chemin = undefined) {
+  const carte = preconfiguration.carteLivree(chemin ?? preconfiguration.cheminFichier());
   if (carte.length === 0) return 0;
 
   const empreinte = empreinteCarte(carte);
