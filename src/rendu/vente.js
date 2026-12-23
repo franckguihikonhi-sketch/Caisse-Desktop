@@ -913,7 +913,18 @@ const Vente = {
       return;
     }
 
-    for (const article of visibles) {
+    /* Un produit vendu en plusieurs formats (APF petit, moyen, grand) occupe
+       une seule carte : on demande le format au moment de servir. */
+    const entrees = typeof Declinaisons === 'undefined'
+      ? visibles.map((article) => ({ groupe: false, article }))
+      : Declinaisons.grouper(visibles);
+
+    for (const entree of entrees) {
+      if (entree.groupe) {
+        zone.append(this.carteDeclinaisons(entree));
+        continue;
+      }
+      const article = entree.article;
       const suitStock = article.suiviStock !== false;
       const restant = this.restantStock(article);
       const epuise = suitStock && restant <= 0;
@@ -964,6 +975,91 @@ const Vente = {
         ]),
       ]));
     }
+  },
+
+  /**
+   * Carte d'un produit vendu en plusieurs formats.
+   *
+   * Elle montre la fourchette de prix et le nombre de formats ; le prix exact
+   * se fixe au clic, quand le serveur dit lequel le client a commande.
+   */
+  carteDeclinaisons(entree) {
+    const disponibles = entree.formats.filter((f) => {
+      const article = f.article;
+      return article.suiviStock === false || this.restantStock(article) > 0;
+    });
+    const epuise = disponibles.length === 0;
+
+    return creer('div', {
+      classe: 'article fiche declinee' + (epuise ? ' epuise' : ''),
+      attributs: {
+        title: entree.produit + ' : ' + entree.formats.length + ' formats. '
+          + 'Cliquez pour choisir celui que le client a commande.',
+      },
+      sur: { click: () => (epuise ? null : this.choisirFormat(entree)) },
+    }, [
+      creer('div', { classe: 'article-vignette', texte: this.initialesArticle({ designation: entree.produit }) }),
+      creer('div', { classe: 'article-corps' }, [
+        creer('div', { classe: 'article-entete' }, [
+          creer('div', { classe: 'designation', texte: entree.produit, attributs: { title: entree.produit } }),
+        ]),
+        creer('div', { classe: 'article-chiffres' }, [
+          creer('div', { classe: 'ligne-vente' }, [
+            creer('div', { classe: 'prix montant prix-principal' }, [
+              creer('strong', { texte: Declinaisons.fourchette(entree, formater) }),
+            ]),
+          ]),
+          creer('div', { classe: 'ligne-etat' }, [
+            creer('div', {
+              classe: 'etiquette-format',
+              texte: entree.formats.length + ' formats',
+            }),
+            epuise
+              ? creer('div', { classe: 'stock epuise', texte: 'Epuise' })
+              : creer('div', { classe: 'stock sans-stock', texte: 'au choix' }),
+          ]),
+        ]),
+      ]),
+    ]);
+  },
+
+  /** Demande quel format du produit le client a commande. */
+  async choisirFormat(entree) {
+    const choix = await ouvrirBoite((fermer) => creer('div', {}, [
+      creer('h3', { texte: entree.produit + ' : quel format ?' }),
+      creer('p', {
+        classe: 'aide',
+        texte: 'Chaque format a son prix et son stock. Celui que vous choisissez '
+          + 'est celui qui part sur le ticket.',
+      }),
+      creer('div', { classe: 'liste-choix' }, entree.formats.map((format) => {
+        const article = format.article;
+        const suitStock = article.suiviStock !== false;
+        const restant = this.restantStock(article);
+        const epuise = suitStock && restant <= 0;
+        const bouton = creer('button', {
+          classe: 'choix-ligne',
+          attributs: { type: 'button' },
+          sur: { click: () => fermer(epuise ? null : article) },
+        }, [
+          creer('span', { texte: format.libelle }),
+          creer('span', {
+            texte: formater(article.prixUnitaire)
+              + (epuise ? '  -  epuise' : (suitStock ? '  -  ' + restant + ' en stock' : '')),
+          }),
+        ]);
+        if (epuise) bouton.disabled = true;
+        return bouton;
+      })),
+      creer('div', { classe: 'actions' }, [
+        creer('button', {
+          classe: 'bouton discret', texte: 'Annuler',
+          attributs: { type: 'button' }, sur: { click: () => fermer(null) },
+        }),
+      ]),
+    ]));
+    if (!choix) return;
+    return this.choisirQuantites(choix);
   },
 
   /** Photo de l'article si la boutique en a mis une, initiales sinon. */

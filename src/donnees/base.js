@@ -113,8 +113,42 @@ function ouvrir(chemin, options = {}) {
     utilisateurs.assurerAccesStandard(base);
   });
   semer();
+  semerCarteLivree(base);
 
   return base;
+}
+
+/**
+ * Pose la carte livree avec l'installateur : les plats et les boissons de
+ * l'enseigne, avec leur prix de vente.
+ *
+ * Deux garde-fous. D'abord le catalogue doit etre VIDE : on ne vient jamais
+ * ajouter des articles par-dessus ceux qu'un exploitant a deja crees, ni
+ * ressusciter ceux qu'il a effaces. Ensuite le stock reste a zero : ce qui est
+ * en rayon se compte au premier inventaire, pas dans un fichier d'installation.
+ */
+function semerCarteLivree(base) {
+  const carte = preconfiguration.carteLivree();
+  if (carte.length === 0) return 0;
+
+  const deja = base.prepare('SELECT COUNT(*) AS n FROM articles').get().n;
+  if (deja > 0) return 0;
+
+  const poser = base.prepare(
+    'INSERT INTO articles (reference, designation, prix_unitaire, taux_tva, stock, seuil_alerte, ' +
+      'pieces_par_carton, vente_piece, vente_carton, suivi_stock, categorie) ' +
+      'VALUES (?, ?, ?, ?, 0, 0, 1, 1, 0, ?, ?)'
+  );
+  const taux = Number(lireParametres(base)['tva.taux_par_defaut'] ?? 0) || 0;
+  let poses = 0;
+  base.transaction(() => {
+    for (const article of carte) {
+      poser.run(article.reference, article.designation, article.prixUnitaire, taux,
+        article.suiviStock ? 1 : 0, article.categorie);
+      poses += 1;
+    }
+  })();
+  return poses;
 }
 
 function lireParametres(base) {
@@ -144,6 +178,7 @@ function boutique(base) {
 
 module.exports = {
   ouvrir,
+  semerCarteLivree,
   lireParametres,
   ecrireParametres,
   boutique,

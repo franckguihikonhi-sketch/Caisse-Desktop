@@ -43,17 +43,19 @@ const GUIDE_UTILISATEUR = [
     id: 'articles-achats-stock',
     titre: 'Articles, achats et stock parfait',
     resume: 'Creer les articles, receptionner les achats fournisseur et garder le stock coherent en pieces et cartons.',
-    motsCles: ['articles', 'achats', 'fournisseurs', 'stock', 'inventaire', 'carton'],
+    motsCles: ['articles', 'achats', 'fournisseurs', 'stock', 'inventaire', 'carton', 'carte', 'format', 'plusieurs prix'],
     etapes: [
       'Creez d abord les articles avec reference, prix d achat, prix de vente, pieces par carton et seuil d alerte.',
       'Dans Achats, saisissez chaque facture fournisseur avec les lignes en pieces ou cartons.',
       'Le stock augmente automatiquement et la dette fournisseur est creee si l achat est a credit.',
       'Consultez Stock pour voir le restant par article et lancer un inventaire physique si necessaire.',
       'Pour une correction manuelle, indiquez toujours un motif clair : casse, comptage, erreur de reception.',
+      'Un produit servi en plusieurs formats (APF petit, moyen, grand) se cree en une fiche par format, nommees APF - Petit, APF - Moyen, APF - Grand : chacune garde son prix et son stock, et la vente les regroupe sur une seule carte qui demande le format.',
     ],
     vigilance: [
       'Le stock interne est toujours tenu en pieces, meme si l achat ou la vente est en carton.',
       'Les corrections et inventaires sont historises pour retrouver qui a modifie le stock et pourquoi.',
+      'Ne mettez jamais deux prix dans une seule fiche : le stock, le ticket et le benefice ne sauraient plus lequel compter. Une fiche par format, c est la regle.',
     ],
     actions: [
       { libelle: 'Articles', vue: 'articles', permission: 'articles:lire' },

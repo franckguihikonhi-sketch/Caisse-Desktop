@@ -12,6 +12,10 @@
  * CREATION d'une base neuve. Une base deja remplie n'est jamais retouchee :
  * les parametres y sont poses en « ne rien faire si la cle existe deja ».
  *
+ * Le fichier peut aussi livrer la CARTE de l'enseigne : la liste de ses plats
+ * et de ses boissons avec leur prix de vente. Elle n'est semee que dans un
+ * catalogue vide, donc jamais par-dessus le travail d'un exploitant.
+ *
  * Sans ce fichier, le logiciel reste generique. L'installateur ordinaire
  * n'embarque donc aucune enseigne.
  */
@@ -75,9 +79,63 @@ function reglagesLivres(chemin = cheminFichier()) {
   return retenus;
 }
 
+/** Au-dela, ce n'est plus une carte de maquis mais une erreur de fichier. */
+const MAXIMUM_ARTICLES = 500;
+
+/** Un prix de vente se lit en francs entiers, et reste plausible. */
+function prixValide(valeur) {
+  const prix = Number(valeur);
+  return Number.isInteger(prix) && prix > 0 && prix <= 10000000;
+}
+
+/**
+ * La carte livree avec l'installateur : designation, prix de vente, famille.
+ *
+ * Chaque ligne est verifiee une par une. Une ligne douteuse est ecartee seule,
+ * sans emporter le reste de la carte : mieux vaut 30 articles sur 31 qu'un
+ * catalogue vide le soir de l'installation.
+ */
+function carteLivree(chemin = cheminFichier()) {
+  let brut;
+  try {
+    if (!fs.existsSync(chemin)) return [];
+    brut = JSON.parse(fs.readFileSync(chemin, 'utf8'));
+  } catch (_erreur) {
+    return [];
+  }
+  const lignes = Array.isArray(brut?.carte) ? brut.carte : [];
+
+  const vues = new Set();
+  const retenus = [];
+  for (const ligne of lignes) {
+    if (!ligne || typeof ligne !== 'object') continue;
+    const reference = String(ligne.reference ?? '').trim().toUpperCase();
+    const designation = String(ligne.designation ?? '').trim();
+    if (!reference || !designation) continue;
+    if (reference.length > 32 || designation.length > 120) continue;
+    if (vues.has(reference)) continue;
+    if (!prixValide(ligne.prixUnitaire)) continue;
+
+    vues.add(reference);
+    retenus.push({
+      reference,
+      designation,
+      prixUnitaire: Number(ligne.prixUnitaire),
+      categorie: String(ligne.categorie ?? '').trim() || null,
+      // Un plat prepare a la demande n'a pas de stock a compter ; une
+      // bouteille, si. Par defaut on suit le stock, comme partout ailleurs.
+      suiviStock: ligne.suiviStock === false ? false : true,
+    });
+    if (retenus.length >= MAXIMUM_ARTICLES) break;
+  }
+  return retenus;
+}
+
 /** Le nom de l'enseigne livree, s'il y en a une. Sert a l'ecran « A propos ». */
 function enseigneLivree() {
   return reglagesLivres()['boutique.nom'] ?? null;
 }
 
-module.exports = { reglagesLivres, enseigneLivree, CLES_AUTORISEES, cheminFichier };
+module.exports = {
+  reglagesLivres, carteLivree, enseigneLivree, CLES_AUTORISEES, MAXIMUM_ARTICLES, cheminFichier,
+};
