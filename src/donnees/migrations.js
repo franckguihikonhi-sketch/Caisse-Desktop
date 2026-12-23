@@ -766,6 +766,22 @@ const MIGRATIONS = [
       ).run();
     },
   },
+  {
+    version: 23,
+    intitule: 'Plusieurs clients sur la meme table',
+    appliquer(base) {
+      // Jusqu'ici une note ETAIT une table : son nom servait des deux cotes.
+      // Une grande table occupee par deux groupes etait donc impossible. On
+      // separe les deux idees : la table ou l on est assis, et le nom du
+      // groupe qui paiera son addition.
+      base.exec('ALTER TABLE notes_table ADD COLUMN table_libelle TEXT');
+      // Les notes deja ouvertes restent seules sur leur table.
+      base.prepare('UPDATE notes_table SET table_libelle = libelle WHERE table_libelle IS NULL').run();
+      base.exec(
+        'CREATE INDEX IF NOT EXISTS idx_notes_table_place ON notes_table (statut, table_libelle)'
+      );
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -777,6 +793,7 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'lignes_note', colonne: 'envoyee_le', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'quantite_envoyee', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
+  { table: 'notes_table', colonne: 'table_libelle', definition: 'TEXT' },
 ]);
 
 function tableExiste(base, table) {

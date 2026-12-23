@@ -73,56 +73,82 @@ function listerTables(valeur) {
   return tables;
 }
 
+/** Le nom de la table ou une note est assise. Avant, c'etait son propre nom. */
+function tableDe(note) {
+  const place = String(note?.table ?? '').trim();
+  return place === '' ? String(note?.libelle ?? '') : place;
+}
+
+/** Resume d'une addition, tel qu'il apparait sur la table. */
+function enGroupe(note) {
+  return {
+    noteId: note.id,
+    numero: note.numero,
+    libelle: note.libelle,
+    total: note.totalTtc ?? 0,
+    nombreArticles: note.nombreArticles ?? 0,
+    aEnvoyer: note.aEnvoyer ?? 0,
+  };
+}
+
+/** Une place du plan, avec tous les groupes assis dessus. */
+function place(libelle, auPlan, groupes) {
+  const premier = groupes[0] ?? null;
+  return {
+    libelle,
+    auPlan,
+    occupee: groupes.length > 0,
+    groupes,
+    // Plusieurs clients peuvent partager la table : chacun a son addition.
+    nombreGroupes: groupes.length,
+    partagee: groupes.length > 1,
+    // La note "principale" reste la premiere arrivee : un clic sur une table
+    // a un seul groupe doit continuer a l'ouvrir directement.
+    noteId: premier ? premier.noteId : null,
+    numero: premier ? premier.numero : null,
+    total: groupes.reduce((s, g) => s + g.total, 0),
+    nombreArticles: groupes.reduce((s, g) => s + g.nombreArticles, 0),
+    aEnvoyer: groupes.reduce((s, g) => s + g.aEnvoyer, 0),
+  };
+}
+
 /**
  * Rapproche le plan des notes ouvertes.
  *
- * Rend une place par table declaree, plus les notes ouvertes dont le nom n'est
- * pas au plan ("A emporter", "Terrasse improvisee"...) : elles ne doivent
- * jamais disparaitre de l'ecran sous pretexte qu'on a oublie de les declarer.
+ * Une table peut porter plusieurs additions : un client seul a une table de
+ * huit n'empeche plus personne de s'asseoir. Toutes les notes d'une meme table
+ * sont donc rassemblees sur la meme place, dans l'ordre d'arrivee.
+ *
+ * Rend une place par table declaree, plus les notes ouvertes dont la table
+ * n'est pas au plan ("A emporter", "Terrasse improvisee"...) : elles ne
+ * doivent jamais disparaitre de l'ecran sous pretexte qu'on a oublie de les
+ * declarer.
  */
 function construirePlan({ tables, notes = [] } = {}) {
   const declarees = Array.isArray(tables) ? tables : listerTables(tables);
   const ouvertes = (notes ?? []).filter((n) => (n?.statut ?? 'ouverte') === 'ouverte');
 
-  const parNom = new Map();
+  const parTable = new Map();
   for (const note of ouvertes) {
-    const identite = cle(note.libelle);
-    // Si deux notes portaient le meme nom, la plus ancienne reste la table.
-    if (!parNom.has(identite)) parNom.set(identite, note);
+    const identite = cle(tableDe(note));
+    if (!parTable.has(identite)) parTable.set(identite, []);
+    parTable.get(identite).push(enGroupe(note));
   }
 
   const places = [];
   const utilisees = new Set();
   for (const libelle of declarees) {
     const identite = cle(libelle);
-    const note = parNom.get(identite) ?? null;
-    if (note) utilisees.add(identite);
-    places.push({
-      libelle,
-      auPlan: true,
-      occupee: Boolean(note),
-      noteId: note ? note.id : null,
-      numero: note ? note.numero : null,
-      total: note ? note.totalTtc : 0,
-      nombreArticles: note ? note.nombreArticles : 0,
-      aEnvoyer: note ? note.aEnvoyer : 0,
-    });
+    utilisees.add(identite);
+    places.push(place(libelle, true, parTable.get(identite) ?? []));
   }
 
   for (const note of ouvertes) {
-    const identite = cle(note.libelle);
+    const nom = tableDe(note);
+    const identite = cle(nom);
     if (utilisees.has(identite)) continue;
     utilisees.add(identite);
-    places.push({
-      libelle: note.libelle,
-      auPlan: false,
-      occupee: true,
-      noteId: note.id,
-      numero: note.numero,
-      total: note.totalTtc,
-      nombreArticles: note.nombreArticles,
-      aEnvoyer: note.aEnvoyer,
-    });
+    places.push(place(nom, false, parTable.get(identite) ?? []));
   }
 
   return places;
@@ -137,17 +163,21 @@ function resumerPlan(places) {
     occupees: occupees.length,
     libres: liste.filter((p) => !p.occupee).length,
     encaisse: occupees.reduce((s, p) => s + (p.total ?? 0), 0),
+    // Combien d'additions a encaisser : il y en a plus que de tables occupees
+    // des que deux groupes partagent une table.
+    additions: liste.reduce((s, p) => s + (p.nombreGroupes ?? (p.occupee ? 1 : 0)), 0),
+    partagees: liste.filter((p) => p.partagee).length,
     aEnvoyer: occupees.reduce((s, p) => s + (p.aEnvoyer ?? 0), 0),
   };
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    listerTables, construirePlan, resumerPlan, developper,
+    listerTables, construirePlan, resumerPlan, developper, tableDe,
     TABLES_PAR_DEFAUT, MAXIMUM_TABLES,
   };
 }
 
 if (typeof globalThis !== 'undefined') {
-  globalThis.PlanSalle = { listerTables, construirePlan, resumerPlan, TABLES_PAR_DEFAUT };
+  globalThis.PlanSalle = { listerTables, construirePlan, resumerPlan, tableDe, TABLES_PAR_DEFAUT };
 }

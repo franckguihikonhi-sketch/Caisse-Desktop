@@ -208,9 +208,14 @@ test('table : ouvrir, servir, changer de table, separer, encaisser', async () =>
   const deplacee = await reussir('notes:renommer', { id: table.id, libelle: 'Terrasse 2' });
   assert.equal(deplacee.libelle, 'Terrasse 2');
   assert.equal((await reussir('notes:lire', { id: table.id })).libelle, 'Terrasse 2');
-  // Deux tables ne peuvent pas porter le meme nom en meme temps.
+  // Deplacer une note vers une table deja occupee est permis : c'est ainsi
+  // qu'on regroupe deux tablees, ou qu'on assoit un client a cote d'un autre.
+  // L'addition recoit alors un nom distinct, pour ne pas confondre les deux.
   await reussir('notes:ouvrir', { libelle: 'Table 9' });
-  assert.ok(await refuser('notes:renommer', { id: table.id, libelle: 'Table 9' }));
+  const voisine = await reussir('notes:renommer', { id: table.id, libelle: 'Table 9' });
+  assert.equal(voisine.table, 'Table 9');
+  assert.equal(voisine.libelle, 'Table 9 - Client 2');
+  await reussir('notes:renommer', { id: table.id, libelle: 'Terrasse 2' });
   // Renommer vers son propre nom ne doit pas bloquer le serveur.
   await reussir('notes:renommer', { id: table.id, libelle: 'Terrasse 2' });
 

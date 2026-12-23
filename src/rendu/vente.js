@@ -229,7 +229,15 @@ const Vente = {
           sur: { click: () => fermer(place.libelle) },
         }, [
           creer('span', { classe: 'nom-table', texte: place.libelle }),
-          creer('span', { classe: 'etat-table', texte: place.occupee ? formater(place.total) : 'Libre' }),
+          creer('span', {
+            classe: 'etat-table',
+            texte: place.occupee ? formater(place.total) : 'Libre',
+          }),
+          // Une table deja partagee le dit : on sait qu'on devra designer
+          // l'addition avant de poser la commande.
+          ...(place.partagee
+            ? [creer('span', { classe: 'part-table', texte: place.nombreGroupes + ' clients' })]
+            : []),
         ]));
       }
 
@@ -241,6 +249,10 @@ const Vente = {
       } } }, [
         creer('h3', { texte: 'Sur quelle table ?' }),
         erreur,
+        creer('p', {
+          classe: 'aide',
+          texte: 'Une table occupee peut recevoir un client de plus : il aura sa propre addition.',
+        }),
         ...(places.length > 0 ? [grille] : []),
         creer('label', { texte: 'Ou un nom libre' }, [champ]),
         creer('div', { classe: 'actions' }, [
@@ -305,39 +317,151 @@ const Vente = {
     ]));
 
     const grille = creer('div', { classe: 'grille-tables' });
-    for (const place of places) {
-      const classes = ['table-salle', place.occupee ? 'occupee' : 'libre'];
-      if (!place.auPlan) classes.push('hors-plan');
-      if (place.occupee && this.noteActive?.id === place.noteId) classes.push('actif');
-      if (place.aEnvoyer > 0) classes.push('en-attente');
-
-      grille.append(creer('button', {
-        classe: classes.join(' '),
-        attributs: {
-          type: 'button',
-          title: place.occupee
-            ? place.libelle + ' : ' + place.nombreArticles + ' article(s), '
-              + formater(place.total) + '. Encaissez pour liberer la table.'
-            : place.libelle + ' est libre. Cliquez pour ouvrir la table.',
-        },
-        sur: {
-          click: () => (place.occupee
-            ? this.ouvrirNote(place.noteId)
-            : this.ouvrirTable(place.libelle)),
-        },
-      }, [
-        creer('span', { classe: 'nom-table', texte: place.libelle }),
-        creer('span', {
-          classe: 'etat-table',
-          texte: place.occupee ? formater(place.total) : 'Libre',
-        }),
-        ...(place.aEnvoyer > 0
-          ? [creer('span', { classe: 'pastille-table', texte: String(place.aEnvoyer) })]
-          : []),
-      ]));
-    }
+    for (const place of places) grille.append(this.construireCaseTable(place));
     plan.append(grille);
     return plan;
+  },
+
+  /**
+   * Une case du plan. Une table peut porter plusieurs additions : le petit
+   * "+" en installe une de plus sans deranger les clients deja assis.
+   */
+  construireCaseTable(place) {
+    const classes = ['table-salle', place.occupee ? 'occupee' : 'libre'];
+    if (!place.auPlan) classes.push('hors-plan');
+    if (place.occupee && place.groupes?.some((g) => g.noteId === this.noteActive?.id)) {
+      classes.push('actif');
+    }
+    if (place.aEnvoyer > 0) classes.push('en-attente');
+    if (place.partagee) classes.push('partagee');
+
+    const tuile = creer('button', {
+      classe: classes.join(' '),
+      attributs: {
+        type: 'button',
+        title: this.resumerPlace(place),
+      },
+      sur: { click: () => this.toucherTable(place) },
+    }, [
+      creer('span', { classe: 'nom-table', texte: place.libelle }),
+      creer('span', {
+        classe: 'etat-table',
+        texte: place.occupee ? formater(place.total) : 'Libre',
+      }),
+      ...(place.partagee
+        ? [creer('span', { classe: 'part-table', texte: place.nombreGroupes + ' clients' })]
+        : []),
+      ...(place.aEnvoyer > 0
+        ? [creer('span', { classe: 'pastille-table', texte: String(place.aEnvoyer) })]
+        : []),
+    ]);
+
+    if (!place.occupee) return tuile;
+
+    // Table occupee : on peut toujours y asseoir quelqu un d autre.
+    return creer('div', { classe: 'case-table' }, [
+      tuile,
+      creer('button', {
+        classe: 'ajout-groupe',
+        texte: '+',
+        attributs: {
+          type: 'button',
+          title: 'Asseoir un autre client sur ' + place.libelle
+            + ' (addition separee). La table peut servir plusieurs groupes.',
+          'aria-label': 'Nouveau client sur ' + place.libelle,
+        },
+        sur: { click: () => this.nouveauGroupe(place.libelle) },
+      }),
+    ]);
+  },
+
+  /** Le texte de survol d une table, selon qu'elle est libre, prise ou partagee. */
+  resumerPlace(place) {
+    if (!place.occupee) {
+      return place.libelle + ' est libre. Cliquez pour ouvrir la table.';
+    }
+    if (place.partagee) {
+      return place.libelle + ' : ' + place.nombreGroupes + ' clients separes, '
+        + formater(place.total) + ' en tout. Cliquez pour choisir l addition.';
+    }
+    return place.libelle + ' : ' + place.nombreArticles + ' article(s), '
+      + formater(place.total) + '. Encaissez pour liberer la table.';
+  },
+
+  /**
+   * Clic sur une table. Un seul client : on ouvre son addition tout de suite,
+   * comme avant. Plusieurs : on demande de qui il s'agit, sinon la tournee
+   * tomberait sur la mauvaise addition.
+   */
+  async toucherTable(place) {
+    if (!place.occupee) return this.ouvrirTable(place.libelle);
+    if (!place.partagee) return this.ouvrirNote(place.noteId);
+    return this.choisirGroupe(place);
+  },
+
+  /**
+   * Demande a qui appartient la commande, parmi les groupes assis a la table.
+   */
+  async choisirGroupe(place) {
+    const choix = await ouvrirBoite((fermer) => creer('div', {}, [
+      creer('h3', { texte: place.libelle + ' : quelle addition ?' }),
+      creer('p', {
+        classe: 'aide',
+        texte: place.nombreGroupes + ' clients separes partagent cette table. '
+          + 'Chacun paie la sienne.',
+      }),
+      creer('div', { classe: 'liste-choix' }, place.groupes.map((groupe) => creer('button', {
+        classe: 'choix-ligne' + (this.noteActive?.id === groupe.noteId ? ' actif' : ''),
+        attributs: { type: 'button' },
+        sur: { click: () => fermer({ noteId: groupe.noteId }) },
+      }, [
+        creer('span', { texte: groupe.libelle }),
+        creer('span', {
+          texte: formater(groupe.total)
+            + (groupe.aEnvoyer > 0 ? '  -  ' + groupe.aEnvoyer + ' a envoyer' : ''),
+        }),
+      ]))),
+      creer('div', { classe: 'actions' }, [
+        creer('button', {
+          classe: 'bouton discret', texte: 'Annuler',
+          attributs: { type: 'button' }, sur: { click: () => fermer(null) },
+        }),
+        creer('button', {
+          classe: 'bouton', texte: 'Nouveau client sur cette table',
+          attributs: { type: 'button' }, sur: { click: () => fermer({ nouveau: true }) },
+        }),
+      ]),
+    ]));
+    if (!choix) return;
+    if (choix.nouveau) return this.nouveauGroupe(place.libelle);
+    return this.ouvrirNote(choix.noteId);
+  },
+
+  /**
+   * Installe un client de plus sur une table deja occupee.
+   *
+   * C'est le cas du client seul a une table de huit : personne ne bouge, on
+   * ouvre simplement une deuxieme addition a cote. Si une commande est deja
+   * tapee au comptoir, elle part sur cette nouvelle addition.
+   */
+  async nouveauGroupe(table) {
+    const aReporter = this.noteActive ? [] : this.lignesHorsNote();
+    try {
+      let note = await appeler(window.caisse.notes.ouvrirSurTable({ table }));
+      if (aReporter.length > 0) note = await this.reporterPanierSur(note, aReporter);
+
+      this.noteActive = note;
+      this.clientCredit = null;
+      await this.chargerNotes();
+      this.chargerPanierDepuisNote();
+      this.afficherBandeauNotes();
+      annoncer(
+        note.libelle + ' ouverte sur ' + table + ' : addition separee.',
+        'succes'
+      );
+    } catch (erreur) {
+      annoncer(erreur.message, 'erreur');
+    }
   },
 
   /**
@@ -347,11 +471,17 @@ const Vente = {
    * le nom.
    */
   async ouvrirTable(libelle) {
+    /* La table peut deja porter plusieurs additions : on ne devine pas a
+       laquelle ajouter la tournee, on demande. */
+    const partagee = this.planDeSalle().find(
+      (p) => p.partagee && String(p.libelle).trim().toLowerCase() === String(libelle).trim().toLowerCase()
+    );
+    if (partagee) return this.choisirGroupe(partagee);
+
     const aReporter = this.noteActive ? [] : this.lignesHorsNote();
     try {
-      const deja = this.notesOuvertes.find(
-        (n) => String(n.libelle).trim().toLowerCase() === String(libelle).trim().toLowerCase()
-      );
+      const place = (n) => String(n.table ?? n.libelle).trim().toLowerCase();
+      const deja = this.notesOuvertes.find((n) => place(n) === String(libelle).trim().toLowerCase());
       let note = deja
         ? await appeler(window.caisse.notes.lire({ id: deja.id }))
         : await appeler(window.caisse.notes.ouvrir({ libelle }));

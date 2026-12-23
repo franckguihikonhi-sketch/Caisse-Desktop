@@ -186,6 +186,7 @@ test('la commande tapee au comptoir se pose sur la table choisie', async () => {
   vm.createContext(contexte);
   vm.runInContext(
     'globalThis.Vente = { panier: [], noteActive: null, notesOuvertes: [], clientCredit: null,\n' + code
+    + '\n planDeSalle() { return globalThis.LESPLACES ?? []; },'
     + '\n chargerNotes: async function () { this.notesOuvertes = [...globalThis.LESNOTES.values()]; },'
     + ' afficherBandeauNotes() {}, afficherPanier() {},'
     + ' chargerPanierDepuisNote() { this.panier = (this.noteActive?.lignes ?? []).map((l) => ({'

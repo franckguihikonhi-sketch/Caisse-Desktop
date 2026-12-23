@@ -122,13 +122,25 @@ const Salle = {
     if (pris) throw new Error('Une table porte deja ce nom.');
     return propre;
   },
-  ouvrir(libelle) {
+  ouvrir(libelle, table) {
     const nom = this.libelleLibre(libelle);
     this.suite += 1;
     const note = { id: this.suite, numero: 'T-' + String(this.suite).padStart(4, '0'), libelle: nom,
-      statut: 'ouverte', ouverteLe: new Date().toISOString(), ouverteParNom: u.nom, lignes: [] };
+      table: String(table || nom).trim(), statut: 'ouverte', ouverteLe: new Date().toISOString(),
+      ouverteParNom: u.nom, lignes: [] };
     this.notes.push(note);
     return this.totaux(note);
+  },
+  // Plusieurs clients sur la meme table : le deuxieme groupe recoit un nom
+  // d'addition distinct, sans qu'on ait rien a saisir.
+  ouvrirSurTable(table, libelle) {
+    const place = String(table || '').trim();
+    if (!place) throw new Error('Donnez un nom a la table.');
+    const assis = this.notes.filter((n) => n.statut === 'ouverte'
+      && String(n.table || n.libelle).toLowerCase() === place.toLowerCase());
+    const nom = String(libelle || '').trim()
+      || (assis.length === 0 ? place : place + ' - Client ' + (assis.length + 1));
+    return this.ouvrir(nom, place);
   },
 };
 
@@ -138,7 +150,8 @@ window.caisse = {
  notes:{
   lister:({statut}={})=>ok(Salle.notes.filter(n=>!statut||n.statut===statut).map(n=>Salle.totaux(n))),
   lire:({id})=>repondre(()=>Salle.totaux(Salle.trouver(id))),
-  ouvrir:({libelle})=>repondre(()=>Salle.ouvrir(libelle)),
+  ouvrir:({libelle,table})=>repondre(()=>Salle.ouvrir(libelle,table)),
+  ouvrirSurTable:({table,libelle})=>repondre(()=>Salle.ouvrirSurTable(table,libelle)),
   renommer:({id,libelle})=>repondre(()=>{const n=Salle.trouver(id);n.libelle=Salle.libelleLibre(libelle,n.id);return Salle.totaux(n);}),
   ajouterLigne:({id,reference,quantite,uniteVente})=>repondre(()=>{
     const n=Salle.trouver(id); const a=Salle.article(reference);

@@ -136,6 +136,9 @@ test('une soiree complete au maquis, ecran par ecran', () => {
   });
   assert.equal(scission.nouvelle.totalTtc, 2000);
   assert.equal(scission.source.totalTtc, 2 * 4000 + 2 * 500 + 2 * 1000);
+  // Separer l'addition ne fait pas changer de place : les deux groupes sont
+  // toujours assis a la Table 1.
+  assert.equal(scission.nouvelle.table, 'Table 1');
 
   // --- Encaissement : c'est la, et seulement la, que tout bouge -------------
   const stockAvant = articles.lireParReference(base, 'BIE').stock;
@@ -146,17 +149,28 @@ test('une soiree complete au maquis, ecran par ecran', () => {
   assert.equal(regle.vente.montantNet, 11000);
   assert.equal(articles.lireParReference(base, 'BIE').stock, stockAvant - 2);
 
-  // La table est libre, et son nom se reouvre aussitot.
+  // La Table 1 n'est pas libre pour autant : le client qui a fait separer son
+  // addition est toujours assis la, avec sa propre note.
   const apres = plan.construirePlan({
     tables: parametres['restaurant.tables'], notes: notes.lister(base, { statut: 'ouverte' }),
   });
-  assert.equal(apres.find((p) => p.libelle === 'Table 1').occupee, false);
-  const rouverte = notes.ouvrir(base, { libelle: 'Table 1', utilisateurId: serveuse.id });
-  notes.annuler(base, rouverte.id, 'Clients repartis', serveuse.id);
+  const table1Apres = apres.find((p) => p.libelle === 'Table 1');
+  assert.equal(table1Apres.occupee, true);
+  assert.equal(table1Apres.nombreGroupes, 1);
+  assert.deepEqual(table1Apres.groupes.map((g) => g.libelle), ['Table 1 bis']);
 
   notes.encaisser(base, scission.nouvelle.id, {
     paiement: { mode: 'mobile' }, utilisateurId: serveuse.id,
   });
+
+  // Une fois la derniere addition payee, la table se libere d'elle-meme et son
+  // nom se reouvre aussitot.
+  const libre = plan.construirePlan({
+    tables: parametres['restaurant.tables'], notes: notes.lister(base, { statut: 'ouverte' }),
+  });
+  assert.equal(libre.find((p) => p.libelle === 'Table 1').occupee, false);
+  const rouverte = notes.ouvrir(base, { libelle: 'Table 1', utilisateurId: serveuse.id });
+  notes.annuler(base, rouverte.id, 'Clients repartis', serveuse.id);
 
   // --- Clients et credits : l'habitue qui paie en fin de mois ---------------
   const habitue = clients.creer(base, { nom: 'Koffi', telephone: '0505050505', plafondCredit: 50000 });

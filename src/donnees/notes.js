@@ -10,6 +10,11 @@
  * l'encaissement, qui passe par le meme chemin que la vente ordinaire, donc
  * avec les memes controles de prix, de stock et de caisse ouverte.
  *
+ * Une table n'est pas une note. Une grande table peut porter plusieurs notes
+ * en meme temps : deux amis a un bout, une famille a l'autre. Chaque groupe a
+ * son addition, mais tous occupent la meme table. D'ou deux noms sur une note :
+ * `table` (ou l'on est assis) et `libelle` (qui paiera).
+ *
  * Les lignes sont ecrites en base des l'ajout : si le poste s'eteint, la table
  * n'est pas perdue, et un autre poste du reseau voit la meme note.
  */
@@ -37,6 +42,44 @@ function libelleValide(valeur) {
   if (!libelle) throw new RangeError('Donnez un nom a la note : Table 4, Terrasse 2, A emporter...');
   if (libelle.length > 40) throw new RangeError('Le nom de la note est trop long.');
   return libelle;
+}
+
+/** Le nom de la table, ramene a sa forme comparable (casse et espaces). */
+function cleTable(valeur) {
+  return String(valeur ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** Les notes ouvertes assises a cette table, de la plus ancienne a la plus recente. */
+function notesDeTable(base, table, saufId = null) {
+  return base
+    .prepare(
+      "SELECT id, numero, libelle FROM notes_table WHERE statut = 'ouverte' " +
+        'AND lower(trim(COALESCE(table_libelle, libelle))) = ? AND id IS NOT ? ' +
+        'ORDER BY ouverte_le, id'
+    )
+    .all(cleTable(table), saufId);
+}
+
+/**
+ * Trouve un nom d'addition libre pour un nouveau groupe qui s'installe.
+ *
+ * Le premier groupe porte simplement le nom de la table : rien ne change pour
+ * une table normale. Les suivants sont nommes "Table 4 - Client 2", pour que
+ * le serveur sache a qui il apporte l'addition sans avoir rien a saisir.
+ */
+function nomGroupeLibre(base, table) {
+  const nom = libelleValide(table);
+  const occupants = notesDeTable(base, nom);
+  if (occupants.length === 0) return nom;
+
+  for (let rang = occupants.length + 1; rang <= occupants.length + 50; rang += 1) {
+    const propose = nom + ' - Client ' + rang;
+    const pris = base
+      .prepare("SELECT 1 FROM notes_table WHERE statut = 'ouverte' AND lower(libelle) = lower(?)")
+      .get(propose);
+    if (!pris && propose.length <= 40) return propose;
+  }
+  throw new RangeError('Trop de clients differents sur ' + nom + '.');
 }
 
 /** Une table occupee ne peut pas etre ouverte deux fois : on retrouverait deux additions. */
@@ -101,6 +144,9 @@ function lire(base, id) {
     id: l.id,
     numero: l.numero,
     libelle: l.libelle,
+    // Une note ouverte avant la mise a jour n'avait pas de table : elle est
+    // seule sur celle qui porte son nom.
+    table: l.table_libelle ?? l.libelle,
     statut: l.statut,
     ouverteLe: l.ouverte_le,
     ouverteParId: l.ouverte_par_id,
@@ -128,18 +174,51 @@ function exigerNoteOuverte(base, id) {
   return note;
 }
 
-/** Ouvre une table. Rien n'est encore vendu. */
-function ouvrir(base, { libelle, note = '', utilisateurId = null } = {}) {
+/**
+ * Ouvre une addition. Rien n'est encore vendu.
+ *
+ * `table` dit ou le groupe est assis ; sans elle, l'addition porte son propre
+ * nom comme autrefois ("A emporter", "Terrasse").
+ */
+function ouvrir(base, { libelle, table = null, note = '', utilisateurId = null } = {}) {
   const nom = libelleValide(libelle);
+  const place = table == null || String(table).trim() === '' ? nom : libelleValide(table);
   return base.transaction(() => {
     exigerLibelleLibre(base, nom);
     const date = horodater();
     const r = base
       .prepare(
-        'INSERT INTO notes_table (numero, libelle, statut, ouverte_le, ouverte_par_id, note) ' +
-          "VALUES (?, ?, 'ouverte', ?, ?, ?)"
+        'INSERT INTO notes_table (numero, libelle, table_libelle, statut, ouverte_le, ouverte_par_id, note) ' +
+          "VALUES (?, ?, ?, 'ouverte', ?, ?, ?)"
       )
-      .run(numeroSuivant(base, date), nom, date, utilisateurId, String(note ?? '').trim() || null);
+      .run(numeroSuivant(base, date), nom, place, date, utilisateurId,
+        String(note ?? '').trim() || null);
+    return lire(base, r.lastInsertRowid);
+  })();
+}
+
+/**
+ * Installe un NOUVEAU groupe sur une table, meme si elle est deja occupee.
+ *
+ * C'est la reponse au client seul assis a une table de huit : on ne lui
+ * demande pas de partir, on ouvre une addition a cote de la sienne. Les deux
+ * notes vivent separement et s'encaissent separement.
+ */
+function ouvrirSurTable(base, { table, libelle = null, note = '', utilisateurId = null } = {}) {
+  const place = libelleValide(table);
+  return base.transaction(() => {
+    const nom = libelle && String(libelle).trim() !== ''
+      ? libelleValide(libelle)
+      : nomGroupeLibre(base, place);
+    exigerLibelleLibre(base, nom);
+    const date = horodater();
+    const r = base
+      .prepare(
+        'INSERT INTO notes_table (numero, libelle, table_libelle, statut, ouverte_le, ouverte_par_id, note) ' +
+          "VALUES (?, ?, ?, 'ouverte', ?, ?, ?)"
+      )
+      .run(numeroSuivant(base, date), nom, place, date, utilisateurId,
+        String(note ?? '').trim() || null);
     return lire(base, r.lastInsertRowid);
   })();
 }
@@ -150,7 +229,8 @@ function lister(base, { statut = 'ouverte' } = {}) {
     .prepare(
       'SELECT id FROM notes_table ' +
         (statut ? 'WHERE statut = ? ' : '') +
-        'ORDER BY CASE statut WHEN \'ouverte\' THEN 0 ELSE 1 END, libelle COLLATE NOCASE'
+        'ORDER BY CASE statut WHEN \'ouverte\' THEN 0 ELSE 1 END, ' +
+        'COALESCE(table_libelle, libelle) COLLATE NOCASE, ouverte_le, id'
     )
     .all(...(statut ? [statut] : []));
   return lignes.map((l) => lire(base, l.id));
@@ -218,13 +298,23 @@ function retirerLigne(base, id, ligneId) {
   return changerQuantite(base, id, ligneId, 0);
 }
 
-/** Changement de table, ou correction du nom. */
-function renommer(base, id, libelle) {
+/**
+ * Changement de table, ou correction du nom.
+ *
+ * Deplacer un groupe vers une table deja occupee est permis : c'est justement
+ * ce qu'on fait quand on regroupe deux tablees. Le nom de l'addition est alors
+ * ajuste pour ne pas se confondre avec celle des voisins.
+ */
+function renommer(base, id, libelle, { table = null } = {}) {
   return base.transaction(() => {
     exigerNoteOuverte(base, id);
-    const nom = libelleValide(libelle);
+    const place = libelleValide(table ?? libelle);
+    let nom = libelleValide(libelle);
+    const occupee = notesDeTable(base, place, id).length > 0;
+    if (occupee && cleTable(nom) === cleTable(place)) nom = nomGroupeLibre(base, place);
     exigerLibelleLibre(base, nom, id);
-    base.prepare('UPDATE notes_table SET libelle = ? WHERE id = ?').run(nom, id);
+    base.prepare('UPDATE notes_table SET libelle = ?, table_libelle = ? WHERE id = ?')
+      .run(nom, place, id);
     return lire(base, id);
   })();
 }
@@ -233,10 +323,15 @@ function renommer(base, id, libelle) {
  * Separer l'addition : les quantites choisies partent sur une nouvelle note,
  * qui sera encaissee a part. La note d'origine garde le reste.
  */
-function scinder(base, id, { libelle, parts = [], utilisateurId = null } = {}) {
+function scinder(base, id, { libelle, table = null, parts = [], utilisateurId = null } = {}) {
   return base.transaction(() => {
     const source = exigerNoteOuverte(base, id);
     const nom = libelleValide(libelle);
+    // Separer une addition ne fait pas changer de place : sauf indication
+    // contraire, les deux groupes restent assis a la meme table.
+    const place = table == null || String(table).trim() === ''
+      ? (source.table ?? source.libelle)
+      : libelleValide(table);
     exigerLibelleLibre(base, nom);
     const demandes = parts
       .map((p) => ({ ligneId: Number(p.ligneId), quantite: Number(p.quantite) }))
@@ -260,10 +355,11 @@ function scinder(base, id, { libelle, parts = [], utilisateurId = null } = {}) {
     const date = horodater();
     const creee = base
       .prepare(
-        'INSERT INTO notes_table (numero, libelle, statut, ouverte_le, ouverte_par_id, note) ' +
-          "VALUES (?, ?, 'ouverte', ?, ?, ?)"
+        'INSERT INTO notes_table (numero, libelle, table_libelle, statut, ouverte_le, ouverte_par_id, note) ' +
+          "VALUES (?, ?, ?, 'ouverte', ?, ?, ?)"
       )
-      .run(numeroSuivant(base, date), nom, date, utilisateurId, 'Separee de ' + source.libelle);
+      .run(numeroSuivant(base, date), nom, place, date, utilisateurId,
+        'Separee de ' + source.libelle);
 
     const poser = base.prepare(
       'INSERT INTO lignes_note (note_id, article_id, reference, designation, prix_unitaire, ' +
@@ -374,7 +470,7 @@ function enCours(base) {
 }
 
 module.exports = {
-  ouvrir, lister, lire, ajouterLigne, changerQuantite, retirerLigne,
+  ouvrir, ouvrirSurTable, notesDeTable, nomGroupeLibre, lister, lire, ajouterLigne, changerQuantite, retirerLigne,
   renommer, scinder, encaisser, annuler, enCours,
   lignesAEnvoyer, marquerEnvoyees, STATUTS,
 };

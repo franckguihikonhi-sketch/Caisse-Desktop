@@ -323,14 +323,19 @@ function enregistrerCanaux(bd, session) {
   repondre('notes:ouvrir', (donnees) =>
     notes.ouvrir(bd, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
       (_a, r) => ({ action: 'creation', entite: 'note_table', entiteId: r.id, resume: r.numero + ' - ' + r.libelle })));
+  // Une table peut porter plusieurs additions : un client de plus s'assoit
+  // sans deloger celui qui est deja la.
+  repondre('notes:ouvrirSurTable', (donnees) =>
+    notes.ouvrirSurTable(bd, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
+      (_a, r) => ({ action: 'creation', entite: 'note_table', entiteId: r.id, resume: r.numero + ' - ' + r.libelle + ' sur ' + r.table })));
   repondre('notes:ajouterLigne', ({ id, ...ligne }) =>
     notes.ajouterLigne(bd, id, { ...ligne, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER));
   repondre('notes:changerQuantite', ({ id, ligneId, quantite }) =>
     notes.changerQuantite(bd, id, ligneId, quantite), droit(P.VENTE_ENCAISSER));
-  repondre('notes:renommer', ({ id, libelle }) => notes.renommer(bd, id, libelle), droit(P.VENTE_ENCAISSER,
+  repondre('notes:renommer', ({ id, libelle, table = null }) => notes.renommer(bd, id, libelle, { table }), droit(P.VENTE_ENCAISSER,
     (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.id, resume: r.numero + ' deplacee vers ' + r.libelle })));
-  repondre('notes:scinder', ({ id, libelle, parts }) =>
-    notes.scinder(bd, id, { libelle, parts, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
+  repondre('notes:scinder', ({ id, libelle, table = null, parts }) =>
+    notes.scinder(bd, id, { libelle, table, parts, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
       (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.nouvelle.id, resume: 'Addition separee : ' + r.nouvelle.libelle + ' - ' + r.nouvelle.totalTtc + ' F' })));
   repondre('notes:encaisser', ({ id, ...donnees }) =>
     notes.encaisser(bd, id, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
