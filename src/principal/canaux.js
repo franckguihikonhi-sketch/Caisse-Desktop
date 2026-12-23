@@ -337,6 +337,12 @@ function enregistrerCanaux(bd, session) {
   repondre('notes:scinder', ({ id, libelle, table = null, parts }) =>
     notes.scinder(bd, id, { libelle, table, parts, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
       (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.nouvelle.id, resume: 'Addition separee : ' + r.nouvelle.libelle + ' - ' + r.nouvelle.totalTtc + ' F' })));
+  repondre('notes:occupants', () => notes.occupants(bd), droit(P.VENTE_ENCAISSER));
+  // Rendre la place quand les clients se levent enfin : la vente, elle, est
+  // deja faite et n'est pas touchee.
+  repondre('notes:liberer', ({ id }) =>
+    notes.libererTable(bd, id, { utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
+      (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.id, resume: r.table + ' liberee (' + r.numero + ')' })));
   repondre('notes:encaisser', ({ id, ...donnees }) =>
     notes.encaisser(bd, id, { ...donnees, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER,
       (_a, r) => ({ action: 'creation', entite: 'vente', entiteId: r.vente.id, resume: r.vente.numero + ' - ' + r.note.libelle + ' - ' + r.vente.panier.totalTtc + ' F' })));

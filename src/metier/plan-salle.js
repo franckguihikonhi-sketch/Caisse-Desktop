@@ -85,6 +85,8 @@ function enGroupe(note) {
     noteId: note.id,
     numero: note.numero,
     libelle: note.libelle,
+    // Payee, mais les clients n'ont pas quitte la table.
+    payee: (note.statut ?? 'ouverte') === 'payee',
     total: note.totalTtc ?? 0,
     nombreArticles: note.nombreArticles ?? 0,
     aEnvoyer: note.aEnvoyer ?? 0,
@@ -93,7 +95,10 @@ function enGroupe(note) {
 
 /** Une place du plan, avec tous les groupes assis dessus. */
 function place(libelle, auPlan, groupes) {
-  const premier = groupes[0] ?? null;
+  const aEncaisser = groupes.filter((g) => !g.payee);
+  // La premiere addition a servir reste celle qui n'est pas payee : un clic
+  // sur la table doit tomber sur celle a qui on apporte la tournee.
+  const premier = aEncaisser[0] ?? groupes[0] ?? null;
   return {
     libelle,
     auPlan,
@@ -102,6 +107,11 @@ function place(libelle, auPlan, groupes) {
     // Plusieurs clients peuvent partager la table : chacun a son addition.
     nombreGroupes: groupes.length,
     partagee: groupes.length > 1,
+    // Tout est paye, mais la table n'est pas rendue : les clients discutent
+    // encore. Elle n'est pas libre pour autant.
+    toutPaye: groupes.length > 0 && aEncaisser.length === 0,
+    nombrePayes: groupes.filter((g) => g.payee).length,
+    resteAEncaisser: aEncaisser.reduce((s, g) => s + g.total, 0),
     // La note "principale" reste la premiere arrivee : un clic sur une table
     // a un seul groupe doit continuer a l'ouvrir directement.
     noteId: premier ? premier.noteId : null,
@@ -126,7 +136,13 @@ function place(libelle, auPlan, groupes) {
  */
 function construirePlan({ tables, notes = [] } = {}) {
   const declarees = Array.isArray(tables) ? tables : listerTables(tables);
-  const ouvertes = (notes ?? []).filter((n) => (n?.statut ?? 'ouverte') === 'ouverte');
+  // Une table est occupee tant que la place n'est pas rendue : note ouverte,
+  // ou note payee dont les clients sont encore assis.
+  const ouvertes = (notes ?? []).filter((n) => {
+    const statut = n?.statut ?? 'ouverte';
+    if (statut === 'ouverte') return true;
+    return statut === 'payee' && !n?.libereeLe;
+  });
 
   const parTable = new Map();
   for (const note of ouvertes) {
@@ -162,7 +178,9 @@ function resumerPlan(places) {
     total: liste.length,
     occupees: occupees.length,
     libres: liste.filter((p) => !p.occupee).length,
-    encaisse: occupees.reduce((s, p) => s + (p.total ?? 0), 0),
+    encaisse: occupees.reduce((s, p) => s + (p.resteAEncaisser ?? p.total ?? 0), 0),
+    // Tables payees que personne n'a encore debarrassees.
+    aLiberer: liste.filter((p) => p.toutPaye).length,
     // Combien d'additions a encaisser : il y en a plus que de tables occupees
     // des que deux groupes partagent une table.
     additions: liste.reduce((s, p) => s + (p.nombreGroupes ?? (p.occupee ? 1 : 0)), 0),

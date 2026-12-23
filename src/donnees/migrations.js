@@ -782,6 +782,23 @@ const MIGRATIONS = [
       );
     },
   },
+  {
+    version: 24,
+    intitule: 'Payé mais encore assis : la table se libere a part',
+    appliquer(base) {
+      // Jusqu'ici, encaisser liberait la table dans le meme geste. Or les
+      // clients ne se levent pas au moment de payer : la table paraissait
+      // libre alors que quatre personnes y etaient encore. On separe le
+      // paiement de la liberation de la place.
+      base.exec('ALTER TABLE notes_table ADD COLUMN liberee_le TEXT');
+      // Tout ce qui est deja ferme est evidemment libere : sans cela, les
+      // tables de toutes les soirees passees paraitraient encore occupees.
+      base.prepare(
+        "UPDATE notes_table SET liberee_le = COALESCE(fermee_le, ouverte_le) " +
+          "WHERE statut <> 'ouverte' AND liberee_le IS NULL"
+      ).run();
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -794,6 +811,7 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'lignes_note', colonne: 'quantite_envoyee', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'table_libelle', definition: 'TEXT' },
+  { table: 'notes_table', colonne: 'liberee_le', definition: 'TEXT' },
 ]);
 
 function tableExiste(base, table) {

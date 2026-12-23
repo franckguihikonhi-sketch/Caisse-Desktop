@@ -88,6 +88,13 @@ function fermer(base, { fondFermeture = 0, note = '', utilisateurId }) {
       "UPDATE sessions_caisse SET statut = 'fermee', fermee_le = ?, fermee_par_id = ?, " +
         'fond_fermeture = ?, total_theorique = ?, ecart = ?, note_fermeture = ? WHERE id = ?'
     ).run(horodater(), utilisateurId, fond, resume.totalTheorique, ecart, String(note ?? '').trim() || null, session.id);
+    // Fin de service : plus personne n'est assis. Les tables payees qu'on a
+    // oublie de debarrasser se liberent d'elles-memes, sinon elles seraient
+    // encore marquees occupees demain matin. Les notes NON payees, elles, ne
+    // sont pas touchees : une ardoise ne s'efface pas en fermant la caisse.
+    base.prepare(
+      "UPDATE notes_table SET liberee_le = ? WHERE statut = 'payee' AND liberee_le IS NULL"
+    ).run(horodater());
     return etat(base, session.id).session;
   })();
 }
