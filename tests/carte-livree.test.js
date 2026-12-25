@@ -164,12 +164,26 @@ test('une base neuve de l enseigne s ouvre avec sa carte deja saisie', () => {
 });
 
 test('ouvrir une base pose la carte livree avec l installateur', () => {
-  // Le chemin complet n'est pas rejouable ici : deposer un
-  // preconfiguration.json a la racine contaminerait les essais voisins. On
-  // verifie donc le branchement.
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'donnees', 'base.js'), 'utf8');
-  assert.match(source, /semerCarteLivree\(base\);/, 'ouvrir doit semer la carte livree');
-  assert.match(source, /carte\.livree_empreinte/, 'la carte ne doit etre posee qu une fois');
+  // Le vrai chemin, de bout en bout : la caisse s'ouvre avec le fichier de
+  // l'enseigne et la carte est la. Le fichier est passe en option plutot
+  // que depose a la racine du depot, qui contaminerait les essais voisins
+  // puisqu'ils tournent en parallele.
+  const { ouvrir } = require('../src/donnees/base');
+  const articles = require('../src/donnees/articles');
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'carte-livree-'));
+  const base = ouvrir(path.join(dossier, 'caisse.db'), { preconfiguration: CONFIG });
+  try {
+    const carte = articles.lister(base);
+    assert.equal(carte.length, 33, 'les 33 articles de l enseigne doivent etre la');
+    const fanta = articles.lireParReference(base, 'SUC-FAN');
+    assert.equal(fanta.designation, 'Fanta');
+    assert.equal(fanta.prixUnitaire, 1000);
+    // La memoire de la pose est inscrite : la carte ne reviendra pas.
+    assert.ok(require('../src/donnees/base').lireParametres(base)['carte.livree_empreinte']);
+  } finally {
+    base.close();
+    fs.rmSync(dossier, { recursive: true, force: true });
+  }
 });
 
 test('la carte arrive aussi dans une base deja remplie, sans rien ecraser', () => {

@@ -108,14 +108,18 @@ function ouvrir(chemin, options = {}) {
   // Un installateur prepare pour une enseigne livre deja son nom, son metier
   // et ses tables. « DO NOTHING » protege les bases existantes : ces valeurs
   // ne servent qu'a la toute premiere ouverture.
-  const valeursDepart = { ...PARAMETRES_PAR_DEFAUT, ...preconfiguration.reglagesLivres() };
+  // `options.preconfiguration` sert aux essais : il evite de deposer un
+  // fichier a la racine du depot, que les autres essais liraient au meme
+  // moment puisqu'ils tournent en parallele.
+  const fichierLivre = options.preconfiguration ?? preconfiguration.cheminFichier();
+  const valeursDepart = { ...PARAMETRES_PAR_DEFAUT, ...preconfiguration.reglagesLivres(fichierLivre) };
   const semer = base.transaction(() => {
     for (const [cle, valeur] of Object.entries(valeursDepart)) poser.run(cle, valeur);
     utilisateurs.assurerAccesStandard(base);
   });
   semer();
-  semerCarteLivree(base);
-  semerMatieresLivrees(base);
+  semerCarteLivree(base, fichierLivre);
+  semerMatieresLivrees(base, fichierLivre);
 
   return base;
 }

@@ -45,37 +45,33 @@ test('sans fichier livre, le logiciel reste generique', () => {
     'le depot ne doit pas contenir de preconfiguration : la chaine l ecrit au besoin');
 });
 
+/* Le fichier livre est passe en option a `ouvrir`, jamais depose a la racine
+   du depot : les fichiers d essai tournent en parallele, et un fichier
+   partage ferait semer la carte Resto Kelly dans les bases des autres. */
+const FICHIER_KELLY = path.join(racine, 'config', 'resto-kelly.json');
+
 test('une base neuve prend les reglages de l enseigne', () => {
-  const chemin = preconfiguration.cheminFichier();
-  fs.writeFileSync(chemin, fs.readFileSync(path.join(racine, 'config', 'resto-kelly.json')));
-  try {
-    const base = ouvrir(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kelly-')), 'caisse.db'));
-    const parametres = lireParametres(base);
-    assert.equal(parametres['boutique.nom'], 'Resto Kelly');
-    assert.equal(parametres['activite.mode'], 'restaurant');
-    assert.equal(parametres['restaurant.tables'], 'Table 1-12');
-    base.close();
-  } finally {
-    fs.rmSync(chemin, { force: true });
-  }
+  const base = ouvrir(
+    path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kelly-')), 'caisse.db'),
+    { preconfiguration: FICHIER_KELLY }
+  );
+  const parametres = lireParametres(base);
+  assert.equal(parametres['boutique.nom'], 'Resto Kelly');
+  assert.equal(parametres['activite.mode'], 'restaurant');
+  assert.equal(parametres['restaurant.tables'], 'Table 1-12');
+  base.close();
 });
 
 test('une base deja remplie n est jamais ecrasee', () => {
-  const chemin = preconfiguration.cheminFichier();
   const fichierBase = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kelly2-')), 'caisse.db');
-  fs.writeFileSync(chemin, fs.readFileSync(path.join(racine, 'config', 'resto-kelly.json')));
-  try {
-    let base = ouvrir(fichierBase);
-    ecrireParametres(base, { 'boutique.nom': 'Chez Kelly - Yopougon' });
-    base.close();
+  let base = ouvrir(fichierBase, { preconfiguration: FICHIER_KELLY });
+  ecrireParametres(base, { 'boutique.nom': 'Chez Kelly - Yopougon' });
+  base.close();
 
-    base = ouvrir(fichierBase);
-    assert.equal(lireParametres(base)['boutique.nom'], 'Chez Kelly - Yopougon',
-      'le nom choisi par le commercant doit survivre a toute reouverture');
-    base.close();
-  } finally {
-    fs.rmSync(chemin, { force: true });
-  }
+  base = ouvrir(fichierBase, { preconfiguration: FICHIER_KELLY });
+  assert.equal(lireParametres(base)['boutique.nom'], 'Chez Kelly - Yopougon',
+    'le nom choisi par le commercant doit survivre a toute reouverture');
+  base.close();
 });
 
 test('seules les cles prevues peuvent etre pre-reglees', () => {
