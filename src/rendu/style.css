@@ -7238,3 +7238,137 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 .ligne-appro small { display: block; }
 .ligne-appro.annule { opacity: .6; }
 .ligne-appro.annule strong { text-decoration: line-through; }
+
+
+/* ---------------------------------------------------------------------------
+   Claviers a l'ecran
+   La caisse est tactile et souvent sans clavier physique. Deux boutons
+   flottants restent accessibles dans tous les onglets, et jusque dans les
+   boites de saisie : d'ou un z-index au-dessus du voile (10).
+   --------------------------------------------------------------------------- */
+
+/* Au milieu du bord droit, et non en bas : en bas, les deux boutons
+   recouvraient le bouton Encaisser de l'ecran de vente. */
+.dock-clavier {
+  position: fixed;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.appel-clavier {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--bord);
+  border-radius: 50%;
+  background: var(--fond-panneau);
+  color: var(--texte-doux);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+}
+
+.appel-clavier:hover { border-color: var(--accent); color: var(--texte); }
+
+.appel-clavier.actif {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.pave-clavier {
+  position: fixed;
+  right: 66px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 41;
+  width: min(420px, calc(100vw - 92px));
+  padding: 10px;
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  background: var(--fond-panneau);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+.entete-pave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.cible-pave {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fermer-pave {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.fermer-pave:hover { border-color: var(--accent); color: var(--texte); }
+
+.rangee-pave {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.rangee-pave:last-child { margin-bottom: 0; }
+
+/* Touches larges : on tape avec le doigt, pas avec une souris. */
+.touche-pave {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 4px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.touches-pave.chiffres .touche-pave { min-height: 54px; font-size: 20px; }
+
+.touche-pave:active { background: var(--accent); color: #ffffff; }
+
+.touche-pave.effacer {
+  border-color: rgba(229, 72, 77, 0.45);
+  background: rgba(229, 72, 77, 0.12);
+}
+
+.touche-pave.espace { flex: 2 1 0; font-size: 12.5px; }
+
+/* Ecran etroit : le pave prend toute la largeur sous les boutons. */
+@media (max-width: 760px) {
+  .pave-clavier {
+    right: 10px;
+    left: 10px;
+    top: auto;
+    bottom: 76px;
+    width: auto;
+    transform: none;
+  }
+  .dock-clavier { flex-direction: row; }
+}

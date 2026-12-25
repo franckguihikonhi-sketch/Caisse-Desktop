@@ -252,6 +252,9 @@ const Verrouillage = {
 };
 
 async function demarrer() {
+  // La caisse est un ecran tactile : les deux claviers doivent etre la des la
+  // connexion, sinon on ne peut meme pas taper son mot de passe.
+  if (typeof ClavierEcran !== 'undefined') ClavierEcran.installer();
   const etat = await appeler(window.caisse.session.etat());
   App.boutique = etat.boutique;
   App.roles = etat.roles ?? [];

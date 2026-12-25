@@ -22,13 +22,14 @@ const GUIDE_UTILISATEUR = [
     id: 'vente-caisse',
     titre: 'Vendre comme en caisse supermarket',
     resume: 'Ouvrir la caisse, scanner ou rechercher les articles, choisir piece/carton et encaisser sans stock negatif.',
-    motsCles: ['vente', 'ticket', 'scanner', 'piece', 'carton', 'stock', 'caisse'],
+    motsCles: ['vente', 'ticket', 'scanner', 'piece', 'carton', 'stock', 'caisse', 'clavier', 'tactile', 'chiffres', 'lettres'],
     etapes: [
       'Ouvrez la caisse du jour depuis l ecran Caisse si elle est fermee.',
       'Dans Vente, scannez un code-barres ou tapez une reference/designation.',
       'Choisissez l unite piece ou carton ; pour un article mixte, ajoutez une ligne carton et une ligne piece.',
       'Verifiez le panier, le client si vente a credit, puis validez le paiement.',
       'Imprimez le ticket ou sortez la facture PDF selon le besoin du client.',
+      'Sur un ecran tactile sans clavier, les deux pastilles 123 et ABC au bord droit de l ecran ouvrent un pave de chiffres et un pave de lettres : touchez d abord la case a remplir, puis tapez. Ils fonctionnent dans tous les onglets et jusque dans les boites de saisie.',
     ],
     vigilance: [
       'Ivoire-Gestion relit les prix et le stock dans la base au moment de valider : aucun stock inexistant ne peut etre vendu.',
