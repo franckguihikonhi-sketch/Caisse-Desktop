@@ -198,8 +198,8 @@ function partSansCoutAchat(base, debut, fin) {
 }
 
 /**
- * Ce que la matiere des PLATS a coute, vu depuis les prix d'achat saisis dans
- * Appro plats.
+ * Ce que la matiere des PLATS a coute, vu depuis les fiches de plat saisies
+ * dans Cuisine : tant de poisson, tant d'attieke par portion.
  *
  * Ce montant et les depenses de marche paient la meme chose : les vivres. Les
  * retirer tous les deux du chiffre d'affaires ferait disparaitre le benefice
@@ -240,8 +240,9 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
   // Une marchandise saisie en achat ET en depense matiere est retiree deux
   // fois : le benefice affiche serait trop bas sans qu'on sache pourquoi.
   const doublons = depenses.doublonsMatiere(base, { du: debut, au: fin });
-  // Meme piege, autre porte : la matiere des plats saisie dans Appro plats ET
-  // au marche. Les deux sortent du resultat, la cuisine est payee deux fois.
+  // Meme piege, autre porte : la matiere des plats chiffree par les fiches de
+  // Cuisine ET passee au marche. Les deux sortent du resultat, la cuisine est
+  // payee deux fois.
   const coutPlats = coutMatierePlats(base, debut, fin);
   const matiereDeuxFois = coutPlats > 0 && ventilation.matiere > 0
     ? { coutPlats, depensesMatiere: ventilation.matiere }

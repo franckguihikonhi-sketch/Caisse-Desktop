@@ -7,7 +7,7 @@ const VUES = {
   vente: { titre: 'Vente', module: () => Vente },
   achats: { titre: 'Achats marchandises', module: () => Achats },
   depenses: { titre: 'Depenses de marche', module: () => Depenses },
-  approPlats: { titre: 'Appro plats - stock de la cuisine', module: () => ApproPlats },
+  approPlats: { titre: 'Cuisine - matieres et fiches des plats', module: () => Cuisine },
   benefices: { titre: 'Benefices par facture d achat', module: () => Benefices },
   clotures: { titre: 'Cloture de periode', module: () => Clotures },
   stock: { titre: 'Stock restant', module: () => Stock },
@@ -390,10 +390,6 @@ $('#formulaire-impression').addEventListener('submit', (e) => Reglages.enregistr
 $('#formulaire-securite').addEventListener('submit', (e) => Reglages.enregistrerSecurite(e));
 $('#formulaire-salle').addEventListener('submit', (e) => Reglages.enregistrerSalle(e));
 $('#formulaire-ecran-client').addEventListener('submit', (e) => Reglages.enregistrerEcranClient(e));
-$('#recherche-appro').addEventListener('input', (e) => {
-  ApproPlats.filtre = e.target.value;
-  ApproPlats.afficherTable();
-});
 $('#bouton-tester-impression').addEventListener('click', () => Reglages.testerImpression());
 $('#bouton-aller-utilisateurs').addEventListener('click', () => ouvrirVue('utilisateurs'));
 $('#bouton-tester-base-reseau').addEventListener('click', () => Reglages.testerBaseReseau());

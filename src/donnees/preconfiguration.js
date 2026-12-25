@@ -131,11 +131,53 @@ function carteLivree(chemin = cheminFichier()) {
   return retenus;
 }
 
+/**
+ * Les matieres de cuisine livrees avec l'installateur.
+ *
+ * Elles arrivent vides : on livre les noms - poisson, pondeuse, escargot,
+ * cabri - pour que l'exploitant n'ait qu'a faire son marche du matin, mais
+ * jamais de quantite ni de prix, que nous ne pouvons pas connaitre.
+ */
+function matieresLivrees(chemin = cheminFichier()) {
+  let brut;
+  try {
+    if (!fs.existsSync(chemin)) return [];
+    brut = JSON.parse(fs.readFileSync(chemin, 'utf8'));
+  } catch (_erreur) {
+    return [];
+  }
+  const lignes = Array.isArray(brut?.matieres) ? brut.matieres : [];
+  const unites = new Set(require('../metier/cuisine').UNITES.map((u) => u.code));
+
+  const vues = new Set();
+  const retenues = [];
+  for (const ligne of lignes) {
+    if (!ligne || typeof ligne !== 'object') continue;
+    const nom = String(ligne.nom ?? '').trim().replace(/\s+/g, ' ');
+    if (nom.length < 2 || nom.length > 60) continue;
+    const cle = nom.toLowerCase();
+    if (vues.has(cle)) continue;
+    const unite = String(ligne.unite ?? 'piece').trim().toLowerCase();
+    if (!unites.has(unite)) continue;
+    const seuil = Number(ligne.seuilAlerte);
+
+    vues.add(cle);
+    retenues.push({
+      nom,
+      unite,
+      seuilAlerte: Number.isFinite(seuil) && seuil >= 0 ? seuil : 0,
+    });
+    if (retenues.length >= MAXIMUM_ARTICLES) break;
+  }
+  return retenues;
+}
+
 /** Le nom de l'enseigne livree, s'il y en a une. Sert a l'ecran « A propos ». */
 function enseigneLivree() {
   return reglagesLivres()['boutique.nom'] ?? null;
 }
 
 module.exports = {
-  reglagesLivres, carteLivree, enseigneLivree, CLES_AUTORISEES, MAXIMUM_ARTICLES, cheminFichier,
+  reglagesLivres, carteLivree, matieresLivrees, enseigneLivree,
+  CLES_AUTORISEES, MAXIMUM_ARTICLES, cheminFichier,
 };

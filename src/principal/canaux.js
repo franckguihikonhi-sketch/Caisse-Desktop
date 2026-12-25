@@ -15,7 +15,7 @@ const clotures = require('../donnees/clotures');
 const caisse = require('../donnees/caisse');
 const stocks = require('../donnees/stocks');
 const inventaires = require('../donnees/inventaires');
-const approPlats = require('../donnees/appro-plats');
+const cuisine = require('../donnees/cuisine');
 const tableauDeBord = require('../donnees/tableau-de-bord');
 const benefices = require('../donnees/benefices');
 const audit = require('../donnees/audit');
@@ -179,32 +179,51 @@ function enregistrerCanaux(bd, session) {
   }, droit(P.STOCK_MOUVEMENT,
     (_a, r) => ({ action: 'mouvement', entite: 'stock', entiteId: r.id, resume: r.articleReference + ' ' + r.type + ' ' + r.quantiteLibelle + ' - ' + r.motif, details: r })));
   repondre('stock:lister', (options) => stocks.lister(bd, options ?? {}), droit(P.STOCK_LIRE));
-  // Appro plats : la cuisine seulement. Lire demande le droit stock, et
-  // changer quelque chose demande le droit de bouger un stock ou un prix.
-  repondre('approPlats:lister', (options) => approPlats.lister(bd, options ?? {}), droit(P.STOCK_LIRE));
-  repondre('approPlats:approvisionner', (demande) =>
-    approPlats.approvisionner(bd, { ...demande, utilisateurId: session.utilisateur.id }),
-  droit(P.STOCK_MOUVEMENT,
-    (a, r) => ({ action: 'appro', entite: 'plat', entiteId: r.id, resume: 'Appro cuisine : ' + r.designation + ' +' + a.quantite + ' portion(s)', details: r })));
-  repondre('approPlats:perte', (demande) => {
-    const motif = exigerMotif(demande?.motif, 'La perte de portions');
-    return approPlats.declarerPerte(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
-  }, droit(P.STOCK_MOUVEMENT,
-    (a, r) => ({ action: 'perte', entite: 'plat', entiteId: r.id, resume: 'Invendus : ' + r.designation + ' -' + a.quantite + ' portion(s)', details: r })));
-  repondre('approPlats:fixerPrix', (demande) => approPlats.fixerPrix(bd, demande ?? {}),
-    droit(P.ARTICLES_GERER,
-      (_a, r) => ({ action: 'prix', entite: 'plat', entiteId: r.id, resume: r.designation + ' : achat ' + r.prixAchat + ', vente ' + r.prixVente, details: r })));
-  repondre('approPlats:suivreStock', (demande) => approPlats.suivreStock(bd, demande ?? {}),
-    droit(P.ARTICLES_GERER,
-      (_a, r) => ({ action: 'suivi', entite: 'plat', entiteId: r.id, resume: r.designation + (r.suiviStock ? ' : portions decomptees' : ' : sans decompte'), details: r })));
+  // Cuisine : le magasin des matieres. Un plat ne se stocke pas, ce sont les
+  // poissons, les pondeuses, le cabri qui se comptent - et la fiche du plat
+  // dit ce qu'une portion consomme. Lire demande le droit stock ; bouger une
+  // quantite demande le droit de mouvement ; annuler est reserve au patron.
+  repondre('cuisine:tableau', () => cuisine.tableau(bd), droit(P.STOCK_LIRE));
+  repondre('cuisine:matieres', (options) => cuisine.listerMatieres(bd, options ?? {}), droit(P.STOCK_LIRE));
+  repondre('cuisine:plats', () => cuisine.listerPlats(bd), droit(P.STOCK_LIRE));
+  repondre('cuisine:mouvements', (options) => cuisine.listerMouvements(bd, options ?? {}), droit(P.STOCK_LIRE));
 
-  repondre('approPlats:historique', (options) => approPlats.listerAppros(bd, options ?? {}), droit(P.STOCK_LIRE));
-  // Annuler un appro refait le stock a l'envers : droit reserve au patron.
-  repondre('approPlats:annuler', (demande) => {
-    const motif = exigerMotif(demande?.motif, "L annulation d un appro");
-    return approPlats.annulerAppro(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
+  repondre('cuisine:creerMatiere', (demande) => cuisine.creerMatiere(bd, demande ?? {}),
+    droit(P.ARTICLES_GERER,
+      (_a, r) => ({ action: 'creation', entite: 'matiere', entiteId: r.id, resume: 'Matiere ' + r.nom + ' (' + r.uniteLibelle + ')', details: r })));
+  repondre('cuisine:modifierMatiere', (demande) => cuisine.modifierMatiere(bd, demande ?? {}),
+    droit(P.ARTICLES_GERER,
+      (_a, r) => ({ action: 'modification', entite: 'matiere', entiteId: r.id, resume: r.nom + ' : seuil ' + r.seuilLibelle + ', prix ' + r.prixUnitaire, details: r })));
+  repondre('cuisine:archiverMatiere', (demande) => cuisine.archiverMatiere(bd, demande ?? {}),
+    droit(P.ARTICLES_GERER,
+      (_a, r) => ({ action: 'archivage', entite: 'matiere', entiteId: r.id, resume: r.nom + (r.actif ? ' : remise en service' : ' : retiree de la cuisine'), details: r })));
+
+  repondre('cuisine:approvisionner', (demande) =>
+    cuisine.approvisionner(bd, { ...demande, utilisateurId: session.utilisateur.id }),
+  droit(P.STOCK_MOUVEMENT,
+    (_a, r) => ({ action: 'appro', entite: 'matiere', entiteId: r.matiere.id, resume: 'Marche : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
+  repondre('cuisine:perte', (demande) => {
+    const motif = exigerMotif(demande?.motif, 'La perte de matiere');
+    return cuisine.declarerPerte(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
+  }, droit(P.STOCK_MOUVEMENT,
+    (_a, r) => ({ action: 'perte', entite: 'matiere', entiteId: r.matiere.id, resume: 'Perte : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
+  repondre('cuisine:corriger', (demande) => {
+    const motif = exigerMotif(demande?.motif, 'La correction du compteur');
+    return cuisine.corrigerStock(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
+  }, droit(P.STOCK_MOUVEMENT,
+    (_a, r) => ({ action: 'comptage', entite: 'matiere', entiteId: r.matiere.id, resume: 'Comptage : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
+
+  repondre('cuisine:fiche', (demande) => cuisine.lireFiche(bd, demande?.articleId), droit(P.STOCK_LIRE));
+  repondre('cuisine:enregistrerFiche', (demande) => cuisine.enregistrerFiche(bd, demande ?? {}),
+    droit(P.ARTICLES_GERER,
+      (a, r) => ({ action: 'fiche', entite: 'plat', entiteId: a.articleId, resume: 'Fiche du plat : ' + r.length + ' matiere(s)', details: r })));
+
+  // Annuler une saisie refait le mouvement a l'envers : droit reserve au patron.
+  repondre('cuisine:annuler', (demande) => {
+    const motif = exigerMotif(demande?.motif, "L annulation d un mouvement de cuisine");
+    return cuisine.annulerMouvement(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
   }, droit(P.APPRO_ANNULER,
-    (_a, r) => ({ action: 'annulation', entite: 'appro', entiteId: r.id, resume: 'Appro annule : ' + r.designation + ' -' + r.quantite + ' portion(s) - ' + r.motifAnnulation, details: r })));
+    (_a, r) => ({ action: 'annulation', entite: 'matiere', entiteId: r.matiereId, resume: 'Mouvement annule : ' + r.matiere + ' ' + r.quantiteLibelle + ' - ' + r.motifAnnulation, details: r })));
 
   repondre('inventaires:preparer', () => inventaires.preparer(bd), droit(P.INVENTAIRE_GERER));
   repondre('inventaires:lister', (options) => inventaires.lister(bd, options ?? {}), droit(P.INVENTAIRE_GERER));

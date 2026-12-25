@@ -189,7 +189,7 @@ const TableauBord = {
       }));
       panneau.append(creer('p', {
         classe: 'aide',
-        texte: 'Soit vous notez le prix d achat de chaque plat dans Appro plats et vous ne '
+        texte: 'Soit vous remplissez les fiches de plat dans Cuisine et vous ne '
           + 'passez plus le marche en depense matiere, soit l inverse. Le resultat ci-dessus '
           + 'est trop bas de ' + formater(Math.min(jour.matiereDeuxFois.coutPlats, jour.matiereDeuxFois.depensesMatiere)) + '.',
       }));

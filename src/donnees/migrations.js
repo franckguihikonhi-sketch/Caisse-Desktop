@@ -814,6 +814,87 @@ const MIGRATIONS = [
       ).run();
     },
   },
+  {
+    version: 26,
+    intitule: 'La cuisine compte ses matieres, plus ses plats',
+    appliquer(base) {
+      // Un plat ne se stocke pas : le poisson braise n'existe pas avant la
+      // commande. Ce que le maquis achete et compte, ce sont les matieres -
+      // poissons, pondeuses, escargots, cabri. Une fiche par plat dit ce que
+      // chaque portion consomme, et la vente retire la matiere toute seule.
+      base.exec(`
+        CREATE TABLE IF NOT EXISTS matieres_cuisine (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nom TEXT NOT NULL,
+          unite TEXT NOT NULL DEFAULT 'piece',
+          stock REAL NOT NULL DEFAULT 0,
+          seuil_alerte REAL NOT NULL DEFAULT 0,
+          prix_unitaire REAL NOT NULL DEFAULT 0,
+          actif INTEGER NOT NULL DEFAULT 1,
+          creee_le TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_matieres_nom
+          ON matieres_cuisine (nom COLLATE NOCASE);
+
+        CREATE TABLE IF NOT EXISTS mouvements_matiere (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          matiere_id INTEGER NOT NULL REFERENCES matieres_cuisine (id) ON DELETE CASCADE,
+          date_mouvement TEXT NOT NULL,
+          type TEXT NOT NULL,
+          quantite REAL NOT NULL,
+          stock_avant REAL NOT NULL,
+          stock_apres REAL NOT NULL,
+          prix_unitaire REAL,
+          motif TEXT,
+          reference TEXT,
+          vente_id INTEGER,
+          utilisateur_id INTEGER REFERENCES utilisateurs (id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_mouv_matiere_matiere
+          ON mouvements_matiere (matiere_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_mouv_matiere_reference
+          ON mouvements_matiere (reference);
+
+        CREATE TABLE IF NOT EXISTS fiches_plat (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          article_id INTEGER NOT NULL REFERENCES articles (id) ON DELETE CASCADE,
+          matiere_id INTEGER NOT NULL REFERENCES matieres_cuisine (id) ON DELETE CASCADE,
+          quantite REAL NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_fiche_plat_couple
+          ON fiches_plat (article_id, matiere_id);
+      `);
+
+      // Les plats cessent d'etre stockables. Leur ancien compteur de portions
+      // etait une fausse piste : il affichait « epuise » sur des plats que la
+      // cuisine pouvait tres bien preparer.
+      //
+      // Trois precautions, parce qu'une migration ne se rejoue pas :
+      //  - rien hors du mode restaurant, sinon une boutique verrait tout son
+      //    stock cesser d'etre suivi ;
+      //  - rien sur un article sans famille, qu'on ne peut pas classer ;
+      //  - on eteint le suivi mais on n'efface aucune quantite, pour que
+      //    l'exploitant retrouve ses chiffres s'il rallume le suivi.
+      const mode = base
+        .prepare("SELECT valeur FROM parametres WHERE cle = 'activite.mode'")
+        .get();
+      if (mode?.valeur !== 'restaurant') return;
+
+      const service = require('../metier/service-salle');
+      const reglage = base
+        .prepare("SELECT valeur FROM parametres WHERE cle = 'restaurant.familles_bar'")
+        .get();
+      const famillesBar = service.listeFamilles(reglage?.valeur ?? '');
+      const eteindre = base.prepare('UPDATE articles SET suivi_stock = 0 WHERE id = ?');
+      for (const article of base.prepare('SELECT id, categorie FROM articles').all()) {
+        const famille = String(article.categorie ?? '').trim();
+        if (!famille) continue;
+        if (service.destinationLigne({ categorie: famille }, famillesBar) === 'cuisine') {
+          eteindre.run(article.id);
+        }
+      }
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

@@ -7372,3 +7372,94 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   }
   .dock-clavier { flex-direction: row; }
 }
+
+
+/* ---------------------------------------------------------------------------
+   Cuisine : matieres et fiches des plats
+   Un plat ne se stocke pas ; ce sont les poissons, le cabri, l'attieke qui
+   se comptent. L'ecran a deux volets, d'ou les onglets internes.
+   --------------------------------------------------------------------------- */
+
+.onglets-cuisine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onglet-cuisine {
+  padding: 10px 18px;
+  border: 1px solid var(--bordure, #e5eee8);
+  border-radius: 999px;
+  background: var(--panneau, #fff);
+  color: inherit;
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onglet-cuisine:hover { border-color: var(--accent); }
+
+.onglet-cuisine.actif {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+/* Etats du magasin. « Manquant » est le plus grave : il est sorti plus de
+   matiere qu'il n'en est entre, donc un achat n'a pas ete saisi. */
+.etat-assez { background: #e7f8ee; color: #0b7f4d; }
+.etat-manquant { background: #b4232d; color: #ffffff; }
+
+/* La famille d'un plat ou le signataire d'un mouvement, sous la ligne. */
+.sous-ligne {
+  display: block;
+  margin-top: 2px;
+  color: #66756f;
+  font-size: .82rem;
+}
+
+.texte-alerte { color: #b4232d; font-weight: 800; }
+
+.tableau .nombre.fort { font-weight: 800; }
+
+/* « Poisson 1 + Attieke 0,25 kg » : la composition doit rester lisible
+   meme quand un plat consomme quatre matieres. */
+.composition-plat {
+  display: inline-block;
+  max-width: 320px;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+
+/* Les lignes de la fiche : matiere, quantite, bouton retirer. */
+.lignes-fiche {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ligne-fiche {
+  display: grid;
+  grid-template-columns: 1fr 110px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.ligne-fiche select,
+.ligne-fiche input { width: 100%; margin: 0; }
+
+/* L'historique de cuisine tient cent lignes : la boite s'elargit et defile
+   plutot que de forcer a fermer pour chercher. */
+.boite-large { width: min(860px, calc(100vw - 32px)); }
+
+.tableau-defilant {
+  max-height: 52vh;
+  overflow-y: auto;
+  border: 1px solid var(--bordure, #e5eee8);
+  border-radius: 10px;
+}
+
+/* Un mouvement annule reste visible : on voit l'erreur ET sa correction. */
+.ligne-annulee { opacity: .6; }
+.ligne-annulee .nombre.fort { text-decoration: line-through; }

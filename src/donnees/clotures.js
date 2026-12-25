@@ -175,8 +175,8 @@ function apercu(base, { du = null, au = null } = {}) {
   // Meme controle que le tableau de bord : une marchandise saisie a la fois
   // en achat et en depense matiere est retiree deux fois du resultat.
   const doublons = depenses().doublonsMatiere(base, { du: debut, au: fin });
-  // Et la matiere des plats, qui peut etre payee une fois par le prix d achat
-  // saisi dans Appro plats, une fois par le marche du matin.
+  // Et la matiere des plats, qui peut etre payee une fois par la fiche du
+  // plat saisie dans Cuisine, une fois par le marche du matin.
   const coutPlats = tableauDeBord().coutMatierePlats(base, debut, fin);
   const matiereDeuxFois = coutPlats > 0 && ventilation.matiere > 0
     ? { coutPlats, depensesMatiere: ventilation.matiere }

@@ -343,7 +343,40 @@ window.caisse = {
  exports:{csv:()=>ok({dossier:'demo-export',nombreFichiers:6,fichiers:[]})},
  salle:{infos:()=>ok({actif:false,port:0,adresses:[]}),appliquer:()=>ok({actif:false,port:0,adresses:[]})},
  // Ecran client : l'apercu navigateur n'a qu'un seul ecran.
- approPlats:{lister:()=>ok({plats:[],resume:{total:0,suivis:0,epuises:0,bientot:0,sansPrixAchat:0,valeurStock:0}}),approvisionner:()=>ok(null),perte:()=>ok(null),fixerPrix:()=>ok(null),suivreStock:()=>ok(null),historique:()=>ok([]),annuler:()=>ok(null)},
+ // Cuisine : le magasin des matieres. L'apercu montre un marche credible -
+ // poissons, pondeuses, cabri - pour qu'on juge l'ecran sur du vrai.
+ cuisine:(()=>{
+  const unites=[{code:'piece',libelle:'Piece',court:'',entiere:true},{code:'kg',libelle:'Kilogramme',court:'kg',entiere:false},{code:'g',libelle:'Gramme',court:'g',entiere:true},{code:'litre',libelle:'Litre',court:'L',entiere:false},{code:'tas',libelle:'Tas',court:'tas',entiere:true},{code:'sac',libelle:'Sac',court:'sac',entiere:true},{code:'carton',libelle:'Carton',court:'carton',entiere:true},{code:'botte',libelle:'Botte',court:'botte',entiere:true}];
+  const mat=(id,nom,unite,stock,seuil,prix,etat,etatLibelle,stockLibelle)=>({id,nom,unite,uniteLibelle:(unites.find(u=>u.code===unite)||{}).libelle,stock,stockLibelle,seuilAlerte:seuil,seuilLibelle:String(seuil),prixUnitaire:prix,actif:true,etat,etatLibelle,valeurStock:Math.round(Math.max(0,stock)*prix)});
+  const matieres=[
+   mat(1,'Poisson','piece',14,5,1200,'assez','En reserve','14'),
+   mat(2,'Pondeuse','piece',3,4,2500,'bientot','Bientot fini','3'),
+   mat(3,'Escargot','tas',6,2,1500,'assez','En reserve','6 tas'),
+   mat(4,'Cabri','kg',4.5,2,3800,'assez','En reserve','4,5 kg'),
+   mat(5,'Attieke','kg',0,3,600,'epuise','Fini','0 kg'),
+  ];
+  const plats=[
+   {id:101,reference:'POI-BRA',designation:'Poisson braise',categorie:'Extra',prixVente:3000,coutMatiere:1350,sansFiche:false,portionsPossibles:14,
+    marge:{prixVente:3000,coutMatiere:1350,gain:1650,taux:55,perte:false},
+    fiche:[{matiereId:1,matiere:'Poisson',unite:'piece',quantite:1,quantiteLibelle:'1',prixUnitaire:1200,cout:1200,stock:14},
+           {matiereId:5,matiere:'Attieke',unite:'kg',quantite:0.25,quantiteLibelle:'0,25 kg',prixUnitaire:600,cout:150,stock:0}]},
+   {id:102,reference:'CAB-BRA',designation:'Cabri braise',categorie:'Extra',prixVente:5000,coutMatiere:1900,sansFiche:false,portionsPossibles:9,
+    marge:{prixVente:5000,coutMatiere:1900,gain:3100,taux:62,perte:false},
+    fiche:[{matiereId:4,matiere:'Cabri',unite:'kg',quantite:0.5,quantiteLibelle:'0,5 kg',prixUnitaire:3800,cout:1900,stock:4.5}]},
+   {id:103,reference:'ESC-SAU',designation:'Escargot sauce',categorie:'Extra',prixVente:2500,coutMatiere:0,sansFiche:true,portionsPossibles:null,
+    marge:{prixVente:2500,coutMatiere:0,gain:2500,taux:null,perte:false},fiche:[]},
+  ];
+  const mouvements=[
+   {id:9,date:'2026-09-21T12:40:00Z',matiereId:1,matiere:'Poisson',unite:'piece',type:'sortie',quantite:-3,quantiteLibelle:'-3',stockApres:14,stockApresLibelle:'14',prixUnitaire:null,cout:null,motif:'Vente V-0007',reference:null,venteId:7,utilisateur:'Awa',annulable:false,annule:false,annuleLe:null,motifAnnulation:null},
+   {id:8,date:'2026-09-21T07:10:00Z',matiereId:4,matiere:'Cabri',unite:'kg',type:'entree',quantite:4.5,quantiteLibelle:'+4,5 kg',stockApres:4.5,stockApresLibelle:'4,5 kg',prixUnitaire:3800,cout:17100,motif:'Marche du jour',reference:null,venteId:null,utilisateur:'Patron',annulable:true,annule:false,annuleLe:null,motifAnnulation:null},
+   {id:7,date:'2026-09-21T07:05:00Z',matiereId:1,matiere:'Poisson',unite:'piece',type:'entree',quantite:17,quantiteLibelle:'+17',stockApres:17,stockApresLibelle:'17',prixUnitaire:1200,cout:20400,motif:'Marche du jour',reference:null,venteId:null,utilisateur:'Patron',annulable:true,annule:false,annuleLe:null,motifAnnulation:null},
+  ];
+  const resume=()=>({total:matieres.length,epuisees:1,bientot:1,manquantes:0,valeurStock:matieres.reduce((t,m)=>t+m.valeurStock,0),plats:plats.length,platsSansFiche:1});
+  return {tableau:()=>ok({matieres,plats,unites,resume:resume()}),matieres:()=>ok(matieres),plats:()=>ok({plats,sansFiche:1}),
+   mouvements:()=>ok(mouvements),creerMatiere:()=>ok(matieres[0]),modifierMatiere:()=>ok(matieres[0]),archiverMatiere:()=>ok(matieres[0]),
+   approvisionner:()=>ok({id:10,matiere:matieres[0]}),perte:()=>ok({id:11,matiere:matieres[0]}),corriger:()=>ok({id:12,matiere:matieres[0]}),
+   fiche:({articleId})=>ok((plats.find(p=>p.id===articleId)||{fiche:[]}).fiche),enregistrerFiche:()=>ok([]),annuler:()=>ok(mouvements[1])};
+ })(),
  ecranClient:{etat:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),appliquer:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),afficher:()=>ok(false)},
  ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},
  etiquettes:{formats:()=>[{id:'a4-3x8',nom:'Planche A4'}],imprimer:()=>ok({chemin:'e.pdf'}),pdf:()=>ok({chemin:'e.pdf'})},

@@ -82,15 +82,21 @@ contextBridge.exposeInMainWorld('caisse', {
     mouvement: appeler('stock:mouvement'),
     lister: appeler('stock:lister'),
   },
-  // Appro plats : la cuisine, jamais le bar.
-  approPlats: {
-    lister: appeler('approPlats:lister'),
-    approvisionner: appeler('approPlats:approvisionner'),
-    perte: appeler('approPlats:perte'),
-    fixerPrix: appeler('approPlats:fixerPrix'),
-    suivreStock: appeler('approPlats:suivreStock'),
-    historique: appeler('approPlats:historique'),
-    annuler: appeler('approPlats:annuler'),
+  // Cuisine : le magasin des matieres, jamais le bar.
+  cuisine: {
+    tableau: appeler('cuisine:tableau'),
+    matieres: appeler('cuisine:matieres'),
+    plats: appeler('cuisine:plats'),
+    mouvements: appeler('cuisine:mouvements'),
+    creerMatiere: appeler('cuisine:creerMatiere'),
+    modifierMatiere: appeler('cuisine:modifierMatiere'),
+    archiverMatiere: appeler('cuisine:archiverMatiere'),
+    approvisionner: appeler('cuisine:approvisionner'),
+    perte: appeler('cuisine:perte'),
+    corriger: appeler('cuisine:corriger'),
+    fiche: appeler('cuisine:fiche'),
+    enregistrerFiche: appeler('cuisine:enregistrerFiche'),
+    annuler: appeler('cuisine:annuler'),
   },
   inventaires: {
     preparer: appeler('inventaires:preparer'),

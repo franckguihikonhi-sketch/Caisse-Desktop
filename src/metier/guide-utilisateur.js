@@ -132,6 +132,32 @@ const GUIDE_UTILISATEUR = [
     ],
   },
   {
+    id: 'cuisine-matieres',
+    titre: 'Cuisine : les matieres, pas les plats',
+    resume: 'Compter les poissons, les pondeuses, le cabri ; dire sur la fiche ce qu une portion consomme ; laisser la caisse decompter.',
+    motsCles: ['cuisine', 'matiere', 'poisson', 'pondeuse', 'escargot', 'cabri', 'attieke', 'fiche', 'recette', 'maquis', 'restaurant'],
+    etapes: [
+      'Un plat ne se stocke pas : ce qui se compte, ce sont les matieres achetees au marche.',
+      'Onglet Cuisine, volet Matieres : cliquez Nouvelle matiere et creez poisson, pondeuse, escargot, cabri, attieke... en choisissant l unite (piece pour les poissons, kilo pour le cabri).',
+      'Chaque matin, bouton Marche du jour : la quantite rentree et le prix paye. Le prix saisi devient la reference.',
+      'Volet Fiches des plats : pour chaque plat, dites ce qu UNE portion consomme (1 poisson + 0,25 kg d attieke).',
+      'A partir de la, chaque vente du plat retire la matiere toute seule, et la colonne Gain affiche la vraie marge.',
+      'Le soir, bouton Compter pour remettre le compteur sur ce qui reste vraiment, et Perte pour ce qui est avarie.',
+    ],
+    vigilance: [
+      'Les plats restent toujours vendables : la caisse ne refuse jamais une commande parce que la matiere manque, car la cuisine se depanne souvent en cours de soiree.',
+      'Une matiere affichee en Manquant veut dire qu il en est sorti plus qu il n en est entre : un achat n a pas ete saisi. Corrigez avec Compter.',
+      'Un plat sans fiche ne retire rien du magasin : l ecran les signale en haut, ce sont eux a remplir en premier.',
+      'Ne faites pas les deux a la fois : si vous remplissez les fiches, ne repassez pas le marche en depense matiere, sinon les vivres sont comptes deux fois.',
+      'Une sortie provoquee par une vente ne s annule pas dans Cuisine : on annule la vente.',
+      'Les boissons ne sont pas ici : elles gardent Achats et Stock.',
+    ],
+    actions: [
+      { libelle: 'Ouvrir Cuisine', vue: 'approPlats', permission: 'stock:lire' },
+      { libelle: 'Ouvrir Articles', vue: 'articles', permission: 'articles:gerer' },
+    ],
+  },
+  {
     id: 'depenses-marche',
     titre: 'Depenses de marche au maquis',
     resume: 'Suivre l argent remis pour le marche, le repartir par poste et surveiller le ratio matiere.',

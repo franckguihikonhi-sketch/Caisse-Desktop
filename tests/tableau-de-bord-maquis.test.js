@@ -1,15 +1,16 @@
 'use strict';
 
 /* Verification des chiffres du tableau de bord pour un maquis.
-   Deux pieges apparaissent des qu'on donne un prix d'achat aux plats :
-   la matiere payee deux fois, et les plats comptes comme ruptures de stock. */
+   Un plat ne se stocke pas : son cout vient de sa fiche - tant de poisson,
+   tant d'attieke. Deux pieges demeurent : la matiere payee deux fois (en
+   depense ET par la fiche), et les plats comptes comme ruptures de stock. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { ouvrir, ecrireParametres } = require('../src/donnees/base');
 const articles = require('../src/donnees/articles');
-const approPlats = require('../src/donnees/appro-plats');
+const cuisine = require('../src/donnees/cuisine');
 const ventes = require('../src/donnees/ventes');
 const caisse = require('../src/donnees/caisse');
 const depensesDonnees = require('../src/donnees/depenses');
@@ -18,7 +19,12 @@ const fournisseurs = require('../src/donnees/fournisseurs');
 const tableauDeBord = require('../src/donnees/tableau-de-bord');
 const clotures = require('../src/donnees/clotures');
 
-function maquis() {
+/**
+ * Un maquis avec un plat a la carte et le poisson qu'il consomme.
+ * `coutPortion` est le prix d'un poisson : la fiche en met un par portion,
+ * donc la matiere d'une portion vaut exactement ce prix.
+ */
+function maquis({ coutPortion = null } = {}) {
   const base = ouvrir(':memory:');
   ecrireParametres(base, { 'activite.mode': 'restaurant' });
   const plat = articles.creer(base, {
@@ -26,7 +32,16 @@ function maquis() {
     categorie: 'Plats', suiviStock: false,
   });
   caisse.ouvrir(base, { fondOuverture: 50000, utilisateurId: 1 });
-  return { base, plat };
+
+  const poisson = cuisine.creerMatiere(base, { nom: 'Poisson', unite: 'piece' });
+  if (coutPortion !== null) {
+    cuisine.approvisionner(base, { matiereId: poisson.id, quantite: 20, prixUnitaire: coutPortion });
+    cuisine.enregistrerFiche(base, {
+      articleId: plat.id,
+      lignes: [{ matiereId: poisson.id, quantite: 1 }],
+    });
+  }
+  return { base, plat, poisson };
 }
 
 test('les plats servis a la demande ne sont pas des ruptures de stock', () => {
@@ -59,8 +74,9 @@ test('les plats servis a la demande ne sont pas des ruptures de stock', () => {
 
 test('un plat dont le stock est suivi redevient une vraie alerte', () => {
   const { base, plat } = maquis();
-  articles.modifier(base, plat.id, { ...plat, seuilAlerte: 5, suiviStock: true });
-  approPlats.approvisionner(base, { articleId: plat.id, quantite: 2 });
+  // Cas rare mais permis : un plat vendu en bocal, que le patron compte
+  // vraiment. S'il allume le suivi, l'alerte doit revenir.
+  articles.modifier(base, plat.id, { ...plat, seuilAlerte: 5, suiviStock: true, stock: 2 });
 
   const vue = tableauDeBord.lire(base);
   assert.equal(vue.stock.valorisation.articlesSousSeuil, 1);
@@ -69,9 +85,8 @@ test('un plat dont le stock est suivi redevient une vraie alerte', () => {
 });
 
 test('la matiere de la cuisine payee deux fois est signalee', () => {
-  const { base, plat } = maquis();
-  // Le patron note le cout matiere de chaque portion...
-  approPlats.approvisionner(base, { articleId: plat.id, quantite: 20, prixAchatUnitaire: 900 });
+  // Le patron renseigne la fiche du plat (un poisson a 900)...
+  const { base } = maquis({ coutPortion: 900 });
   // ... ET passe son marche du matin en depense.
   depensesDonnees.enregistrer(base, { montant: 18000, libelle: 'vivres marche', utilisateurId: 1 });
   ventes.enregistrer(base, {
@@ -96,7 +111,6 @@ test('une seule methode a la fois : aucune alerte, et le resultat est juste', ()
   // Methode 1 : le marche en depense, pas de prix d achat sur les plats.
   const a = maquis();
   depensesDonnees.enregistrer(a.base, { montant: 18000, libelle: 'vivres marche', utilisateurId: 1 });
-  approPlats.approvisionner(a.base, { articleId: a.plat.id, quantite: 20 });
   ventes.enregistrer(a.base, {
     lignes: [{ reference: 'ATT', quantite: 10 }],
     paiement: { mode: 'especes', montantRemis: 25000 },
@@ -108,8 +122,7 @@ test('une seule methode a la fois : aucune alerte, et le resultat est juste', ()
   a.base.close();
 
   // Methode 2 : le prix d achat par portion, pas de depense matiere.
-  const b = maquis();
-  approPlats.approvisionner(b.base, { articleId: b.plat.id, quantite: 20, prixAchatUnitaire: 900 });
+  const b = maquis({ coutPortion: 900 });
   ventes.enregistrer(b.base, {
     lignes: [{ reference: 'ATT', quantite: 10 }],
     paiement: { mode: 'especes', montantRemis: 25000 },
@@ -150,8 +163,7 @@ test('seule la cuisine declenche l alerte, pas les boissons du bar', () => {
 });
 
 test('la cloture signale le meme double comptage que le tableau de bord', () => {
-  const { base, plat } = maquis();
-  approPlats.approvisionner(base, { articleId: plat.id, quantite: 20, prixAchatUnitaire: 900 });
+  const { base } = maquis({ coutPortion: 900 });
   depensesDonnees.enregistrer(base, { montant: 18000, libelle: 'vivres marche', utilisateurId: 1 });
   ventes.enregistrer(base, {
     lignes: [{ reference: 'ATT', quantite: 10 }],

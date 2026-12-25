@@ -1,0 +1,524 @@
+'use strict';
+
+/*
+ * Le magasin de la cuisine.
+ *
+ * On ne compte pas les plats : on compte ce qui sert a les faire. Les
+ * poissons, les pondeuses, les escargots, le cabri entrent ici quand le
+ * marche est fait, et sortent tout seuls quand un plat est vendu, d'apres
+ * la fiche du plat.
+ *
+ * Trois choses vivent dans ce fichier :
+ *  - les matieres et leur stock ;
+ *  - les mouvements (appro, perte, consommation, annulation) ;
+ *  - les fiches de plat, qui relient un plat de la carte a ses matieres.
+ */
+
+const { horodater } = require('../metier/horodatage');
+const metier = require('../metier/cuisine');
+const serviceSalle = require('../metier/service-salle');
+const { lireParametres } = require('./base');
+
+function famillesBar(base) {
+  return serviceSalle.listeFamilles(lireParametres(base)['restaurant.familles_bar'] ?? '');
+}
+
+/** Un plat = tout ce qui part en cuisine. Meme regle que les bons de commande. */
+function estPlat(article, familles) {
+  return serviceSalle.destinationLigne({ categorie: article?.categorie }, familles) === 'cuisine';
+}
+
+function nombre(valeur) {
+  const n = Number(valeur);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Matieres
+   --------------------------------------------------------------------------- */
+
+function decrireMatiere(ligne) {
+  const matiere = {
+    id: ligne.id,
+    nom: ligne.nom,
+    unite: ligne.unite,
+    uniteLibelle: metier.unite(ligne.unite).libelle,
+    stock: nombre(ligne.stock),
+    seuilAlerte: nombre(ligne.seuil_alerte),
+    prixUnitaire: Math.round(nombre(ligne.prix_unitaire)),
+    actif: ligne.actif === 1,
+  };
+  matiere.stockLibelle = metier.decrireQuantite(matiere.stock, matiere.unite);
+  matiere.seuilLibelle = metier.decrireQuantite(matiere.seuilAlerte, matiere.unite);
+  matiere.etat = metier.etatMatiere(matiere);
+  matiere.etatLibelle = metier.libelleEtat(matiere.etat);
+  matiere.valeurStock = Math.round(Math.max(0, matiere.stock) * matiere.prixUnitaire);
+  return matiere;
+}
+
+function lireMatiere(base, id) {
+  const ligne = base.prepare('SELECT * FROM matieres_cuisine WHERE id = ?').get(id);
+  if (!ligne) throw new RangeError('Matiere introuvable.');
+  return decrireMatiere(ligne);
+}
+
+function listerMatieres(base, { inclureInactives = false } = {}) {
+  const sql = 'SELECT * FROM matieres_cuisine ' +
+    (inclureInactives ? '' : 'WHERE actif = 1 ') +
+    'ORDER BY nom COLLATE NOCASE';
+  return base.prepare(sql).all().map(decrireMatiere);
+}
+
+/**
+ * Cree une matiere.
+ *
+ * Le nom est unique sans tenir compte de la casse : « Poisson » et
+ * « poisson » sont la meme chose, et deux lignes pour la meme marchandise
+ * faussent tout le magasin.
+ */
+function creerMatiere(base, { nom, unite = metier.UNITE_PAR_DEFAUT, seuilAlerte = 0, prixUnitaire = 0 } = {}) {
+  const propre = metier.nomValide(nom);
+  if (!metier.uniteConnue(unite)) throw new RangeError('Choisissez une unite connue.');
+  const existe = base
+    .prepare('SELECT id FROM matieres_cuisine WHERE nom = ? COLLATE NOCASE')
+    .get(propre);
+  if (existe) throw new RangeError(propre + ' existe deja dans la cuisine.');
+
+  const prix = Math.round(nombre(prixUnitaire));
+  if (prix < 0) throw new RangeError('Le prix ne peut pas etre negatif.');
+  const seuil = metier.arrondirQuantite(seuilAlerte, unite);
+  if (seuil < 0) throw new RangeError('Le seuil d alerte ne peut pas etre negatif.');
+
+  const r = base
+    .prepare(
+      'INSERT INTO matieres_cuisine (nom, unite, stock, seuil_alerte, prix_unitaire, actif, creee_le) ' +
+        'VALUES (?, ?, 0, ?, ?, 1, ?)'
+    )
+    .run(propre, unite, seuil, prix, horodater());
+  return lireMatiere(base, r.lastInsertRowid);
+}
+
+/** Corrige le nom, l'unite, le seuil ou le prix d'une matiere. */
+function modifierMatiere(base, { id, nom = null, unite = null, seuilAlerte = null, prixUnitaire = null } = {}) {
+  const matiere = lireMatiere(base, id);
+  const champs = [];
+  const valeurs = [];
+
+  if (nom !== null && nom !== '') {
+    const propre = metier.nomValide(nom);
+    const autre = base
+      .prepare('SELECT id FROM matieres_cuisine WHERE nom = ? COLLATE NOCASE AND id <> ?')
+      .get(propre, matiere.id);
+    if (autre) throw new RangeError(propre + ' existe deja dans la cuisine.');
+    champs.push('nom = ?');
+    valeurs.push(propre);
+  }
+  if (unite !== null && unite !== '') {
+    if (!metier.uniteConnue(unite)) throw new RangeError('Choisissez une unite connue.');
+    champs.push('unite = ?');
+    valeurs.push(unite);
+  }
+  if (seuilAlerte !== null && seuilAlerte !== '') {
+    const seuil = metier.arrondirQuantite(seuilAlerte, unite ?? matiere.unite);
+    if (seuil < 0) throw new RangeError('Le seuil d alerte ne peut pas etre negatif.');
+    champs.push('seuil_alerte = ?');
+    valeurs.push(seuil);
+  }
+  if (prixUnitaire !== null && prixUnitaire !== '') {
+    const prix = Math.round(nombre(prixUnitaire));
+    if (prix < 0) throw new RangeError('Le prix ne peut pas etre negatif.');
+    champs.push('prix_unitaire = ?');
+    valeurs.push(prix);
+  }
+  if (champs.length === 0) throw new RangeError('Rien a changer.');
+
+  base.prepare('UPDATE matieres_cuisine SET ' + champs.join(', ') + ' WHERE id = ?')
+    .run(...valeurs, matiere.id);
+  rafraichirCoutsPlats(base, matiere.id);
+  return lireMatiere(base, matiere.id);
+}
+
+/**
+ * Retire une matiere de la liste sans effacer son histoire.
+ *
+ * On n'efface jamais : les mouvements passes et les fiches de plat y
+ * renvoient, et un magasin dont l'historique se trouerait ne vaudrait rien.
+ */
+function archiverMatiere(base, { id, actif = false } = {}) {
+  const matiere = lireMatiere(base, id);
+  base.prepare('UPDATE matieres_cuisine SET actif = ? WHERE id = ?').run(actif ? 1 : 0, matiere.id);
+  return lireMatiere(base, matiere.id);
+}
+
+/* ---------------------------------------------------------------------------
+   Mouvements
+   --------------------------------------------------------------------------- */
+
+/**
+ * Ecrit un mouvement et deplace le stock.
+ *
+ * Le stock peut descendre sous zero, volontairement : le patron a choisi que
+ * les plats restent toujours vendables. Si la cuisine sert plus que ce qui a
+ * ete declare, l'ecran affiche « Manquant » au lieu de refuser la vente.
+ */
+function mouvement(base, {
+  matiereId, type, quantite, prixUnitaire = null,
+  motif = '', reference = null, venteId = null, utilisateurId = null, date = null,
+} = {}) {
+  const matiere = lireMatiere(base, matiereId);
+  if (type !== 'entree' && type !== 'sortie' && type !== 'ajustement') {
+    throw new RangeError('Type de mouvement inconnu.');
+  }
+  const brut = metier.arrondirQuantite(quantite, matiere.unite);
+  if (!(brut > 0)) throw new RangeError('Indiquez une quantite superieure a zero.');
+
+  const signee = type === 'entree' ? brut : -brut;
+  const avant = matiere.stock;
+  const apres = metier.arrondirQuantite(avant + signee, matiere.unite);
+
+  base.prepare('UPDATE matieres_cuisine SET stock = ? WHERE id = ?').run(apres, matiere.id);
+  const r = base
+    .prepare(
+      'INSERT INTO mouvements_matiere (matiere_id, date_mouvement, type, quantite, stock_avant, ' +
+        'stock_apres, prix_unitaire, motif, reference, vente_id, utilisateur_id) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    .run(
+      matiere.id, date || horodater(), type, signee, avant, apres,
+      prixUnitaire === null || prixUnitaire === '' ? null : Math.round(nombre(prixUnitaire)),
+      String(motif ?? '').trim() || null,
+      reference ? String(reference).trim() : null,
+      venteId, utilisateurId
+    );
+  return { id: r.lastInsertRowid, matiere: lireMatiere(base, matiere.id) };
+}
+
+/**
+ * Le marche du matin : tant de poissons a tant le poisson.
+ * Le prix saisi devient le prix de reference de la matiere : c'est le
+ * dernier paye, celui qui donne la vraie valeur du magasin ce jour-la.
+ */
+function approvisionner(base, { matiereId, quantite, prixUnitaire = null, motif = '', utilisateurId = null } = {}) {
+  return base.transaction(() => {
+    if (prixUnitaire !== null && prixUnitaire !== '') {
+      const prix = Math.round(nombre(prixUnitaire));
+      if (prix < 0) throw new RangeError('Le prix ne peut pas etre negatif.');
+      base.prepare('UPDATE matieres_cuisine SET prix_unitaire = ? WHERE id = ?').run(prix, matiereId);
+      // Le poisson a augmente : les plats qui en contiennent coutent plus
+      // cher a preparer, et leur marge doit suivre immediatement.
+      rafraichirCoutsPlats(base, matiereId);
+    }
+    return mouvement(base, {
+      matiereId, type: 'entree', quantite, prixUnitaire,
+      motif: motif || 'Marche du jour', utilisateurId,
+    });
+  })();
+}
+
+/** Ce qui est perdu : poisson avarie, sac renverse. Le motif est obligatoire. */
+function declarerPerte(base, { matiereId, quantite, motif = '', utilisateurId = null } = {}) {
+  if (!String(motif).trim()) throw new RangeError('Dites pourquoi cette matiere est perdue.');
+  return mouvement(base, {
+    matiereId, type: 'sortie', quantite,
+    motif: 'Perte : ' + String(motif).trim(), utilisateurId,
+  });
+}
+
+/**
+ * Remet le compteur sur ce qui est reellement la.
+ *
+ * Le comptage du soir prime toujours sur le calcul : c'est le seul moyen de
+ * rattraper une matiere servie sans fiche ou un achat oublie.
+ */
+function corrigerStock(base, { matiereId, stockReel, motif = '', utilisateurId = null } = {}) {
+  const matiere = lireMatiere(base, matiereId);
+  const reel = metier.arrondirQuantite(stockReel, matiere.unite);
+  const ecart = metier.arrondirQuantite(reel - matiere.stock, matiere.unite);
+  if (ecart === 0) throw new RangeError('Le compteur affiche deja cette quantite.');
+  if (!String(motif).trim()) throw new RangeError('Dites pourquoi le compteur est corrige.');
+
+  return mouvement(base, {
+    matiereId,
+    type: ecart > 0 ? 'entree' : 'sortie',
+    quantite: Math.abs(ecart),
+    motif: 'Comptage : ' + String(motif).trim(),
+    reference: 'COMPTAGE',
+    utilisateurId,
+  });
+}
+
+const SQL_MOUVEMENTS =
+  'SELECT m.*, c.nom, c.unite, u.nom AS utilisateur, ' +
+    "(SELECT x.id FROM mouvements_matiere x WHERE x.reference = ('ANNUL-' || m.id) LIMIT 1) AS annulation_id, " +
+    "(SELECT x.date_mouvement FROM mouvements_matiere x WHERE x.reference = ('ANNUL-' || m.id) LIMIT 1) AS annule_le, " +
+    "(SELECT x.motif FROM mouvements_matiere x WHERE x.reference = ('ANNUL-' || m.id) LIMIT 1) AS motif_annulation " +
+  'FROM mouvements_matiere m ' +
+  'JOIN matieres_cuisine c ON c.id = m.matiere_id ' +
+  'LEFT JOIN utilisateurs u ON u.id = m.utilisateur_id ';
+
+function decrireMouvement(l) {
+  const quantite = nombre(l.quantite);
+  return {
+    id: l.id,
+    date: l.date_mouvement,
+    matiereId: l.matiere_id,
+    matiere: l.nom,
+    unite: l.unite,
+    type: l.type,
+    quantite,
+    quantiteLibelle: (quantite > 0 ? '+' : '-') + metier.decrireQuantite(Math.abs(quantite), l.unite),
+    stockApres: nombre(l.stock_apres),
+    stockApresLibelle: metier.decrireQuantite(nombre(l.stock_apres), l.unite),
+    prixUnitaire: l.prix_unitaire === null ? null : Math.round(nombre(l.prix_unitaire)),
+    cout: l.prix_unitaire === null ? null : Math.round(nombre(l.prix_unitaire) * Math.abs(quantite)),
+    motif: l.motif,
+    reference: l.reference,
+    venteId: l.vente_id,
+    utilisateur: l.utilisateur,
+    // Une consommation suit une vente : on ne l'annule pas a la main, on
+    // annule la vente. Seules les saisies humaines sont annulables.
+    annulable: !l.vente_id && !String(l.reference ?? '').startsWith('ANNUL-'),
+    annule: Boolean(l.annulation_id),
+    annuleLe: l.annule_le ?? null,
+    motifAnnulation: l.motif_annulation ?? null,
+  };
+}
+
+function listerMouvements(base, { matiereId = null, limite = 100 } = {}) {
+  const borne = Math.max(1, Math.min(500, Number(limite) || 100));
+  const sql = SQL_MOUVEMENTS + (matiereId ? 'WHERE m.matiere_id = ? ' : '') + 'ORDER BY m.id DESC LIMIT ?';
+  return base
+    .prepare(sql)
+    .all(...(matiereId ? [matiereId, borne] : [borne]))
+    .map(decrireMouvement);
+}
+
+/**
+ * Annule une saisie : le stock repart dans l'autre sens.
+ * La premiere ligne reste dans l'historique, la seconde la contredit : on
+ * voit l'erreur ET sa correction, ce qu'un effacement ne montrerait pas.
+ */
+function annulerMouvement(base, { mouvementId, motif = '', utilisateurId = null } = {}) {
+  const ligne = base.prepare(SQL_MOUVEMENTS + 'WHERE m.id = ?').get(mouvementId);
+  if (!ligne) throw new RangeError('Mouvement introuvable.');
+  const vu = decrireMouvement(ligne);
+  if (vu.annule) throw new RangeError('Ce mouvement a deja ete annule.');
+  if (!vu.annulable) {
+    throw new RangeError('Cette sortie vient d une vente : annulez la vente, pas la matiere.');
+  }
+  if (!String(motif).trim()) throw new RangeError('Dites pourquoi ce mouvement est annule.');
+
+  return base.transaction(() => {
+    mouvement(base, {
+      matiereId: vu.matiereId,
+      type: vu.quantite > 0 ? 'sortie' : 'entree',
+      quantite: Math.abs(vu.quantite),
+      motif: 'Annulation : ' + String(motif).trim(),
+      reference: 'ANNUL-' + vu.id,
+      utilisateurId,
+    });
+    return decrireMouvement(base.prepare(SQL_MOUVEMENTS + 'WHERE m.id = ?').get(mouvementId));
+  })();
+}
+
+/* ---------------------------------------------------------------------------
+   Fiches de plat
+   --------------------------------------------------------------------------- */
+
+/** La fiche d'un plat : ce qu'une portion consomme. */
+function lireFiche(base, articleId) {
+  return base
+    .prepare(
+      'SELECT f.matiere_id, f.quantite, c.nom, c.unite, c.prix_unitaire, c.stock ' +
+        'FROM fiches_plat f JOIN matieres_cuisine c ON c.id = f.matiere_id ' +
+        'WHERE f.article_id = ? ORDER BY c.nom COLLATE NOCASE'
+    )
+    .all(articleId)
+    .map((l) => ({
+      matiereId: l.matiere_id,
+      matiere: l.nom,
+      unite: l.unite,
+      quantite: nombre(l.quantite),
+      quantiteLibelle: metier.decrireQuantite(l.quantite, l.unite),
+      prixUnitaire: Math.round(nombre(l.prix_unitaire)),
+      cout: Math.round(nombre(l.quantite) * nombre(l.prix_unitaire)),
+      stock: nombre(l.stock),
+    }));
+}
+
+/**
+ * Remplace la fiche d'un plat d'un seul coup.
+ *
+ * On reecrit au lieu de modifier ligne a ligne : l'ecran envoie la fiche
+ * entiere telle que le patron la voit, et la base finit exactement dessus.
+ */
+function enregistrerFiche(base, { articleId, lignes = [] } = {}) {
+  const article = base.prepare('SELECT id, designation, categorie FROM articles WHERE id = ?').get(articleId);
+  if (!article) throw new RangeError('Plat introuvable.');
+  if (!estPlat(article, famillesBar(base))) {
+    throw new RangeError(
+      article.designation + ' est servi au bar : son stock se tient dans Achats, pas en cuisine.'
+    );
+  }
+
+  const verifiees = (Array.isArray(lignes) ? lignes : []).map((l) => {
+    const matiere = lireMatiere(base, l.matiereId);
+    return metier.verifierLigneFiche({ ...l, unite: matiere.unite });
+  });
+  const vues = new Set();
+  for (const l of verifiees) {
+    if (vues.has(l.matiereId)) throw new RangeError('Une matiere ne peut figurer qu une fois sur la fiche.');
+    vues.add(l.matiereId);
+  }
+
+  return base.transaction(() => {
+    base.prepare('DELETE FROM fiches_plat WHERE article_id = ?').run(article.id);
+    const poser = base.prepare('INSERT INTO fiches_plat (article_id, matiere_id, quantite) VALUES (?, ?, ?)');
+    for (const l of verifiees) poser.run(article.id, l.matiereId, l.quantite);
+    const fiche = lireFiche(base, article.id);
+    // Le cout de la fiche devient le prix d'achat du plat : c'est lui qui
+    // fera la marge sur le ticket et au tableau de bord.
+    base.prepare('UPDATE articles SET prix_achat_piece = ? WHERE id = ?')
+      .run(metier.coutMatiere(fiche), article.id);
+    return fiche;
+  })();
+}
+
+/**
+ * Reporte le cout de la fiche sur le prix d'achat du plat.
+ *
+ * Tout le reste du logiciel - la marge d'une ligne de vente, le cout des
+ * marchandises du tableau de bord, les benefices - lit `prix_achat_piece`.
+ * En recopiant ici le cout calcule par la fiche, ces ecrans continuent de
+ * dire juste sans qu'on ait a les refaire un par un.
+ *
+ * Avec `matiereId`, on ne recalcule que les plats qui utilisent cette
+ * matiere : le marche du matin ne doit pas relire toute la carte.
+ */
+function rafraichirCoutsPlats(base, matiereId = null) {
+  const sql = matiereId
+    ? 'SELECT DISTINCT article_id FROM fiches_plat WHERE matiere_id = ?'
+    : 'SELECT DISTINCT article_id FROM fiches_plat';
+  const concernes = base.prepare(sql).all(...(matiereId ? [matiereId] : []));
+  const poser = base.prepare('UPDATE articles SET prix_achat_piece = ? WHERE id = ?');
+  for (const { article_id: id } of concernes) {
+    poser.run(metier.coutMatiere(lireFiche(base, id)), id);
+  }
+  return concernes.length;
+}
+
+/** Toutes les fiches, rangees par plat : { articleId -> [lignes] }. */
+function toutesLesFiches(base) {
+  const fiches = {};
+  for (const l of base.prepare('SELECT article_id, matiere_id, quantite FROM fiches_plat').all()) {
+    (fiches[l.article_id] ??= []).push({ matiereId: l.matiere_id, quantite: nombre(l.quantite) });
+  }
+  return fiches;
+}
+
+/**
+ * Les plats de la carte avec leur fiche, leur cout matiere et leur marge.
+ * Les plats sans fiche sont signales : ce sont eux qui ne decomptent rien.
+ */
+function listerPlats(base) {
+  const familles = famillesBar(base);
+  const stocks = {};
+  for (const m of base.prepare('SELECT id, stock FROM matieres_cuisine').all()) {
+    stocks[m.id] = nombre(m.stock);
+  }
+  const plats = base
+    .prepare('SELECT id, reference, designation, categorie, prix_unitaire FROM articles WHERE actif = 1 ORDER BY designation')
+    .all()
+    .filter((a) => estPlat(a, familles))
+    .map((a) => {
+      const fiche = lireFiche(base, a.id);
+      const cout = metier.coutMatiere(fiche);
+      return {
+        id: a.id,
+        reference: a.reference,
+        designation: a.designation,
+        categorie: a.categorie,
+        prixVente: Math.round(nombre(a.prix_unitaire)),
+        fiche,
+        coutMatiere: cout,
+        marge: metier.margePlat(a.prix_unitaire, cout),
+        sansFiche: fiche.length === 0,
+        portionsPossibles: metier.portionsPossibles(
+          fiche.map((l) => ({ matiereId: l.matiereId, quantite: l.quantite })),
+          stocks
+        ),
+      };
+    });
+  return {
+    plats,
+    sansFiche: plats.filter((p) => p.sansFiche).length,
+  };
+}
+
+/* ---------------------------------------------------------------------------
+   Consommation automatique a la vente
+   --------------------------------------------------------------------------- */
+
+/**
+ * Retire du magasin ce que la vente vient de consommer.
+ *
+ * Appelee depuis l'enregistrement d'une vente, DANS la meme transaction :
+ * si la vente echoue, la matiere ne bouge pas. Ne leve jamais pour une
+ * matiere insuffisante - le patron a demande que rien ne bloque la caisse.
+ */
+function consommerPourVente(base, { lignes = [], venteId = null, numero = '', utilisateurId = null } = {}) {
+  const fiches = toutesLesFiches(base);
+  const besoins = metier.consommationDUneVente(lignes, fiches);
+  const sorties = [];
+  for (const besoin of besoins) {
+    sorties.push(mouvement(base, {
+      matiereId: besoin.matiereId,
+      type: 'sortie',
+      quantite: besoin.quantite,
+      motif: 'Vente ' + numero,
+      venteId,
+      utilisateurId,
+    }));
+  }
+  return sorties;
+}
+
+/** Remet la matiere quand une vente est annulee ou remboursee. */
+function rendrePourVente(base, { lignes = [], venteId = null, numero = '', utilisateurId = null } = {}) {
+  const fiches = toutesLesFiches(base);
+  const retours = [];
+  for (const besoin of metier.consommationDUneVente(lignes, fiches)) {
+    retours.push(mouvement(base, {
+      matiereId: besoin.matiereId,
+      type: 'entree',
+      quantite: besoin.quantite,
+      motif: 'Annulation vente ' + numero,
+      venteId,
+      utilisateurId,
+    }));
+  }
+  return retours;
+}
+
+/* ---------------------------------------------------------------------------
+   Vue d'ensemble de l'ecran
+   --------------------------------------------------------------------------- */
+
+function tableau(base) {
+  const matieres = listerMatieres(base);
+  const { plats, sansFiche } = listerPlats(base);
+  return {
+    matieres,
+    plats,
+    unites: metier.UNITES,
+    resume: { ...metier.resume(matieres), platsSansFiche: sansFiche, plats: plats.length },
+  };
+}
+
+module.exports = {
+  listerMatieres, lireMatiere, creerMatiere, modifierMatiere, archiverMatiere,
+  mouvement, approvisionner, declarerPerte, corrigerStock,
+  listerMouvements, annulerMouvement,
+  lireFiche, enregistrerFiche, toutesLesFiches, listerPlats, rafraichirCoutsPlats,
+  consommerPourVente, rendrePourVente, tableau,
+};

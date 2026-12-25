@@ -115,8 +115,39 @@ function ouvrir(chemin, options = {}) {
   });
   semer();
   semerCarteLivree(base);
+  semerMatieresLivrees(base);
 
   return base;
+}
+
+/**
+ * Pose les matieres de cuisine livrees avec l'installateur.
+ *
+ * Les noms seulement - poisson, pondeuse, escargot, cabri - avec zero en
+ * reserve : la quantite et le prix viennent du marche du matin, pas d'un
+ * fichier. Une matiere deja presente n'est jamais retouchee, et une matiere
+ * que l'exploitant a retiree ne revient pas, puisqu'on ne compare que les
+ * noms existants.
+ */
+function semerMatieresLivrees(base, chemin = undefined) {
+  const matieres = preconfiguration.matieresLivrees(chemin ?? preconfiguration.cheminFichier());
+  if (matieres.length === 0) return 0;
+
+  const existe = base.prepare('SELECT 1 FROM matieres_cuisine WHERE nom = ? COLLATE NOCASE');
+  const poser = base.prepare(
+    'INSERT INTO matieres_cuisine (nom, unite, stock, seuil_alerte, prix_unitaire, actif, creee_le) ' +
+      'VALUES (?, ?, 0, ?, 0, 1, ?)'
+  );
+  const maintenant = new Date().toISOString();
+  let posees = 0;
+  base.transaction(() => {
+    for (const matiere of matieres) {
+      if (existe.get(matiere.nom)) continue;
+      poser.run(matiere.nom, matiere.unite, matiere.seuilAlerte, maintenant);
+      posees += 1;
+    }
+  })();
+  return posees;
 }
 
 /** Empreinte de la carte livree : change des que la liste ou un prix change. */
@@ -203,6 +234,7 @@ function boutique(base) {
 module.exports = {
   ouvrir,
   semerCarteLivree,
+  semerMatieresLivrees,
   lireParametres,
   ecrireParametres,
   boutique,

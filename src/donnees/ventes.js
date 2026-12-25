@@ -200,6 +200,20 @@ function enregistrer(base, {
       });
     });
 
+    // La cuisine ne stocke pas les plats, elle stocke les matieres. Le plat
+    // vendu retire ici ce que sa fiche consomme - un poisson, 0,2 kg
+    // d'attieke. Appel paresseux : cuisine.js lit les parametres, et un
+    // require en tete de fichier ferait une boucle d'imports.
+    require('./cuisine').consommerPourVente(base, {
+      lignes: panier.lignes.map((l, i) => ({
+        articleId: lignesVerifiees[i].articleId,
+        quantite: l.quantite,
+      })),
+      venteId: vente.lastInsertRowid,
+      numero,
+      utilisateurId,
+    });
+
     if (paiement.mode === 'credit') {
       clients.creerCreanceVente(base, {
         clientId: client.id,
