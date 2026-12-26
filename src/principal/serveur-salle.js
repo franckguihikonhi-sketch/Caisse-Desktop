@@ -5,7 +5,7 @@
  *
  * Le poste de caisse Windows reste le maitre. Il garde la base, l'imprimante
  * et la caisse. Les telephones du service ne font qu'une chose : ouvrir une
- * table, poser des articles dessus, envoyer les bons en cuisine. Rien n'est
+ * table, poser des articles dessus, envoyer le bon du bar. Rien n'est
  * encaisse depuis la salle, aucun stock ne sort : l'argent passe au comptoir,
  * comme avant.
  *
@@ -156,7 +156,7 @@ function creerServeurSalle({ bd, parametres = () => ({}), impression = null } = 
     const note = notesDonnees.lire(bd, id);
     if (!note) throw new Error('Table introuvable.');
     const lignes = notesDonnees.lignesAEnvoyer(bd, id);
-    if (lignes.length === 0) throw new Error('Tout est deja parti en preparation.');
+    if (lignes.length === 0) throw new Error('Rien a envoyer au bar : tout est deja servi.');
 
     const reglages = parametres();
     const bons = serviceSalle.construireBons({

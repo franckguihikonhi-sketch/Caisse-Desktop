@@ -78,7 +78,8 @@ test('le plan montre une seule table, avec ses deux clients', () => {
   assert.equal(table4.nombreGroupes, 2);
   assert.equal(table4.total, 2000 + 6000, 'le total de la table additionne les deux groupes');
   assert.equal(table4.nombreArticles, 5);
-  assert.equal(table4.aEnvoyer, 5);
+  // Seules les 2 bieres attendent un bon : les plats n'en ont plus.
+  assert.equal(table4.aEnvoyer, 2);
   assert.deepEqual(table4.groupes.map((g) => g.libelle), ['Table 4', 'Table 4 - Client 2']);
 
   const resume = plan.resumerPlan(places);

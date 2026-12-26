@@ -212,7 +212,7 @@ function canauxImpression() {
     const note = notes.lire(bd, id);
     if (!note) throw new Error('Note introuvable.');
     const aEnvoyer = notes.lignesAEnvoyer(bd, id);
-    if (aEnvoyer.length === 0) throw new Error('Tout est deja parti en preparation.');
+    if (aEnvoyer.length === 0) throw new Error('Rien a envoyer au bar : tout est deja servi.');
 
     const parametres = lireParametres(bd);
     const bons = serviceSalle.construireBons({

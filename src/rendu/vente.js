@@ -164,8 +164,8 @@ const Vente = {
         actions.push(creer('button', {
           classe: 'mini-action' + (this.noteActive.aEnvoyer > 0 ? ' en-attente' : ''),
           texte: this.noteActive.aEnvoyer > 0
-            ? 'Envoyer en cuisine (' + this.noteActive.aEnvoyer + ')'
-            : 'Tout est envoye',
+            ? 'Envoyer au bar (' + this.noteActive.aEnvoyer + ')'
+            : 'Rien a envoyer au bar',
           attributs: { type: 'button', ...(this.noteActive.aEnvoyer > 0 ? {} : { disabled: 'disabled' }) },
           sur: { click: () => this.envoyerEnPreparation() },
         }));
@@ -648,14 +648,22 @@ const Vente = {
     await this.chargerNotes();
   },
 
-  /** Les plats partent en cuisine, les boissons au bar. Rien n'est encaisse. */
+  /**
+   * Le bon part au bar. Rien n'est encaisse.
+   *
+   * Il n'y a plus de bon de cuisine : le trajet jusqu'a la cuisine faisait
+   * perdre trop de temps au serveur. La cuisine est prevenue de vive voix,
+   * et la matiere est deja decomptee des la saisie de la commande.
+   */
   async envoyerEnPreparation() {
     if (!this.noteActive) return;
     try {
       const resultat = await appeler(window.caisse.notes.envoyer({ id: this.noteActive.id }));
       await this.rafraichirNote();
-      const postes = resultat.postes.map((p) => p.poste).join(' et ');
-      annoncer('Commande envoyee : ' + (postes || 'rien a envoyer') + '.', 'succes');
+      const articles = resultat.postes.reduce((s, p) => s + p.articles, 0);
+      annoncer(articles > 0
+        ? 'Bon de bar imprime : ' + articles + ' ligne(s).'
+        : 'Rien a envoyer au bar.', 'succes');
     } catch (erreur) {
       annoncer(erreur.message, 'erreur');
     }

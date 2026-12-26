@@ -2,7 +2,7 @@
 
 /**
  * Papiers de la salle : l'addition qu'on pose sur la table avant de payer, et
- * les bons de preparation qui partent en cuisine et au bar.
+ * le bon qui part au bar.
  *
  * Fonctions pures : elles rendent des tableaux de lignes de texte pour une
  * imprimante thermique 58 mm (32 caracteres), donc verifiables sans
@@ -94,9 +94,14 @@ function nomServi(ligne) {
 }
 
 /**
- * Bons de preparation. Un bon par poste, avec seulement ce qui vient d'etre
- * commande : la cuisine ne doit pas refaire ce qui est deja servi. Aucun prix
- * n'y figure, ce n'est pas le sujet du cuisinier.
+ * Bon de bar. Seulement ce qui vient d'etre commande, sans aucun prix : le
+ * barman n'a pas a connaitre l'addition.
+ *
+ * Il n'y a plus de bon de cuisine : le patron a juge que le trajet jusqu'a
+ * la cuisine faisait perdre trop de temps au serveur. La cuisine est
+ * prevenue de vive voix ; la caisse, elle, decompte deja la matiere des que
+ * la commande est saisie, donc rien n'est perdu cote comptage. Le bar, lui,
+ * est a cote de la caisse : son bon ne coute aucun deplacement et reste.
  */
 function construireBons({ note, lignes, famillesBar } = {}) {
   const aEnvoyer = (lignes ?? []).filter((l) => l.quantite > 0);
@@ -111,11 +116,11 @@ function construireBons({ note, lignes, famillesBar } = {}) {
   }
 
   const bons = [];
-  for (const poste of ['cuisine', 'bar']) {
+  for (const poste of ['bar']) {
     const duPoste = parPoste.get(poste);
     if (!duPoste) continue;
     const texte = [];
-    texte.push(centrer(poste === 'bar' ? 'BON DE BAR' : 'BON DE CUISINE'));
+    texte.push(centrer('BON DE BAR'));
     texte.push(separateur('='));
     texte.push(justifier(note.libelle, note.numero));
     texte.push(justifier(dateLisible(new Date().toISOString()), note.ouverteParNom ?? ''));
@@ -124,13 +129,10 @@ function construireBons({ note, lignes, famillesBar } = {}) {
       const unite = l.uniteVente && l.uniteVente !== 'piece'
         ? ' ' + libelleUnite(l.uniteVente, l.quantite)
         : '';
-      // Le cuisinier a besoin de la viande, pas seulement du nom du plat :
-      // « Brochette » tout court ne lui dit pas s'il prend le cabri ou le
-      // poulet.
       texte.push(justifier(String(nomServi(l)).slice(0, LARGEUR - 6), l.quantite + unite));
     }
     texte.push(separateur());
-    texte.push(centrer('A preparer'));
+    texte.push(centrer('A servir'));
     bons.push({ poste, lignes: texte, articles: duPoste.length });
   }
   return bons;

@@ -210,7 +210,7 @@ const Salle = {
 
     const bouton = document.getElementById('bouton-envoyer');
     const reste = this.note.aEnvoyer ?? 0;
-    bouton.textContent = reste > 0 ? 'Envoyer en cuisine (' + reste + ')' : 'Tout est envoye';
+    bouton.textContent = reste > 0 ? 'Envoyer au bar (' + reste + ')' : 'Tout est envoye';
     bouton.disabled = reste === 0;
 
     this.afficherCarte();

@@ -256,7 +256,7 @@ test('au comptoir aussi, la viande choisie est celle qui sort', () => {
 
 /* --- Le bon de cuisine ------------------------------------------------------ */
 
-test('le bon de cuisine precise la viande', () => {
+test('plus de bon de cuisine, mais l addition precise la viande', () => {
   const m = maquis();
   const note = notes.ouvrirSurTable(m.base, { table: 'Table 1' });
   notes.ajouterLigne(m.base, note.id, { reference: 'BRO', quantite: 2, matiereId: m.cabri.id });
@@ -267,10 +267,15 @@ test('le bon de cuisine precise la viande', () => {
     lignes: notes.lignesAEnvoyer(m.base, note.id),
     famillesBar: 'Bieres',
   });
-  const cuisineBon = bons.find((b) => b.poste === 'cuisine').lignes.join('\n');
-  // « Brochette » tout court ne dirait pas au cuisinier quelle viande prendre.
-  assert.match(cuisineBon, /Brochette \(Cabri\)/);
-  assert.match(cuisineBon, /Brochette \(Poisson\)/);
+  // Le bon de cuisine n'existe plus : la commande est annoncee de vive voix
+  // et la viande est deja sortie de la reserve a la saisie.
+  assert.equal(bons.find((b) => b.poste === 'cuisine'), undefined);
+  assert.equal(bons.length, 0, 'aucune boisson ici, donc aucun bon');
+
+  // La viande reste lisible sur l'addition du client.
+  const lignes = notes.lire(m.base, note.id).lignes.map((l) => l.designationServie ?? l.designation);
+  assert.ok(lignes.some((d) => /Cabri/.test(d)), String(lignes));
+  assert.ok(lignes.some((d) => /Poisson/.test(d)), String(lignes));
   m.base.close();
 });
 

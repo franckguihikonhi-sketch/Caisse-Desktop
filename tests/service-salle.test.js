@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const salle = require('../src/metier/service-salle');
-const { ouvrir: ouvrirBase } = require('../src/donnees/base');
+const { ouvrir: ouvrirBase, ecrireParametres } = require('../src/donnees/base');
 const articles = require('../src/donnees/articles');
 const caisse = require('../src/donnees/caisse');
 const notes = require('../src/donnees/notes');
@@ -16,6 +16,9 @@ const BOUTIQUE = { nom: 'Maquis du Rond-Point', adresse: 'Yopougon', telephone: 
 
 function maquis() {
   const base = ouvrirBase(':memory:');
+  // Sans familles de bar reglees, aucune ligne ne part au bar : c'est la
+  // regle depuis qu'il n'y a plus de bon de cuisine.
+  ecrireParametres(base, { 'restaurant.familles_bar': 'Bieres, Sucreries' });
   const patron = utilisateurs.authentifier(base, 'CIV', 'CIV');
   caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: patron.id });
   articles.creer(base, { reference: 'BIE', designation: 'Biere 66', prixUnitaire: 1000, prixAchatPiece: 700, stock: 50, seuilAlerte: 2, tauxTva: 18, categorie: 'Bieres' });
@@ -31,7 +34,7 @@ test('les boissons partent au bar, le reste en cuisine', () => {
   assert.equal(salle.destinationLigne({ categorie: null }, familles), 'cuisine');
 });
 
-test('un bon par poste, sans aucun prix', () => {
+test('seul le bar recoit un bon, et sans aucun prix', () => {
   const note = { numero: 'N-1', libelle: 'Table 4', ouverteLe: new Date().toISOString(), ouverteParNom: 'Awa' };
   const bons = salle.construireBons({
     note,
@@ -41,12 +44,15 @@ test('un bon par poste, sans aucun prix', () => {
     ],
     famillesBar: 'Bieres',
   });
-  assert.deepEqual(bons.map((b) => b.poste), ['cuisine', 'bar']);
-  const texteBar = bons.find((b) => b.poste === 'bar').lignes.join('\n');
+  // Plus de bon de cuisine : le trajet jusqu'a la cuisine faisait perdre
+  // trop de temps au serveur. Le bar, lui, est a cote de la caisse.
+  assert.deepEqual(bons.map((b) => b.poste), ['bar']);
+  const texteBar = bons[0].lignes.join('\n');
   assert.match(texteBar, /BON DE BAR/);
   assert.match(texteBar, /Biere 66/);
+  assert.doesNotMatch(texteBar, /BON DE CUISINE/);
+  assert.doesNotMatch(texteBar, /Poulet braise/, 'le plat ne figure sur aucun bon');
   assert.doesNotMatch(texteBar, /1 000|1000 F/);
-  assert.doesNotMatch(bons.find((b) => b.poste === 'cuisine').lignes.join('\n'), /Biere/);
 });
 
 test('aucun bon quand il n y a rien a envoyer', () => {
@@ -68,7 +74,7 @@ test('l addition dit clairement qu elle n est pas un recu', () => {
   assert.ok(lignes.every((l) => l.length <= 32));
 });
 
-test('une ligne deja envoyee ne repart pas en cuisine', () => {
+test('une ligne deja envoyee ne repart pas au bar', () => {
   const { base, patron } = maquis();
   const table = notes.ouvrir(base, { libelle: 'Table 5', utilisateurId: patron.id });
   notes.ajouterLigne(base, table.id, { reference: 'BIE', quantite: 2, utilisateurId: patron.id });

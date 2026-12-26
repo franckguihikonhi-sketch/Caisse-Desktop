@@ -4,7 +4,7 @@
  *
  * Les autres tests prennent chaque brique a part. Celui-ci refait le parcours
  * reel d'un patron : ouvrir la caisse, monter la carte, entrer les boissons,
- * prendre deux tables, envoyer en cuisine, separer une addition, encaisser,
+ * prendre deux tables, envoyer le bon du bar, separer une addition, encaisser,
  * vendre a credit, payer le marche, lire le tableau de bord, verifier le
  * stock, cloturer, puis relire l'audit. Chaque ecran du logiciel est touche
  * au moins une fois, et les chiffres doivent tomber juste au bout.
@@ -110,13 +110,13 @@ test('une soiree complete au maquis, ecran par ecran', () => {
   assert.equal(resume.libres, 4);
   assert.equal(resume.encaisse, 2 * 4000 + 2 * 500 + 4 * 1000 + 2 * 1000);
 
-  // --- Cuisine et bar : les bons partent une seule fois ---------------------
+  // --- Le bar : son bon part une seule fois, la cuisine n'en recoit plus ----
   const aEnvoyer = notes.lignesAEnvoyer(base, table1.id);
   const bons = salle.construireBons({
     note: notes.lire(base, table1.id), lignes: aEnvoyer,
     famillesBar: parametres['restaurant.familles_bar'],
   });
-  assert.deepEqual(bons.map((b) => b.poste).sort(), ['bar', 'cuisine']);
+  assert.deepEqual(bons.map((b) => b.poste), ['bar']);
   notes.marquerEnvoyees(base, table1.id);
   assert.equal(notes.lire(base, table1.id).aEnvoyer, 0);
   assert.deepEqual(notes.lignesAEnvoyer(base, table1.id), []);

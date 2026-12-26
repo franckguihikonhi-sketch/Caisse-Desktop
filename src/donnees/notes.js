@@ -22,8 +22,10 @@
 const { horodater, jourDe } = require('../metier/horodatage');
 const { exigerMotif } = require('../metier/motif-obligatoire');
 const conditionnement = require('../metier/conditionnement');
+const serviceSalle = require('../metier/service-salle');
 const panier = require('../metier/panier');
 const articles = require('./articles');
+const { lireParametres } = require('./base');
 const ventes = require('./ventes');
 
 const STATUTS = ['ouverte', 'payee', 'annulee'];
@@ -120,6 +122,20 @@ function ligneEnLigne(l) {
   };
 }
 
+/**
+ * Cette ligne part-elle au bar ?
+ *
+ * Seul le bar recoit encore un bon : il est a cote de la caisse, son
+ * impression ne coute aucun deplacement. La cuisine, elle, est prevenue de
+ * vive voix - et la matiere est deja decomptee a la saisie, donc rien n'est
+ * perdu cote comptage.
+ */
+function pourLeBar(base, ligne) {
+  // `destinationLigne` attend la liste deja decoupee, pas le reglage brut.
+  const familles = serviceSalle.listeFamilles(lireParametres(base)['restaurant.familles_bar'] ?? '');
+  return serviceSalle.destinationLigne({ categorie: ligne.categorie }, familles) === 'bar';
+}
+
 function lignesDe(base, noteId) {
   return base
     .prepare(
@@ -166,8 +182,11 @@ function lire(base, id) {
     note: l.note,
     lignes,
     nombreArticles: lignes.reduce((s, ligne) => s + ligne.quantite, 0),
-    // Ce qui n'est pas encore parti en cuisine ou au bar.
-    aEnvoyer: lignes.reduce((s, ligne) => s + Math.max(0, ligne.quantite - ligne.quantiteEnvoyee), 0),
+    // Ce qui n'est pas encore parti au bar. Les plats ne comptent plus : il
+    // n'y a plus de bon de cuisine, le serveur ne traverse plus la salle.
+    aEnvoyer: lignes
+      .filter((ligne) => pourLeBar(base, ligne))
+      .reduce((s, ligne) => s + Math.max(0, ligne.quantite - ligne.quantiteEnvoyee), 0),
     totalTtc: detail ? detail.totalTtc : 0,
     totalTva: detail ? detail.totalTva : 0,
   };
@@ -524,16 +543,22 @@ function annuler(base, id, motif, utilisateurId = null) {
 }
 
 /**
- * Ce qui reste a envoyer en preparation : une commande deja servie ne doit
- * jamais repartir deux fois en cuisine.
+ * Ce qui reste a envoyer au bar : une tournee deja servie ne doit jamais
+ * repartir deux fois. Les plats n'y figurent plus, faute de bon de cuisine.
  */
 function lignesAEnvoyer(base, id) {
   return lire(base, id).lignes
+    .filter((l) => pourLeBar(base, l))
     .map((l) => ({ ...l, quantite: l.quantite - l.quantiteEnvoyee }))
     .filter((l) => l.quantite > 0);
 }
 
-/** Marque comme envoye ce qui vient de partir en cuisine ou au bar. */
+/**
+ * Marque comme envoye ce qui vient de partir.
+ *
+ * Les plats sont marques eux aussi, bien qu'ils ne recoivent plus de bon :
+ * sans cela, ils resteraient eternellement « a envoyer » dans la base.
+ */
 function marquerEnvoyees(base, id) {
   return base.transaction(() => {
     exigerNoteOuverte(base, id);

@@ -72,7 +72,7 @@ const GUIDE_UTILISATEUR = [
     etapes: [
       'Dans Reglages, ecrivez les tables de la salle : Table 1-12, Terrasse 1-4, Bar.',
       'Dans Vente, toutes les tables s affichent : vertes quand elles sont libres, rouges avec le montant quand elles sont occupees.',
-      'Cliquez une table verte pour l ouvrir, ajoutez les plats et les boissons, puis envoyez en cuisine et au bar.',
+      'Cliquez une table verte pour l ouvrir, ajoutez les plats et les boissons, puis envoyez le bon du bar. La cuisine, elle, est prevenue de vive voix : plus de papier, plus de trajet.',
       'Un client seul a une grande table n empeche personne de s asseoir : cliquez le petit + sur la table pour ouvrir une deuxieme addition, independante de la premiere.',
       'Une table partagee affiche le nombre de clients et le total de toutes leurs additions ; un clic dessus demande de quelle addition il s agit avant d ajouter la tournee.',
       'Quand les clients partent, ouvrez leur table et encaissez : la table repasse au vert quand la derniere addition est payee.',
@@ -82,7 +82,7 @@ const GUIDE_UTILISATEUR = [
       'Une table ne se libere que par l encaissement ou par un abandon motive : on ne peut pas la vider en douce.',
       'Plusieurs groupes peuvent partager une table, mais deux additions ne portent jamais le meme nom : la deuxieme devient Table 4 - Client 2, pour qu on sache a qui l apporter.',
       'Chaque groupe paie separement : encaisser l un ne libere pas la table de l autre.',
-      'La pastille orange sur une table compte ce qui attend encore de partir en cuisine ou au bar.',
+      'La pastille orange sur une table compte les boissons qui attendent encore de partir au bar.',
       'Laissez le reglage des tables vide si vous preferez ouvrir chaque table en tapant son nom.',
     ],
     actions: [

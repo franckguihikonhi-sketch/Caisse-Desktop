@@ -99,7 +99,7 @@ test('un mot de passe faux est refuse et laisse une trace', async () => {
   }
 });
 
-test('le service ouvre une table, pose des plats et envoie le bon', async () => {
+test('le service ouvre une table, pose des plats et envoie le bon du bar', async () => {
   const contexte = maquis();
   const { appel, entrer } = await enService(contexte);
   try {
@@ -117,12 +117,13 @@ test('le service ouvre une table, pose des plats et envoie le bon', async () => 
     const garnie = (await appel('/api/note/' + note.id + '/ligne',
       { reference: 'FLAG', quantite: 3 }, jeton)).corps.valeur;
     assert.equal(garnie.totalTtc, 9000);
-    assert.equal(garnie.aEnvoyer, 5, 'cinq articles attendent le bon');
+    // Seules les 3 bieres attendent un bon : il n'y a plus de bon de
+    // cuisine, le serveur ne traverse plus la salle pour le poulet.
+    assert.equal(garnie.aEnvoyer, 3, 'seules les boissons attendent le bon');
 
     const envoi = await appel('/api/note/' + note.id + '/envoyer', {}, jeton);
     assert.equal(envoi.corps.ok, true);
-    assert.equal(contexte.bons.length, 2,
-      'la biere part au bar, le poulet en cuisine : deux bons distincts');
+    assert.equal(contexte.bons.length, 1, 'un seul bon : celui du bar');
 
     const apres = (await appel('/api/note/' + note.id, null, jeton)).corps.valeur;
     assert.equal(apres.aEnvoyer, 0, 'rien ne part deux fois en cuisine');
@@ -131,7 +132,7 @@ test('le service ouvre une table, pose des plats et envoie le bon', async () => 
   }
 });
 
-test('les boissons partent au bar, les plats en cuisine', async () => {
+test('les boissons partent au bar, les plats ne partent nulle part', async () => {
   const contexte = maquis({ familiesBar: 'Bieres' });
   const { appel, entrer } = await enService(contexte);
   try {
@@ -140,19 +141,22 @@ test('les boissons partent au bar, les plats en cuisine', async () => {
     await appel('/api/note/' + note.id + '/ligne', { reference: 'POULET', quantite: 1 }, jeton);
     await appel('/api/note/' + note.id + '/ligne', { reference: 'FLAG', quantite: 1 }, jeton);
     await appel('/api/note/' + note.id + '/envoyer', {}, jeton);
-    assert.equal(contexte.bons.length, 2, 'un bon pour le bar, un pour la cuisine');
+    // Le poulet est deja decompte en matiere a la saisie : aucun papier
+    // n'est necessaire, et le serveur reste en salle.
+    assert.equal(contexte.bons.length, 1, 'un seul bon, celui du bar');
   } finally {
     await contexte.serveur.fermer();
   }
 });
 
-test('si l imprimante refuse, le bon reste a envoyer', async () => {
+test('si l imprimante refuse, le bon du bar reste a envoyer', async () => {
   const contexte = maquis({ impressionCassee: true });
   const { appel, entrer } = await enService(contexte);
   try {
     const jeton = await entrer();
     const note = (await appel('/api/table', { libelle: 'Table 3' }, jeton)).corps.valeur;
-    await appel('/api/note/' + note.id + '/ligne', { reference: 'POULET', quantite: 1 }, jeton);
+    // Une boisson : c'est le seul cas ou un bon s'imprime encore.
+    await appel('/api/note/' + note.id + '/ligne', { reference: 'FLAG', quantite: 1 }, jeton);
 
     const envoi = await appel('/api/note/' + note.id + '/envoyer', {}, jeton);
     assert.equal(envoi.corps.ok, false);
