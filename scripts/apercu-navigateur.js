@@ -375,7 +375,16 @@ window.caisse = {
   return {tableau:()=>ok({matieres,plats,unites,resume:resume()}),matieres:()=>ok(matieres),plats:()=>ok({plats,sansFiche:1}),
    mouvements:()=>ok(mouvements),creerMatiere:()=>ok(matieres[0]),modifierMatiere:()=>ok(matieres[0]),archiverMatiere:()=>ok(matieres[0]),
    approvisionner:()=>ok({id:10,matiere:matieres[0]}),perte:()=>ok({id:11,matiere:matieres[0]}),corriger:()=>ok({id:12,matiere:matieres[0]}),
-   fiche:({articleId})=>ok((plats.find(p=>p.id===articleId)||{fiche:[]}).fiche),enregistrerFiche:()=>ok([]),annuler:()=>ok(mouvements[1])};
+   fiche:({articleId})=>ok((plats.find(p=>p.id===articleId)||{fiche:[]}).fiche),enregistrerFiche:()=>ok([]),annuler:()=>ok(mouvements[1]),
+   // La brochette de l'apercu se fait au cabri, au poulet ou au poisson :
+   // c'est le cas interessant a montrer.
+   choixPourPlat:({articleId})=>ok(articleId===104
+    ?{articleId,designation:'Brochette',obligatoire:true,
+      fixes:[{matiere:'Attieke',quantiteLibelle:'0,2 kg'}],
+      options:[{matiereId:4,matiere:'Cabri',quantite:0.3,quantiteLibelle:'0,3 kg',stock:4.5,stockLibelle:'4,5 kg',epuisee:false,portionsPossibles:15},
+               {matiereId:2,matiere:'Pondeuse',quantite:1,quantiteLibelle:'1',stock:3,stockLibelle:'3',epuisee:false,portionsPossibles:3},
+               {matiereId:1,matiere:'Poisson',quantite:1,quantiteLibelle:'1',stock:14,stockLibelle:'14',epuisee:false,portionsPossibles:14}]}
+    :{articleId,designation:'',obligatoire:false,fixes:[],options:[]})};
  })(),
  ecranClient:{etat:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),appliquer:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),afficher:()=>ok(false)},
  ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},

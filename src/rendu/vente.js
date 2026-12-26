@@ -544,6 +544,7 @@ const Vente = {
           quantite: ligne.quantite,
           uniteVente: ligne.uniteVente,
           remisePourcent: ligne.remisePourcent ?? 0,
+          matiereId: ligne.matiereId ?? null,
         }));
       } catch (erreur) {
         annoncer(ligne.designation + ' : ' + erreur.message, 'erreur');
@@ -1110,8 +1111,10 @@ const Vente = {
     return creer('div', { classe: 'prix-achats' }, lignes);
   },
 
-  clePanier(reference, unite) {
-    return reference + '|' + (unite ?? 'piece');
+  clePanier(reference, unite, matiereId = null) {
+    // La matiere fait partie de la cle : une brochette de cabri et une de
+    // poulet sont deux lignes, sinon le cuisinier ne saurait pas quoi faire.
+    return reference + '|' + (unite ?? 'piece') + (matiereId ? '|m' + matiereId : '');
   },
 
   stockReserve(article) {
@@ -1146,7 +1149,7 @@ const Vente = {
     }
 
     if (article) {
-      this.ajouter(article, article.uniteScannee ?? 'piece');
+      await this.ajouter(article, article.uniteScannee ?? 'piece');
       await this.rechercher('');
       return;
     }
@@ -1165,7 +1168,7 @@ const Vente = {
 
     const nouvel = await Articles.editer(null, { codeBarres: code });
     if (nouvel) {
-      this.ajouter(nouvel);
+      await this.ajouter(nouvel);
       await this.rechercher('');
     }
   },
@@ -1282,7 +1285,7 @@ const Vente = {
     return this.ajouterConditionnement(article, choix);
   },
 
-  ajouterConditionnement(article, { cartons = 0, pieces = 0 }) {
+  async ajouterConditionnement(article, { cartons = 0, pieces = 0 }) {
     if (!this.caisseOuverte) {
       return annoncer('Caisse fermee : vente refusee.', 'erreur');
     }
@@ -1302,15 +1305,66 @@ const Vente = {
     if (sortie > this.restantStock(article)) {
       return annoncer('Stock insuffisant : il reste ' + formaterStock(this.restantStock(article), article) + '.', 'avertissement');
     }
-    if (nbCartons > 0) this.ajouter(article, 'carton', nbCartons, { silencieux: true });
-    if (nbPieces > 0) this.ajouter(article, 'piece', nbPieces, { silencieux: true });
+    // Les deux ajouts s'enchainent : sans attendre, la question « avec quelle
+    // viande ? » s'ouvrirait deux fois l'une par-dessus l'autre.
+    if (nbCartons > 0) await this.ajouter(article, 'carton', nbCartons, { silencieux: true });
+    if (nbPieces > 0) await this.ajouter(article, 'piece', nbPieces, { silencieux: true });
     annoncer(article.designation + ' : ' + nbCartons + ' carton(s) + ' + nbPieces + ' ' + motPieces() + ' ajoutes.');
     this.afficherPanier();
     this.afficherResultats();
     return true;
   },
 
-  ajouter(article, unite = 'piece', quantite = 1, options = {}) {
+  /**
+   * Demande avec quelle matiere le plat est prepare, quand sa fiche en
+   * propose plusieurs : une brochette au cabri, au poulet ou au poisson.
+   *
+   * Rend `{ annule: true }` si le serveur ferme la boite, `{ matiereId }`
+   * sinon. Un plat sans choix a faire ne declenche aucune question.
+   */
+  async demanderLaMatiere(article) {
+    let choix;
+    try {
+      choix = await appeler(window.caisse.cuisine.choixPourPlat({ articleId: article.id }));
+    } catch (_erreur) {
+      // Pas de cuisine configuree, ou droit manquant : la commande passe.
+      return { matiereId: null };
+    }
+    if (!choix?.obligatoire) return { matiereId: null };
+
+    const retenu = await ouvrirBoite((fermer) => creer('div', {}, [
+      creer('h3', { texte: article.designation + ' : avec quoi ?' }),
+      creer('p', {
+        classe: 'aide',
+        texte: choix.fixes.length > 0
+          ? 'Dans tous les cas : ' + choix.fixes.map((f) => f.matiere + ' ' + f.quantiteLibelle).join(', ') + '.'
+          : 'Choisissez la matiere qui entre dans ce plat.',
+      }),
+      creer('div', { classe: 'liste-choix' }, choix.options.map((o) =>
+        creer('button', {
+          classe: 'choix-ligne' + (o.epuisee ? ' epuise' : ''),
+          sur: { click: () => fermer({ matiereId: o.matiereId }) },
+        }, [
+          creer('strong', { texte: o.matiere }),
+          creer('span', {
+            texte: o.quantiteLibelle + ' par portion  -  '
+              + (o.epuisee
+                ? 'plus en reserve'
+                : 'reste ' + o.stockLibelle + ', de quoi faire ' + o.portionsPossibles),
+          }),
+        ]))),
+      creer('div', { classe: 'actions' }, [
+        creer('button', {
+          classe: 'bouton discret', texte: 'Annuler',
+          sur: { click: () => fermer({ annule: true }) },
+        }),
+      ]),
+    ]));
+
+    return retenu ?? { annule: true };
+  },
+
+  async ajouter(article, unite = 'piece', quantite = 1, options = {}) {
     if (!this.caisseOuverte) {
       return annoncer('Caisse fermee : vente refusee.', 'erreur');
     }
@@ -1331,13 +1385,20 @@ const Vente = {
       );
     }
 
-    // Table ouverte : la commande part en base tout de suite.
+    // Quelle viande ? La question se pose avant tout le reste : elle decide
+    // de la ligne, du bon de cuisine et de la matiere qui va sortir.
+    const choisi = await this.demanderLaMatiere(article);
+    if (choisi.annule) return;
+    const matiereId = choisi.matiereId ?? null;
+
+    // Table ouverte : la commande part en base tout de suite, et la matiere
+    // sort de la reserve dans le meme geste.
     if (this.noteActive) {
-      this.ajouterSurNote(article, uniteVente, qte, options);
+      await this.ajouterSurNote(article, uniteVente, qte, { ...options, matiereId });
       return;
     }
 
-    const cle = this.clePanier(article.reference, uniteVente);
+    const cle = this.clePanier(article.reference, uniteVente, matiereId);
     const ligne = this.panier.find((l) => l.cle === cle);
     if (ligne) {
       ligne.quantite += qte;
@@ -1347,6 +1408,8 @@ const Vente = {
         cle,
         reference: article.reference,
         designation: article.designation,
+        // La viande retenue voyage avec la ligne jusqu'a l'encaissement.
+        matiereId,
         prixUnitaire: prixUnite(article, uniteVente),
         tauxTva: article.tauxTva,
         quantite: qte,
@@ -1374,6 +1437,7 @@ const Vente = {
         reference: article.reference,
         quantite,
         uniteVente,
+        matiereId: options.matiereId ?? null,
       }));
       this.chargerPanierDepuisNote();
       await this.chargerNotes();
@@ -1596,6 +1660,7 @@ const Vente = {
             quantite: l.quantite,
             uniteVente: l.uniteVente,
             remisePourcent: l.remisePourcent,
+            matiereId: l.matiereId ?? null,
           })),
         }));
 

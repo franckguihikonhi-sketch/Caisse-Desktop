@@ -63,7 +63,8 @@ function construireAddition({ boutique, note }) {
   pousser(separateur());
 
   for (const l of note.lignes) {
-    pousser(String(l.designation).slice(0, LARGEUR));
+    // « Brochette (Cabri) » : le client doit retrouver ce qu'il a commande.
+    pousser(String(nomServi(l)).slice(0, LARGEUR));
     const unite = l.uniteVente && l.uniteVente !== 'piece'
       ? ' ' + libelleUnite(l.uniteVente, l.quantite)
       : '';
@@ -80,6 +81,16 @@ function construireAddition({ boutique, note }) {
   pousser(centrer('Ne fait pas office de recu'));
 
   return lignes;
+}
+
+/**
+ * Le nom tel qu'il doit etre lu : avec la matiere retenue quand le plat en
+ * proposait plusieurs.
+ */
+function nomServi(ligne) {
+  if (ligne?.designationServie) return ligne.designationServie;
+  if (ligne?.matiere) return ligne.designation + ' (' + ligne.matiere + ')';
+  return ligne?.designation ?? '';
 }
 
 /**
@@ -113,7 +124,10 @@ function construireBons({ note, lignes, famillesBar } = {}) {
       const unite = l.uniteVente && l.uniteVente !== 'piece'
         ? ' ' + libelleUnite(l.uniteVente, l.quantite)
         : '';
-      texte.push(justifier(String(l.designation).slice(0, LARGEUR - 6), l.quantite + unite));
+      // Le cuisinier a besoin de la viande, pas seulement du nom du plat :
+      // « Brochette » tout court ne lui dit pas s'il prend le cabri ou le
+      // poulet.
+      texte.push(justifier(String(nomServi(l)).slice(0, LARGEUR - 6), l.quantite + unite));
     }
     texte.push(separateur());
     texte.push(centrer('A preparer'));
@@ -125,6 +139,7 @@ function construireBons({ note, lignes, famillesBar } = {}) {
 module.exports = {
   construireAddition,
   construireBons,
+  nomServi,
   destinationLigne,
   listeFamilles,
   FAMILLES_BAR_PAR_DEFAUT,

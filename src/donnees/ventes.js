@@ -66,6 +66,9 @@ function enregistrer(base, {
   paiement,
   utilisateurId,
   clientId = null,
+  // Faux quand la matiere de cuisine est deja sortie a la commande, au
+  // restaurant. Vrai pour une vente directe au comptoir.
+  consommerCuisine = true,
 }) {
   if (!Array.isArray(lignes) || lignes.length === 0) {
     throw new RangeError('Le panier est vide.');
@@ -179,8 +182,8 @@ function enregistrer(base, {
     const poserLigne = base.prepare(
       'INSERT INTO lignes_vente (vente_id, article_id, reference, designation, prix_unitaire, ' +
         'quantite, taux_tva, remise_pourcent, total_ttc, unite_vente, facteur_stock, ' +
-        'prix_achat_unitaire, marge_totale) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'prix_achat_unitaire, marge_totale, matiere_id) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     panier.lignes.forEach((l, i) => {
@@ -188,7 +191,8 @@ function enregistrer(base, {
       const margeTotale = l.totalTtc - (source.prixAchatUnitaire * l.quantite);
       poserLigne.run(vente.lastInsertRowid, source.articleId, l.reference, l.designation,
         l.prixUnitaire, l.quantite, l.tauxTva, l.remisePourcent, l.totalTtc,
-        source.uniteVente, source.facteurStock, source.prixAchatUnitaire, margeTotale);
+        source.uniteVente, source.facteurStock, source.prixAchatUnitaire, margeTotale,
+        lignes[i]?.matiereId ?? null);
       stocks.mouvement(base, {
         articleId: source.articleId,
         type: 'sortie',
@@ -204,15 +208,21 @@ function enregistrer(base, {
     // vendu retire ici ce que sa fiche consomme - un poisson, 0,2 kg
     // d'attieke. Appel paresseux : cuisine.js lit les parametres, et un
     // require en tete de fichier ferait une boucle d'imports.
-    require('./cuisine').consommerPourVente(base, {
-      lignes: panier.lignes.map((l, i) => ({
-        articleId: lignesVerifiees[i].articleId,
-        quantite: l.quantite,
-      })),
-      venteId: vente.lastInsertRowid,
-      numero,
-      utilisateurId,
-    });
+    // Au restaurant, la matiere est deja sortie quand le serveur a pose le
+    // plat sur l'addition : `consommerCuisine` est alors faux et on ne
+    // repasse pas, sinon le poisson serait compte deux fois.
+    if (consommerCuisine) {
+      require('./cuisine').consommerPourVente(base, {
+        lignes: panier.lignes.map((l, i) => ({
+          articleId: lignesVerifiees[i].articleId,
+          quantite: l.quantite,
+          matiereId: lignes[i]?.matiereId ?? null,
+        })),
+        venteId: vente.lastInsertRowid,
+        numero,
+        utilisateurId,
+      });
+    }
 
     if (paiement.mode === 'credit') {
       clients.creerCreanceVente(base, {

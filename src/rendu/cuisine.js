@@ -242,10 +242,21 @@ const Cuisine = {
   lignePlat(plat) {
     const composition = plat.sansFiche
       ? creer('span', { classe: 'etiquette-etat etat-epuise', texte: 'Pas de fiche' })
-      : creer('span', {
-        classe: 'composition-plat',
-        texte: plat.fiche.map((l) => l.matiere + ' ' + l.quantiteLibelle).join(' + '),
-      });
+      : creer('span', { classe: 'composition-plat' }, [
+        creer('span', {
+          texte: plat.fiche.filter((l) => !l.choix)
+            .map((l) => l.matiere + ' ' + l.quantiteLibelle).join(' + '),
+        }),
+        // « au choix : Cabri / Poulet / Poisson » : d'un coup d'oeil on voit
+        // quels plats poseront une question au serveur.
+        plat.fiche.some((l) => l.choix)
+          ? creer('small', {
+            classe: 'sous-ligne',
+            texte: 'au choix : ' + plat.fiche.filter((l) => l.choix)
+              .map((l) => l.matiere + ' ' + l.quantiteLibelle).join(' / '),
+          })
+          : creer('span'),
+      ]);
 
     // « Encore possible » se lit d'un coup d'oeil : c'est le chiffre que le
     // patron veut avant de dire au serveur d'arreter de proposer le cabri.
@@ -575,7 +586,9 @@ const Cuisine = {
     }
 
     const erreur = creer('p', { classe: 'message erreur' });
-    const lignes = plat.fiche.map((l) => ({ matiereId: l.matiereId, quantite: l.quantite }));
+    const lignes = plat.fiche.map((l) => ({
+      matiereId: l.matiereId, quantite: l.quantite, choix: Boolean(l.choix),
+    }));
     const zone = creer('div', { classe: 'lignes-fiche' });
     const total = creer('p', { classe: 'aide' });
 
@@ -614,9 +627,23 @@ const Cuisine = {
           majTotal();
         });
 
+        // « Au choix » : la matiere devient une possibilite parmi d'autres,
+        // et la caisse posera la question au moment de la commande.
+        const auChoix = creer('input', {
+          attributs: { type: 'checkbox', ...(ligne.choix ? { checked: 'checked' } : {}) },
+        });
+        auChoix.addEventListener('change', () => {
+          ligne.choix = auChoix.checked;
+          redessiner();
+        });
+
         zone.append(creer('div', { classe: 'ligne-fiche' }, [
           choix,
           quantite,
+          creer('label', { classe: 'case-choix', attributs: { title: 'Proposer cette matiere au choix a la commande' } }, [
+            auChoix,
+            creer('span', { texte: 'au choix' }),
+          ]),
           creer('button', {
             classe: 'bouton petit discret', texte: 'Retirer',
             attributs: { type: 'button' },
@@ -633,8 +660,12 @@ const Cuisine = {
     };
 
     const majTotal = () => {
-      let cout = 0;
-      for (const l of lignes) cout += (l.quantite || 0) * (matiereDe(l.matiereId)?.prixUnitaire ?? 0);
+      const coutDe = (l) => (l.quantite || 0) * (matiereDe(l.matiereId)?.prixUnitaire ?? 0);
+      // Une brochette est au cabri OU au poulet, jamais aux deux : les
+      // matieres au choix ne s'additionnent pas, on retient la plus chere.
+      let cout = lignes.filter((l) => !l.choix).reduce((t, l) => t + coutDe(l), 0);
+      const options = lignes.filter((l) => l.choix);
+      if (options.length > 0) cout += Math.max(...options.map(coutDe));
       cout = Math.round(cout);
       const gain = plat.prixVente - cout;
       total.textContent = cout > 0
@@ -651,8 +682,10 @@ const Cuisine = {
       creer('h3', { texte: 'Fiche : ' + plat.designation }),
       creer('p', {
         classe: 'aide',
-        texte: 'Ce qu UNE portion consomme. A chaque vente de ce plat, ces quantites '
-          + 'sortent du magasin de cuisine toutes seules.',
+        texte: 'Ce qu UNE portion consomme. Cochez « au choix » pour les matieres '
+          + 'interchangeables : la caisse demandera alors au serveur, a la commande, '
+          + 'si la brochette est au cabri, au poulet ou au poisson. Les autres partent '
+          + 'a chaque fois.',
       }),
       erreur,
       zone,
@@ -678,7 +711,9 @@ const Cuisine = {
               try {
                 fermer(await appeler(window.caisse.cuisine.enregistrerFiche({
                   articleId: plat.id,
-                  lignes: lignes.map((l) => ({ matiereId: l.matiereId, quantite: l.quantite })),
+                  lignes: lignes.map((l) => ({
+                    matiereId: l.matiereId, quantite: l.quantite, choix: Boolean(l.choix),
+                  })),
                 })) ?? []);
               } catch (probleme) {
                 afficherMessage(erreur, probleme.message);

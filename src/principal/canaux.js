@@ -214,6 +214,10 @@ function enregistrerCanaux(bd, session) {
     (_a, r) => ({ action: 'comptage', entite: 'matiere', entiteId: r.matiere.id, resume: 'Comptage : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
 
   repondre('cuisine:fiche', (demande) => cuisine.lireFiche(bd, demande?.articleId), droit(P.STOCK_LIRE));
+  // Ce que la caisse propose quand on commande un plat : cabri, poulet ou
+  // poisson. C'est un acte de vente, pas de gestion : droit de vendre.
+  repondre('cuisine:choixPourPlat', (demande) => cuisine.choixPourPlat(bd, demande?.articleId),
+    droit(P.VENTE_ENCAISSER));
   repondre('cuisine:enregistrerFiche', (demande) => cuisine.enregistrerFiche(bd, demande ?? {}),
     droit(P.ARTICLES_GERER,
       (a, r) => ({ action: 'fiche', entite: 'plat', entiteId: a.articleId, resume: 'Fiche du plat : ' + r.length + ' matiere(s)', details: r })));

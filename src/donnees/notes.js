@@ -112,14 +112,21 @@ function ligneEnLigne(l) {
     envoyeeLe: l.envoyee_le ?? null,
     quantiteEnvoyee: l.quantite_envoyee ?? 0,
     categorie: l.categorie ?? null,
+    // La matiere retenue a la commande : brochette au cabri ou au poulet.
+    matiereId: l.matiere_id ?? null,
+    matiere: l.matiere_nom ?? null,
+    // Ce que le serveur et le cuisinier doivent lire sur la ligne.
+    designationServie: l.matiere_nom ? l.designation + ' (' + l.matiere_nom + ')' : l.designation,
   };
 }
 
 function lignesDe(base, noteId) {
   return base
     .prepare(
-      'SELECT lignes_note.*, articles.categorie AS categorie FROM lignes_note ' +
+      'SELECT lignes_note.*, articles.categorie AS categorie, ' +
+        'matieres_cuisine.nom AS matiere_nom FROM lignes_note ' +
         'LEFT JOIN articles ON articles.id = lignes_note.article_id ' +
+        'LEFT JOIN matieres_cuisine ON matieres_cuisine.id = lignes_note.matiere_id ' +
         'WHERE note_id = ? ORDER BY lignes_note.id'
     )
     .all(noteId)
@@ -242,7 +249,21 @@ function lister(base, { statut = 'ouverte' } = {}) {
  * Le stock n'est pas decompte ici : il le sera a l'encaissement, comme pour
  * une vente directe.
  */
-function ajouterLigne(base, id, { reference, quantite = 1, uniteVente = 'piece', remisePourcent = 0, utilisateurId = null } = {}) {
+/**
+ * Pose un plat ou une boisson sur l'addition.
+ *
+ * `matiereId` est la matiere retenue quand le plat en propose plusieurs :
+ * une brochette au cabri, au poulet ou au poisson. Elle est obligatoire
+ * dans ce cas - on refuse plutot que de retirer la mauvaise viande.
+ *
+ * La matiere sort de la reserve DES MAINTENANT, pas a l'encaissement : le
+ * cuisinier prend le poisson quand la commande arrive, et le patron veut
+ * voir sa reserve baisser au fur et a mesure du service.
+ */
+function ajouterLigne(base, id, {
+  reference, quantite = 1, uniteVente = 'piece', remisePourcent = 0,
+  matiereId = null, utilisateurId = null,
+} = {}) {
   return base.transaction(() => {
     exigerNoteOuverte(base, id);
     const article = articles.lireParReference(base, reference);
@@ -257,13 +278,27 @@ function ajouterLigne(base, id, { reference, quantite = 1, uniteVente = 'piece',
     const remise = Number(remisePourcent) || 0;
     if (remise < 0 || remise > 100) throw new RangeError('Remise hors de 0 a 100 %.');
 
-    // Deux tournees du meme article se regroupent sur une seule ligne.
+    // Le plat consomme sa matiere tout de suite. L'appel est paresseux :
+    // cuisine.js lit les parametres, et un require en tete ferait une boucle.
+    const cuisine = require('./cuisine');
+    const retenue = cuisine.lireFiche(base, article.id).length > 0 ? matiereId : null;
+    cuisine.consommerCommande(base, {
+      articleId: article.id,
+      quantite,
+      matiereId: retenue,
+      motif: 'Commande ' + (lire(base, id).libelle ?? ''),
+      utilisateurId,
+    });
+
+    // Deux tournees du meme article se regroupent sur une seule ligne - mais
+    // pas si la viande differe : une brochette de cabri et une de poulet
+    // doivent rester distinctes sur le bon du cuisinier.
     const existante = base
       .prepare(
         'SELECT * FROM lignes_note WHERE note_id = ? AND article_id IS ? AND unite_vente = ? ' +
-          'AND prix_unitaire = ? AND remise_pourcent = ? LIMIT 1'
+          'AND prix_unitaire = ? AND remise_pourcent = ? AND matiere_id IS ? LIMIT 1'
       )
-      .get(id, article.id, unite, prix, remise);
+      .get(id, article.id, unite, prix, remise, retenue);
 
     if (existante) {
       base.prepare('UPDATE lignes_note SET quantite = ? WHERE id = ?')
@@ -272,23 +307,44 @@ function ajouterLigne(base, id, { reference, quantite = 1, uniteVente = 'piece',
       base
         .prepare(
           'INSERT INTO lignes_note (note_id, article_id, reference, designation, prix_unitaire, ' +
-            'quantite, unite_vente, facteur_stock, taux_tva, remise_pourcent, ajoutee_le, ajoutee_par_id) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'quantite, unite_vente, facteur_stock, taux_tva, remise_pourcent, ajoutee_le, ' +
+            'ajoutee_par_id, matiere_id) ' +
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .run(id, article.id, article.reference, article.designation, prix, quantite, unite,
-          facteur, article.tauxTva, remise, horodater(), utilisateurId);
+          facteur, article.tauxTva, remise, horodater(), utilisateurId, retenue);
     }
     return lire(base, id);
   })();
 }
 
-/** Corrige une quantite. Zero retire la ligne. */
+/**
+ * Corrige une quantite. Zero retire la ligne.
+ *
+ * La reserve suit l'ecart : deux brochettes de plus en sortent deux de plus,
+ * une commande retiree rend la viande au compteur. Le client s'est ravise
+ * avant la preparation, le cuisinier n'a rien pris.
+ */
 function changerQuantite(base, id, ligneId, quantite) {
   return base.transaction(() => {
     exigerNoteOuverte(base, id);
     const ligne = base.prepare('SELECT * FROM lignes_note WHERE id = ? AND note_id = ?').get(ligneId, id);
     if (!ligne) throw new RangeError('Ligne introuvable sur cette note.');
     if (!Number.isInteger(quantite) || quantite < 0) throw new RangeError('Quantite invalide.');
+
+    const cuisine = require('./cuisine');
+    const ecart = quantite - ligne.quantite;
+    if (ecart !== 0 && ligne.article_id) {
+      const commande = {
+        articleId: ligne.article_id,
+        quantite: Math.abs(ecart),
+        matiereId: ligne.matiere_id ?? null,
+        motif: ecart > 0 ? 'Commande en plus' : 'Commande retiree',
+      };
+      if (ecart > 0) cuisine.consommerCommande(base, commande);
+      else cuisine.rendreCommande(base, commande);
+    }
+
     if (quantite === 0) base.prepare('DELETE FROM lignes_note WHERE id = ?').run(ligneId);
     else base.prepare('UPDATE lignes_note SET quantite = ? WHERE id = ?').run(quantite, ligneId);
     return lire(base, id);
@@ -400,17 +456,27 @@ function encaisser(base, id, {
     const note = exigerNoteOuverte(base, id);
     if (note.lignes.length === 0) throw new RangeError('La note ' + note.libelle + ' est vide.');
 
+    // La matiere est sortie de la reserve des la commande. Une addition
+    // ouverte AVANT la mise a jour n'a rien decompte : pour celle-la
+    // seulement, l'encaissement s'en charge encore, sinon la reserve
+    // resterait haute sur les tables en cours ce soir-la.
+    const dejaDecomptee = base
+      .prepare('SELECT cuisine_decomptee FROM notes_table WHERE id = ?')
+      .get(id)?.cuisine_decomptee !== 0;
+
     const vente = ventes.enregistrer(base, {
       lignes: note.lignes.map((l) => ({
         reference: l.reference,
         quantite: l.quantite,
         uniteVente: l.uniteVente,
         remisePourcent: l.remisePourcent,
+        matiereId: l.matiereId ?? null,
       })),
       remiseGlobalePourcent,
       paiement,
       clientId,
       utilisateurId,
+      consommerCuisine: !dejaDecomptee,
     });
 
     // Encaisser rend la table, et c'est le seul comportement : une table dont
@@ -432,6 +498,21 @@ function annuler(base, id, motif, utilisateurId = null) {
   return base.transaction(() => {
     const note = exigerNoteOuverte(base, id);
     const raison = exigerMotif(motif, 'L abandon de la note ' + note.libelle);
+
+    // L'addition est abandonnee : la viande mise de cote revient au
+    // compteur, puisque personne ne l'a preparee.
+    const cuisine = require('./cuisine');
+    for (const ligne of note.lignes) {
+      if (!ligne.articleId) continue;
+      cuisine.rendreCommande(base, {
+        articleId: ligne.articleId,
+        quantite: ligne.quantite,
+        matiereId: ligne.matiereId ?? null,
+        motif: 'Note abandonnee : ' + note.libelle,
+        utilisateurId,
+      });
+    }
+
     base
       .prepare(
         "UPDATE notes_table SET statut = 'annulee', fermee_le = ?, fermee_par_id = ?, " +

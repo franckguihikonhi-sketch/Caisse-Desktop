@@ -895,6 +895,31 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    version: 27,
+    intitule: 'Choix de la matiere a la commande, et decompte des la saisie',
+    appliquer(base) {
+      // Une brochette peut etre au cabri, au poulet ou au poisson. La fiche
+      // porte donc deux sortes de lignes : celles qui entrent toujours dans
+      // le plat, et celles qui sont proposees au choix a la commande.
+      base.exec('ALTER TABLE fiches_plat ADD COLUMN choix INTEGER NOT NULL DEFAULT 0');
+
+      // La matiere retenue est inscrite sur la commande : le bon de cuisine
+      // doit dire « Brochette (Cabri) », et l'annulation doit savoir quoi
+      // rendre a la reserve.
+      base.exec('ALTER TABLE lignes_note ADD COLUMN matiere_id INTEGER');
+      base.exec('ALTER TABLE lignes_vente ADD COLUMN matiere_id INTEGER');
+
+      // Les commandes deja ouvertes n'ont rien consomme sous l'ancienne
+      // regle - la matiere sortait a l'encaissement. On les marque pour que
+      // leur encaissement continue de decompter, sans quoi la reserve
+      // resterait haute sur les tables en cours ce soir-la.
+      base.exec('ALTER TABLE notes_table ADD COLUMN cuisine_decomptee INTEGER NOT NULL DEFAULT 1');
+      base.prepare(
+        "UPDATE notes_table SET cuisine_decomptee = 0 WHERE statut = 'ouverte'"
+      ).run();
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -908,6 +933,10 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'table_libelle', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'liberee_le', definition: 'TEXT' },
+  { table: 'fiches_plat', colonne: 'choix', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'lignes_note', colonne: 'matiere_id', definition: 'INTEGER' },
+  { table: 'lignes_vente', colonne: 'matiere_id', definition: 'INTEGER' },
+  { table: 'notes_table', colonne: 'cuisine_decomptee', definition: 'INTEGER NOT NULL DEFAULT 1' },
 ]);
 
 function tableExiste(base, table) {

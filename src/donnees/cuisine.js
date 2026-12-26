@@ -329,20 +329,24 @@ function annulerMouvement(base, { mouvementId, motif = '', utilisateurId = null 
 function lireFiche(base, articleId) {
   return base
     .prepare(
-      'SELECT f.matiere_id, f.quantite, c.nom, c.unite, c.prix_unitaire, c.stock ' +
+      'SELECT f.matiere_id, f.quantite, f.choix, c.nom, c.unite, c.prix_unitaire, c.stock ' +
         'FROM fiches_plat f JOIN matieres_cuisine c ON c.id = f.matiere_id ' +
-        'WHERE f.article_id = ? ORDER BY c.nom COLLATE NOCASE'
+        'WHERE f.article_id = ? ORDER BY f.choix, c.nom COLLATE NOCASE'
     )
     .all(articleId)
     .map((l) => ({
       matiereId: l.matiere_id,
       matiere: l.nom,
       unite: l.unite,
+      // Une ligne « au choix » est une possibilite parmi d'autres : le
+      // serveur tranche a la commande.
+      choix: l.choix === 1,
       quantite: nombre(l.quantite),
       quantiteLibelle: metier.decrireQuantite(l.quantite, l.unite),
       prixUnitaire: Math.round(nombre(l.prix_unitaire)),
       cout: Math.round(nombre(l.quantite) * nombre(l.prix_unitaire)),
       stock: nombre(l.stock),
+      stockLibelle: metier.decrireQuantite(l.stock, l.unite),
     }));
 }
 
@@ -373,8 +377,10 @@ function enregistrerFiche(base, { articleId, lignes = [] } = {}) {
 
   return base.transaction(() => {
     base.prepare('DELETE FROM fiches_plat WHERE article_id = ?').run(article.id);
-    const poser = base.prepare('INSERT INTO fiches_plat (article_id, matiere_id, quantite) VALUES (?, ?, ?)');
-    for (const l of verifiees) poser.run(article.id, l.matiereId, l.quantite);
+    const poser = base.prepare(
+      'INSERT INTO fiches_plat (article_id, matiere_id, quantite, choix) VALUES (?, ?, ?, ?)'
+    );
+    for (const l of verifiees) poser.run(article.id, l.matiereId, l.quantite, l.choix ? 1 : 0);
     const fiche = lireFiche(base, article.id);
     // Le cout de la fiche devient le prix d'achat du plat : c'est lui qui
     // fera la marge sur le ticket et au tableau de bord.
@@ -410,8 +416,10 @@ function rafraichirCoutsPlats(base, matiereId = null) {
 /** Toutes les fiches, rangees par plat : { articleId -> [lignes] }. */
 function toutesLesFiches(base) {
   const fiches = {};
-  for (const l of base.prepare('SELECT article_id, matiere_id, quantite FROM fiches_plat').all()) {
-    (fiches[l.article_id] ??= []).push({ matiereId: l.matiere_id, quantite: nombre(l.quantite) });
+  for (const l of base.prepare('SELECT article_id, matiere_id, quantite, choix FROM fiches_plat').all()) {
+    (fiches[l.article_id] ??= []).push({
+      matiereId: l.matiere_id, quantite: nombre(l.quantite), choix: l.choix === 1,
+    });
   }
   return fiches;
 }
@@ -443,8 +451,11 @@ function listerPlats(base) {
         coutMatiere: cout,
         marge: metier.margePlat(a.prix_unitaire, cout),
         sansFiche: fiche.length === 0,
+        // `choix` doit suivre : sans lui, les trois viandes d'une brochette
+        // seraient traitees comme trois matieres obligatoires, et le plat
+        // paraitrait limite par la plus rare au lieu de la somme des trois.
         portionsPossibles: metier.portionsPossibles(
-          fiche.map((l) => ({ matiereId: l.matiereId, quantite: l.quantite })),
+          fiche.map((l) => ({ matiereId: l.matiereId, quantite: l.quantite, choix: l.choix })),
           stocks
         ),
       };
@@ -456,48 +467,145 @@ function listerPlats(base) {
 }
 
 /* ---------------------------------------------------------------------------
+   La commande : proposer la matiere, puis la retirer de la reserve
+   --------------------------------------------------------------------------- */
+
+/**
+ * Ce que la caisse doit proposer au moment ou l'on commande ce plat.
+ *
+ * Une brochette peut etre au cabri, au poulet ou au poisson : on rend la
+ * liste, avec ce qui reste de chaque viande, pour que le serveur choisisse
+ * en connaissance de cause. Sans ligne au choix sur la fiche, il n'y a rien
+ * a demander et la commande passe directement.
+ */
+function choixPourPlat(base, articleId) {
+  const article = base.prepare('SELECT id, designation FROM articles WHERE id = ?').get(articleId);
+  if (!article) throw new RangeError('Plat introuvable.');
+  const fiche = lireFiche(base, article.id);
+  const options = metier.partieAuChoix(fiche);
+
+  return {
+    articleId: article.id,
+    designation: article.designation,
+    // Vrai quand la caisse doit s'arreter pour demander.
+    obligatoire: options.length > 0,
+    options: options.map((l) => ({
+      matiereId: l.matiereId,
+      matiere: l.matiere,
+      quantite: l.quantite,
+      quantiteLibelle: l.quantiteLibelle,
+      stock: l.stock,
+      stockLibelle: l.stockLibelle,
+      // On n'interdit pas de servir une viande epuisee - la cuisine se
+      // depanne - mais le serveur doit le voir avant de promettre le plat.
+      epuisee: l.stock < l.quantite,
+      portionsPossibles: l.quantite > 0 ? Math.floor(Math.max(0, l.stock) / l.quantite) : 0,
+    })),
+    // Ce qui part de toute facon, quel que soit le choix.
+    fixes: metier.partieFixe(fiche).map((l) => ({
+      matiere: l.matiere, quantiteLibelle: l.quantiteLibelle,
+    })),
+  };
+}
+
+/** Le nom de la matiere retenue, pour l'ecrire sur la commande et le bon. */
+function nomDeLaMatiere(base, matiereId) {
+  if (!matiereId) return null;
+  return base.prepare('SELECT nom FROM matieres_cuisine WHERE id = ?').get(matiereId)?.nom ?? null;
+}
+
+/**
+ * Retire de la reserve ce qu'une commande consomme.
+ *
+ * Appelee des que le serveur pose le plat sur l'addition : c'est a ce
+ * moment-la que le cuisinier prend la viande, pas a l'encaissement. Le
+ * stock peut passer sous zero, comme partout ailleurs en cuisine : on ne
+ * bloque jamais une commande.
+ */
+function consommerCommande(base, { articleId, quantite, matiereId = null, motif = '', utilisateurId = null } = {}) {
+  const fiche = lireFiche(base, articleId);
+  if (fiche.length === 0) return [];
+  const besoins = metier.consommationDUneCommande(fiche, quantite, matiereId);
+  return besoins.map((b) => mouvement(base, {
+    matiereId: b.matiereId,
+    type: 'sortie',
+    quantite: b.quantite,
+    motif: motif || 'Commande',
+    utilisateurId,
+  }));
+}
+
+/**
+ * Remet en reserve ce qu'une commande annulee avait pris.
+ * Le client s'est ravise avant que le plat ne soit prepare : la viande est
+ * toujours la, elle doit revenir au compteur.
+ */
+function rendreCommande(base, { articleId, quantite, matiereId = null, motif = '', utilisateurId = null } = {}) {
+  const fiche = lireFiche(base, articleId);
+  if (fiche.length === 0) return [];
+  const besoins = metier.consommationDUneCommande(fiche, quantite, matiereId);
+  return besoins.map((b) => mouvement(base, {
+    matiereId: b.matiereId,
+    type: 'entree',
+    quantite: b.quantite,
+    motif: motif || 'Commande annulee',
+    utilisateurId,
+  }));
+}
+
+/* ---------------------------------------------------------------------------
    Consommation automatique a la vente
    --------------------------------------------------------------------------- */
 
 /**
  * Retire du magasin ce que la vente vient de consommer.
  *
- * Appelee depuis l'enregistrement d'une vente, DANS la meme transaction :
- * si la vente echoue, la matiere ne bouge pas. Ne leve jamais pour une
- * matiere insuffisante - le patron a demande que rien ne bloque la caisse.
+ * Sert a la vente directe au comptoir. Au restaurant, la matiere est deja
+ * sortie a la commande : l'encaissement d'une addition ne repasse donc pas
+ * par ici, sinon le poisson serait compte deux fois.
+ *
+ * Appelee DANS la transaction de la vente : si la vente echoue, la matiere
+ * ne bouge pas. Ne leve jamais pour une matiere insuffisante.
  */
 function consommerPourVente(base, { lignes = [], venteId = null, numero = '', utilisateurId = null } = {}) {
-  const fiches = toutesLesFiches(base);
-  const besoins = metier.consommationDUneVente(lignes, fiches);
-  const sorties = [];
-  for (const besoin of besoins) {
-    sorties.push(mouvement(base, {
-      matiereId: besoin.matiereId,
-      type: 'sortie',
-      quantite: besoin.quantite,
-      motif: 'Vente ' + numero,
-      venteId,
-      utilisateurId,
-    }));
+  const parMatiere = new Map();
+  for (const ligne of lignes) {
+    const fiche = lireFiche(base, ligne.articleId);
+    if (fiche.length === 0) continue;
+    for (const b of metier.consommationDUneCommande(fiche, ligne.quantite, ligne.matiereId ?? null)) {
+      parMatiere.set(b.matiereId, (parMatiere.get(b.matiereId) ?? 0) + b.quantite);
+    }
   }
-  return sorties;
+  // Un plat commande deux fois sur le meme ticket ne fait qu'une sortie :
+  // l'historique reste lisible.
+  return [...parMatiere.entries()].map(([matiereId, quantite]) => mouvement(base, {
+    matiereId,
+    type: 'sortie',
+    quantite: Math.round(quantite * 1000) / 1000,
+    motif: 'Vente ' + numero,
+    venteId,
+    utilisateurId,
+  }));
 }
 
-/** Remet la matiere quand une vente est annulee ou remboursee. */
+/** Remet la matiere quand une vente directe est annulee ou remboursee. */
 function rendrePourVente(base, { lignes = [], venteId = null, numero = '', utilisateurId = null } = {}) {
-  const fiches = toutesLesFiches(base);
-  const retours = [];
-  for (const besoin of metier.consommationDUneVente(lignes, fiches)) {
-    retours.push(mouvement(base, {
-      matiereId: besoin.matiereId,
-      type: 'entree',
-      quantite: besoin.quantite,
-      motif: 'Annulation vente ' + numero,
-      venteId,
-      utilisateurId,
-    }));
+  const parMatiere = new Map();
+  for (const ligne of lignes) {
+    const fiche = lireFiche(base, ligne.articleId);
+    if (fiche.length === 0) continue;
+    for (const b of metier.consommationDUneCommande(fiche, ligne.quantite, ligne.matiereId ?? null)) {
+      parMatiere.set(b.matiereId, (parMatiere.get(b.matiereId) ?? 0) + b.quantite);
+    }
   }
-  return retours;
+  return [...parMatiere.entries()].map(([matiereId, quantite]) => mouvement(base, {
+    matiereId,
+    type: 'entree',
+    quantite: Math.round(quantite * 1000) / 1000,
+    motif: 'Annulation vente ' + numero,
+    venteId,
+    utilisateurId,
+  }));
 }
 
 /* ---------------------------------------------------------------------------
@@ -521,4 +629,5 @@ module.exports = {
   listerMouvements, annulerMouvement,
   lireFiche, enregistrerFiche, toutesLesFiches, listerPlats, rafraichirCoutsPlats,
   consommerPourVente, rendrePourVente, tableau,
+  choixPourPlat, nomDeLaMatiere, consommerCommande, rendreCommande,
 };

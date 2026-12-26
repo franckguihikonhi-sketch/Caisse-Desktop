@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('caisse', {
     perte: appeler('cuisine:perte'),
     corriger: appeler('cuisine:corriger'),
     fiche: appeler('cuisine:fiche'),
+    choixPourPlat: appeler('cuisine:choixPourPlat'),
     enregistrerFiche: appeler('cuisine:enregistrerFiche'),
     annuler: appeler('cuisine:annuler'),
   },

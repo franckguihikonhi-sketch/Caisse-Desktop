@@ -7441,10 +7441,29 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 
 .ligne-fiche {
   display: grid;
-  grid-template-columns: 1fr 110px auto;
+  grid-template-columns: 1fr 100px auto auto;
   gap: 8px;
   align-items: center;
 }
+
+/* « au choix » : la matiere devient une possibilite parmi d'autres, et la
+   caisse pose la question au serveur au moment de la commande. */
+.case-choix {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--texte-doux);
+  font-size: .82rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.case-choix input { width: auto; margin: 0; }
+
+/* Une viande epuisee reste proposable - la cuisine se depanne - mais le
+   serveur doit la voir avant de promettre le plat. */
+.choix-ligne.epuise { border-color: rgba(180, 35, 45, 0.5); opacity: .75; }
 
 .ligne-fiche select,
 .ligne-fiche input { width: 100%; margin: 0; }

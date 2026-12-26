@@ -132,26 +132,85 @@ function resume(matieres) {
  * Verifie une ligne de fiche avant de l'enregistrer.
  * Une quantite nulle n'a pas de sens : pour retirer une matiere d'un plat,
  * on retire la ligne, on ne met pas zero.
+ *
+ * `choix` distingue les deux sortes de lignes :
+ *  - false : la matiere entre TOUJOURS dans le plat (l'attieke du poisson) ;
+ *  - true  : la matiere est une possibilite parmi d'autres, et le serveur
+ *            tranche a la commande (brochette de cabri, de poulet, de
+ *            poisson). Une seule des lignes au choix est consommee.
  */
-function verifierLigneFiche({ matiereId, quantite, unite: codeUnite } = {}) {
+function verifierLigneFiche({ matiereId, quantite, unite: codeUnite, choix = false } = {}) {
   const id = Number(matiereId);
   if (!Number.isInteger(id) || id <= 0) throw new RangeError('Choisissez la matiere utilisee.');
   const q = arrondirQuantite(quantite, codeUnite);
   if (!(q > 0)) {
     throw new RangeError('Dites quelle quantite ce plat consomme, en plus de zero.');
   }
-  return { matiereId: id, quantite: q };
+  return { matiereId: id, quantite: q, choix: Boolean(choix) };
+}
+
+/** Les lignes toujours consommees d'une fiche. */
+function partieFixe(fiche) {
+  return (Array.isArray(fiche) ? fiche : []).filter((l) => !l.choix);
+}
+
+/** Les matieres proposees au choix pour ce plat. */
+function partieAuChoix(fiche) {
+  return (Array.isArray(fiche) ? fiche : []).filter((l) => l.choix);
+}
+
+/** Ce plat oblige-t-il a trancher avant d'etre commande ? */
+function demandeUnChoix(fiche) {
+  return partieAuChoix(fiche).length > 0;
+}
+
+/**
+ * Ce qu'une commande consomme reellement.
+ *
+ * `matiereChoisieId` est la matiere retenue par le serveur. Sans choix a
+ * faire, elle est ignoree ; avec un choix a faire, elle est obligatoire -
+ * on refuse plutot que de retirer la mauvaise viande de la reserve.
+ */
+function consommationDUneCommande(fiche, quantite, matiereChoisieId = null) {
+  const portions = nombre(quantite);
+  if (!(portions > 0)) return [];
+
+  const besoins = partieFixe(fiche).map((l) => ({
+    matiereId: l.matiereId,
+    quantite: nombre(l.quantite) * portions,
+  }));
+
+  const options = partieAuChoix(fiche);
+  if (options.length > 0) {
+    const retenue = options.find((l) => l.matiereId === Number(matiereChoisieId));
+    if (!retenue) throw new RangeError('Dites avec quelle matiere ce plat est prepare.');
+    besoins.push({ matiereId: retenue.matiereId, quantite: nombre(retenue.quantite) * portions });
+  }
+
+  return besoins
+    .filter((b) => b.quantite > 0)
+    .map((b) => ({ matiereId: b.matiereId, quantite: Math.round(b.quantite * 1000) / 1000 }));
+}
+
+/** Ce que coute une ligne de fiche. */
+function coutLigne(l) {
+  return nombre(l.quantite) * nombre(l.prixUnitaire ?? l.prix_unitaire);
 }
 
 /**
  * Ce que coute la matiere d'une portion, d'apres la fiche.
- * C'est ce chiffre qui donne enfin une vraie marge sur un plat.
+ *
+ * Les matieres au choix ne s'additionnent pas : une brochette est au cabri
+ * OU au poulet, jamais aux deux. On retient la plus chere, pour que la marge
+ * annoncee soit la plus prudente - mieux vaut une marge sous-estimee qu'un
+ * patron qui se croit gagnant.
  */
 function coutMatiere(lignes) {
+  const liste = Array.isArray(lignes) ? lignes : [];
   let total = 0;
-  for (const l of Array.isArray(lignes) ? lignes : []) {
-    total += nombre(l.quantite) * nombre(l.prixUnitaire ?? l.prix_unitaire);
-  }
+  for (const l of liste.filter((x) => !x.choix)) total += coutLigne(l);
+  const options = liste.filter((x) => x.choix);
+  if (options.length > 0) total += Math.max(...options.map(coutLigne));
   return Math.round(total);
 }
 
@@ -211,12 +270,20 @@ function consommationDUneVente(lignes, fiches) {
  * cours de soiree sans toujours passer par la caisse.
  */
 function portionsPossibles(fiche, stocksParMatiere) {
-  const lignes = Array.isArray(fiche) ? fiche.filter((l) => nombre(l.quantite) > 0) : [];
+  const lignes = (Array.isArray(fiche) ? fiche : []).filter((l) => nombre(l.quantite) > 0);
   if (lignes.length === 0) return null;
+  const dispoDe = (l) => nombre(stocksParMatiere?.[l.matiereId] ?? stocksParMatiere?.get?.(l.matiereId));
+  const combien = (l) => Math.floor(Math.max(0, dispoDe(l)) / nombre(l.quantite));
+
+  // Les matieres toujours presentes limitent chacune le service.
   let possible = Infinity;
-  for (const l of lignes) {
-    const dispo = nombre(stocksParMatiere?.[l.matiereId] ?? stocksParMatiere?.get?.(l.matiereId));
-    possible = Math.min(possible, Math.floor(Math.max(0, dispo) / nombre(l.quantite)));
+  for (const l of lignes.filter((x) => !x.choix)) possible = Math.min(possible, combien(l));
+
+  // Les matieres au choix, elles, s'ajoutent : s'il n'y a plus de cabri mais
+  // encore du poulet, la brochette se sert toujours.
+  const options = lignes.filter((x) => x.choix);
+  if (options.length > 0) {
+    possible = Math.min(possible, options.reduce((somme, l) => somme + combien(l), 0));
   }
   return Number.isFinite(possible) ? possible : null;
 }
@@ -233,6 +300,7 @@ module.exports = {
   UNITES, UNITE_PAR_DEFAUT, unite, uniteConnue,
   arrondirQuantite, decrireQuantite,
   etatMatiere, libelleEtat, resume,
-  verifierLigneFiche, coutMatiere, margePlat,
+  verifierLigneFiche, coutMatiere, coutLigne, margePlat,
+  partieFixe, partieAuChoix, demandeUnChoix, consommationDUneCommande,
   consommationDUneVente, portionsPossibles, nomValide,
 };
