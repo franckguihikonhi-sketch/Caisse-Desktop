@@ -1,0 +1,115 @@
+# Installateurs prepares pour une enseigne precise.
+#
+# Le commercant ouvre le logiciel et trouve deja son nom, son metier et ses
+# tables : rien a regler le jour de l'installation. Chaque enseigne a son
+# propre fichier dans config/ et sa propre page de telechargement, pour ne
+# jamais ecraser l'installateur generique.
+
+name: Build enseignes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/01a0c660-caisse-desktop]
+    # Pas de filtre de chemins : un installateur d'enseigne doit contenir les
+    # memes corrections que l'installateur generique. Un filtre l'avait laisse
+    # en arriere d'une version.
+
+jobs:
+  build-enseigne:
+    name: Installateur Resto Kelly
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Cache Electron
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-windows-${{ hashFiles('package-lock.json') }}
+          restore-keys: electron-windows-
+
+      - name: Installation
+        run: npm ci
+
+      - name: Installer le binaire Electron
+        run: npm run electron:install
+
+      - name: Tests
+        run: npm test
+
+      # C'est ce fichier, et lui seul, qui transforme l'installateur generique
+      # en installateur d'enseigne.
+      - name: Poser les reglages de l'enseigne
+        shell: pwsh
+        run: |
+          Copy-Item config/resto-kelly.json preconfiguration.json -Force
+          Get-Content preconfiguration.json
+
+      - name: Build installateur
+        run: npm run dist:windows
+
+      - name: Renommer pour l'enseigne
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release -Filter 'Ivoire-Gestion-Setup-*.exe' -File |
+            Select-Object -First 1
+          if (-not $exe) { Write-Error "Aucun installateur produit." ; exit 1 }
+          New-Item -ItemType Directory -Force -Path sortie | Out-Null
+          Copy-Item $exe.FullName 'sortie/Resto-Kelly-Installateur.exe' -Force
+          # Secours pour les reseaux qui refusent les .exe.
+          Compress-Archive -Path 'sortie/Resto-Kelly-Installateur.exe' `
+            -DestinationPath 'sortie/Resto-Kelly-Installateur.zip' -Force
+          Get-ChildItem sortie | ForEach-Object {
+            Write-Host ($_.Name + "  " + [math]::Round($_.Length / 1MB) + " Mo")
+          }
+
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Resto-Kelly
+          path: sortie/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publier la page de telechargement
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete resto-kelly --yes --cleanup-tag 2>$null
+          gh release create resto-kelly sortie/Resto-Kelly-Installateur.exe sortie/Resto-Kelly-Installateur.zip `
+            --title "Ivoire-Gestion - Resto Kelly" `
+            --notes "Installateur prepare pour Resto Kelly.
+
+          Telechargez Resto-Kelly-Installateur.exe puis lancez-le.
+          Identifiants de premiere connexion : CIV / CIV (changez le mot de passe).
+
+          A la premiere ouverture, le logiciel est deja regle :
+          - Nom du commerce : Resto Kelly
+          - Metier : restaurant / maquis, avec plan de salle
+          - Tables : Table 1 a Table 12
+          - Bons separes cuisine et bar
+
+          Ces valeurs ne servent qu'a la toute premiere ouverture : si vous
+          ouvrez une base qui existe deja, rien n'est modifie. Et tout reste
+          changeable dans Reglages.
+
+          Si votre reseau refuse le telechargement d'un .exe, prenez
+          Resto-Kelly-Installateur.zip et decompressez-le.
+
+          Construit depuis le commit ${{ github.sha }}." `
+            --latest=false

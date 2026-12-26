@@ -24,11 +24,12 @@ const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'caisse-verification-'));
 app.setPath('userData', dossier);
 
 const { ouvrir } = require('../src/donnees/base');
-const utilisateurs = require('../src/donnees/utilisateurs');
 const articles = require('../src/donnees/articles');
+const utilisateurs = require('../src/donnees/utilisateurs');
 const { enregistrerCanaux } = require('../src/principal/canaux');
 const impression = require('../src/principal/impression');
 
+const MOT_DE_PASSE_VERIFICATION = 'Verification2026';
 const problemes = [];
 const etapes = [];
 const session = { utilisateur: null };
@@ -50,9 +51,6 @@ async function capturer(fenetre, nom) {
 
 async function verifier() {
   const bd = ouvrir(path.join(dossier, 'caisse.db'));
-  utilisateurs.creer(bd, {
-    identifiant: 'demo', nom: 'Awa Kone', role: 'administrateur', motDePasse: 'demo1234',
-  });
   articles.creer(bd, { reference: 'sav-01', designation: 'Savon de Marseille', prixUnitaire: 325, stock: 120, seuilAlerte: 20 });
   articles.creer(bd, { reference: 'riz-05', designation: 'Riz parfume 5 kg', prixUnitaire: 4500, stock: 18, seuilAlerte: 20 });
   articles.creer(bd, { reference: 'pain', designation: 'Pain', prixUnitaire: 200, tauxTva: 0, stock: 60 });
@@ -60,6 +58,17 @@ async function verifier() {
     reference: 'nut-400', designation: 'Pate a tartiner 400 g', prixUnitaire: 3500,
     stock: 12, seuilAlerte: 4, codeBarres: '3017620422003',
   });
+  // Depuis le durcissement des comptes, le mot de passe livre doit etre change
+  // avant toute operation. La verification joue donc une caisse deja en service :
+  // on remplace CIV/CIV par un mot de passe conforme avant de se connecter.
+  const compteStandard = utilisateurs.authentifier(bd, 'CIV', 'CIV');
+  if (!compteStandard) throw new Error("L'acces standard CIV est introuvable.");
+  utilisateurs.changerMotDePasse(bd, compteStandard.id, MOT_DE_PASSE_VERIFICATION);
+  if (utilisateurs.doitChangerMotDePasse(bd, compteStandard.id)) {
+    throw new Error("Le changement de mot de passe n'a pas leve l'obligation.");
+  }
+  noter('mot de passe standard remplace', 'politique a ' + utilisateurs.LONGUEUR_MIN_MOT_DE_PASSE + ' caracteres');
+
   enregistrerCanaux(bd, session);
   noter('base ouverte et catalogue seme', '4 articles, dont un a code-barres');
 
@@ -106,8 +115,8 @@ async function verifier() {
   }
 
   await executer(`
-    document.querySelector('#formulaire-connexion [name=identifiant]').value = 'demo';
-    document.querySelector('#formulaire-connexion [name=motDePasse]').value = 'demo1234';
+    document.querySelector('#formulaire-connexion [name=identifiant]').value = 'CIV';
+    document.querySelector('#formulaire-connexion [name=motDePasse]').value = '${MOT_DE_PASSE_VERIFICATION}';
     document.querySelector('#formulaire-connexion').requestSubmit();
   `);
   await patienter(600);
@@ -117,6 +126,16 @@ async function verifier() {
   } else {
     noter('connexion aboutie', await executer('document.querySelector("#nom-utilisateur").textContent'));
   }
+
+  await executer(`
+    (async () => {
+      const ouverture = await window.caisse.caisseJournee.ouvrir({ fondOuverture: 0 });
+      if (!ouverture.ok) throw new Error(ouverture.erreur);
+      document.querySelector('.navigation button[data-vue=vente]').click();
+    })();
+  `);
+  await patienter(700);
+  noter('caisse ouverte et ecran vente affiche');
 
   const nombreArticles = await executer('document.querySelectorAll("#resultats-articles .article").length');
   if (nombreArticles !== 4) {
@@ -333,6 +352,9 @@ app.whenReady().then(async () => {
 
   if (problemes.length > 0) {
     console.log('\nPROBLEMES :\n' + problemes.map((p) => '  - ' + p).join('\n') + '\n');
+    for (const probleme of problemes) {
+      console.log('::error::' + String(probleme).replace(/\r?\n/g, '%0A'));
+    }
     app.exit(1);
   } else {
     console.log('\nDemarrage verifie : la caisse se lance, encaisse, imprime et etiquette.\n');

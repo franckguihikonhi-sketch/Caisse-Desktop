@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le poste de caisse est une machine du Wi-Fi du maquis, sans certificat :
+     l'application doit pouvoir lui parler en texte clair.
+
+     Attention : Android compare les <domain> par nom exact, pas par plage
+     d'adresses. Ecrire « 192.168.0.0 » ne couvre donc PAS « 192.168.1.10 »,
+     et l'application se retrouvait a dire « poste injoignable » meme avec la
+     bonne adresse. On autorise donc le texte clair tout court.
+
+     Ce n'est pas une porte ouverte : l'application ne charge qu'une seule
+     adresse, celle que le patron lit dans les reglages de sa caisse, et elle
+     n'a aucun acces aux fichiers du telephone. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
