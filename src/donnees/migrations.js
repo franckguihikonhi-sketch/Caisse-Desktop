@@ -920,6 +920,17 @@ const MIGRATIONS = [
       ).run();
     },
   },
+  {
+    version: 28,
+    intitule: 'Fin de la cloture de periode',
+    appliquer(base) {
+      // L'exploitant ne veut plus arreter ses periodes : une vieille vente
+      // doit rester corrigeable sans demander la permission a personne. Les
+      // tables de cloture partent avec le mecanisme.
+      base.exec('DROP TABLE IF EXISTS affectations_vente_achat');
+      base.exec('DROP TABLE IF EXISTS clotures');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

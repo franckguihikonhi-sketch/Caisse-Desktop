@@ -17,7 +17,6 @@ const depensesDonnees = require('../src/donnees/depenses');
 const achats = require('../src/donnees/achats');
 const fournisseurs = require('../src/donnees/fournisseurs');
 const tableauDeBord = require('../src/donnees/tableau-de-bord');
-const clotures = require('../src/donnees/clotures');
 
 /**
  * Un maquis avec un plat a la carte et le poisson qu'il consomme.
@@ -162,23 +161,6 @@ test('seule la cuisine declenche l alerte, pas les boissons du bar', () => {
   base.close();
 });
 
-test('la cloture signale le meme double comptage que le tableau de bord', () => {
-  const { base } = maquis({ coutPortion: 900 });
-  depensesDonnees.enregistrer(base, { montant: 18000, libelle: 'vivres marche', utilisateurId: 1 });
-  ventes.enregistrer(base, {
-    lignes: [{ reference: 'ATT', quantite: 10 }],
-    paiement: { mode: 'especes', montantRemis: 25000 },
-    utilisateurId: 1,
-  });
-
-  const vue = tableauDeBord.lire(base);
-  const apercu = clotures.apercu(base, { du: vue.date, au: vue.date });
-  assert.ok(apercu.matiereDeuxFois, 'les deux ecrans doivent dire la meme chose');
-  assert.equal(apercu.matiereDeuxFois.coutPlats, vue.resultat.matiereDeuxFois.coutPlats);
-  assert.equal(apercu.matiereDeuxFois.depensesMatiere, vue.resultat.matiereDeuxFois.depensesMatiere);
-  base.close();
-});
-
 test('les chiffres d une journee de bar restent exacts', () => {
   const base = ouvrir(':memory:');
   articles.creer(base, { reference: 'BIE', designation: 'Biere 66', prixUnitaire: 1000, categorie: 'Bieres' });
@@ -210,16 +192,15 @@ test('les chiffres d une journee de bar restent exacts', () => {
   base.close();
 });
 
-test('les deux ecrans annoncent le double comptage a l utilisateur', () => {
+test('le tableau de bord annonce le double comptage a l utilisateur', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const lire = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', f), 'utf8');
 
-  for (const fichier of ['tableau-bord.js', 'clotures.js']) {
-    const rendu = lire(fichier);
-    assert.match(rendu, /matiereDeuxFois/, fichier + ' doit afficher l alerte');
-    assert.match(rendu, /comptee deux fois/, fichier + ' doit nommer le probleme');
-  }
+  // L'ecran Cloture n'existe plus : le tableau de bord porte seul l'alerte.
+  const rendu = lire('tableau-bord.js');
+  assert.match(rendu, /matiereDeuxFois/, 'le tableau de bord doit afficher l alerte');
+  assert.match(rendu, /comptee deux fois/, 'il doit nommer le probleme');
   // Le message « journee negative » ne doit plus masquer la vraie cause.
   assert.match(lire('tableau-bord.js'),
     /!jour\.matiereDeuxFois && jour\.resultat < 0/);

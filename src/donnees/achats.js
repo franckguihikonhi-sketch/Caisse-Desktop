@@ -128,11 +128,6 @@ function numeroRetourSuivant(base, date) {
   return 'RF-' + j + '-' + String(rang).padStart(4, '0');
 }
 
-/** Verrou de periode. Chargement tardif pour eviter un croisement de modules. */
-function verrou() {
-  return require('./clotures');
-}
-
 function enregistrer(base, donnees) {
   return base.transaction(() => {
     const fournisseur = lireFournisseurActif(base, donnees.fournisseurId);
@@ -142,11 +137,6 @@ function enregistrer(base, donnees) {
 
     const mode = modeReglement(donnees.modeReglement ?? donnees.modePaiement);
     const date = donnees.dateAchat || horodater();
-    verrou().verifierEcriture(base, date, {
-      forcer: donnees.forcerCloture, motif: donnees.motifCloture,
-      utilisateur: donnees.utilisateur ?? (donnees.utilisateurId ? { id: donnees.utilisateurId } : null),
-      operation: 'Cet achat',
-    });
     const numero = texteOuNull(donnees.numero) || numeroSuivant(base, date);
     const referenceDocument = texteOuNull(donnees.referenceDocument ?? donnees.reference);
     const note = texteOuNull(donnees.note);
@@ -627,10 +617,6 @@ function annuler(base, id, motif = '', utilisateurId = null) {
     const achat = lire(base, id);
     if (!achat) throw new RangeError('Achat introuvable.');
     if (achat.statut === 'annule') throw new RangeError('Cet achat est deja annule.');
-    verrou().verifierEcriture(base, achat.dateAchat, {
-      utilisateur: utilisateurId ? { id: utilisateurId } : null,
-      operation: 'L annulation de cet achat',
-    });
 
     const dette = achat.detteId ? fournisseurs.lireDette(base, achat.detteId) : null;
     if (dette && (dette.statut !== 'ouverte' || dette.solde !== dette.montantInitial)) {

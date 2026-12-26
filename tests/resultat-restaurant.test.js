@@ -165,7 +165,6 @@ test('un retour client se retire du chiffre d affaires ET du cout', () => {
   const achats = require('../src/donnees/achats');
   const ventes = require('../src/donnees/ventes');
   const tableauBord = require('../src/donnees/tableau-de-bord');
-  const clotures = require('../src/donnees/clotures');
 
   const base = ouvrir(':memory:');
   const admin = utilisateurs.creer(base, {
@@ -201,12 +200,4 @@ test('un retour client se retire du chiffre d affaires ET du cout', () => {
   assert.equal(bord.chiffreAffaires, 3000, 'le CA se lit apres retour');
   assert.equal(bord.coutMarchandises, 1800, 'le cout aussi : sinon le retour est compte deux fois');
   assert.equal(bord.resultat, 1200);
-
-  const vue = clotures.apercu(base, { du: jour, au: jour });
-  assert.equal(vue.ventesPeriode, 3000, 'la cloture ne garde pas une recette rendue au client');
-  assert.equal(vue.coutMarchandises, 1800);
-  assert.equal(vue.resultat, 1200);
-
-  // Les deux ecrans doivent donner le meme resultat, c'est le point entier.
-  assert.equal(bord.resultat, vue.resultat);
 });

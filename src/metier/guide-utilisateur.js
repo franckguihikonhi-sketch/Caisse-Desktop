@@ -141,7 +141,7 @@ const GUIDE_UTILISATEUR = [
       'Onglet Cuisine, volet Matieres : cliquez Nouvelle matiere et creez poisson, pondeuse, escargot, cabri, attieke... en choisissant l unite (piece pour les poissons, kilo pour le cabri).',
       'Chaque matin, bouton Marche du jour : la quantite rentree et le prix paye. Le prix saisi devient la reference.',
       'Volet Fiches des plats : pour chaque plat, dites ce qu UNE portion consomme (1 poisson + 0,25 kg d attieke).',
-      'Si un plat peut se faire avec plusieurs viandes - une brochette au cabri, au poulet ou au poisson - cochez « au choix » devant chacune. A la commande, la caisse demandera au serveur laquelle, et le bon de cuisine precisera « Brochette (Cabri) ».',
+      'Si un plat peut se faire avec plusieurs viandes - une brochette au cabri, au poulet ou au poisson - cochez « au choix » devant chacune. A la commande, la caisse demandera au serveur laquelle, et l addition precisera « Brochette (Cabri) ».',
       'A partir de la, la matiere sort de la reserve des que le serveur pose le plat sur l addition, et la colonne Gain affiche la vraie marge.',
       'Le soir, bouton Compter pour remettre le compteur sur ce qui reste vraiment, et Perte pour ce qui est avarie.',
     ],

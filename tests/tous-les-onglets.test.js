@@ -49,7 +49,7 @@ const TOUTES_PERMISSIONS = new Set(Object.values(PERMISSIONS));
 
 test('la barre porte bien tous les ecrans du logiciel', () => {
   const attendus = [
-    'tableauBord', 'vente', 'achats', 'depenses', 'benefices', 'clotures', 'audit',
+    'tableauBord', 'vente', 'achats', 'depenses', 'benefices', 'audit',
     'stock', 'articles', 'clients', 'fournisseurs', 'journal', 'utilisateurs',
     'fichier', 'reglages',
   ];

@@ -19,7 +19,6 @@ const ventes = require('../src/donnees/ventes');
 const achats = require('../src/donnees/achats');
 const fournisseurs = require('../src/donnees/fournisseurs');
 const depenses = require('../src/donnees/depenses');
-const clotures = require('../src/donnees/clotures');
 const tableauBord = require('../src/donnees/tableau-de-bord');
 
 /** Un maquis qui achete un casier a 6 000 et le revend 10 000. */
@@ -102,18 +101,6 @@ test('un casier saisi deux fois est detecte, pas corrige en douce', () => {
   maison.base.close();
 });
 
-test('la cloture signale le meme doublon que le tableau de bord', () => {
-  const maison = maquis();
-  acheterLeCasier(maison);
-  noterLaDepense(maison);
-  vendreLeCasier(maison);
-
-  const vue = clotures.apercu(maison.base, {});
-  assert.equal(vue.montantDoublons, 6000);
-  assert.equal(vue.doublonsMatiere.length, 1);
-  maison.base.close();
-});
-
 test('une depense de marche sans achat correspondant n est pas un doublon', () => {
   const maison = maquis();
   // Le maquis achete ses vivres au marche : aucune facture d'achat, c'est
@@ -173,16 +160,15 @@ function resultatDuJour(maison) {
   return tableauBord.resultatPeriode(maison.base, {}).du;
 }
 
-test('les deux ecrans annoncent le doublon au patron', () => {
+test('le tableau de bord annonce le doublon au patron', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const lire = (fichier) => fs
     .readFileSync(path.join(__dirname, '..', 'src', 'rendu', fichier), 'utf8')
     .replace(/\r\n/g, '\n');
 
-  for (const fichier of ['tableau-bord.js', 'clotures.js']) {
-    const source = lire(fichier);
-    assert.match(source, /doublonsMatiere/, fichier + ' doit lire la detection');
-    assert.match(source, /comptes deux fois/, fichier + ' doit le dire en clair');
-  }
+  // L'ecran Cloture a disparu : le tableau de bord porte seul l'avertissement.
+  const source = lire('tableau-bord.js');
+  assert.match(source, /doublonsMatiere/, 'le tableau de bord doit lire la detection');
+  assert.match(source, /comptes deux fois/, 'il doit le dire en clair');
 });

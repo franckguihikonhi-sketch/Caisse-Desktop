@@ -132,11 +132,11 @@ const Benefices = {
           classe: 'aide',
           texte: 'Les plats entrent par les depenses de marche, pas par une facture d achat :'
             + ' ils ne peuvent pas apparaitre ici. Pour le resultat complet du maquis'
-            + ' — ventes moins boissons vendues moins marche — ouvrez Cloture.',
+            + ' — ventes moins boissons vendues moins marche — ouvrez le Tableau de bord.',
         }),
         creer('button', {
-          classe: 'bouton discret', texte: 'Ouvrir Cloture', attributs: { type: 'button' },
-          sur: { click: () => ouvrirVue('clotures') },
+          classe: 'bouton discret', texte: 'Ouvrir le Tableau de bord', attributs: { type: 'button' },
+          sur: { click: () => ouvrirVue('tableauBord') },
         }),
       ]));
     }

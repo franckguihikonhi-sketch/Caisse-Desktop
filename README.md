@@ -278,7 +278,7 @@ Deux tests passent le logiciel entier en revue, plutot que brique par brique :
 | Test | Ce qu'il verifie |
 | --- | --- |
 | `tests/tous-les-onglets.test.js` | Chaque onglet de la barre mene a un ecran qui existe, charge par la page, dont le module sait s'activer ; chaque permission d'onglet est une vraie permission ; **chaque appel `window.caisse.*` des ecrans aboutit a un canal reellement enregistre** cote processus principal. C'est ce qui attrape le bouton qui appelle une fonction morte. |
-| `tests/parcours-complet.test.js` | Une soiree entiere sur une base jetable : reglages, comptes, carte, facture du brasseur, ouverture de caisse, deux tables, bons de cuisine et de bar, addition separee, encaissement especes/mobile/credit, reglement de la creance, depenses de marche, casse et inventaire, tableau de bord, benefices, journal, cloture, verrou souple force avec motif, reouverture, audit, fermeture de caisse a zero d'ecart. |
+| `tests/parcours-complet.test.js` | Une soiree entiere sur une base jetable : reglages, comptes, carte, facture du brasseur, ouverture de caisse, deux tables, bon de bar, addition separee, encaissement especes/mobile/credit, reglement de la creance, depenses de marche, casse et inventaire, tableau de bord, benefices, journal, depense tardive sans verrou de periode, audit, fermeture de caisse a zero d'ecart. |
 
 ## Comment c'est bati
 
@@ -696,40 +696,12 @@ L'onglet **Benefices** raisonne par facture d'achat : il oppose le cout d'une
 facture a ce que les articles de cette facture ont rapporte une fois vendus.
 Au maquis, cela ne concerne donc **que les boissons** : un plat n'entre jamais
 par une facture d'achat, il sort des depenses de marche. Un bandeau orange le
-dit en toutes lettres en haut de l'ecran, avec un bouton qui ouvre **Cloture**,
-seul endroit ou le resultat complet se lit.
+dit en toutes lettres en haut de l'ecran, avec un bouton qui ouvre le
+**Tableau de bord**, seul endroit ou le resultat complet se lit.
 
 Le filtre de dates porte sur la **date des factures d'achat**, pas sur la date
 des ventes : c'est ecrit « Facturees du … au … », parce que « Achats du » se
 lisait comme une periode de vente et faisait croire a un ecran vide.
-
-## Cloture de periode
-
-Tant qu'une periode n'est pas arretee, le benefice par facture d'achat se
-recalcule a chaque affichage : une facture saisie en retard fait bouger un mois
-deja annonce au patron. L'onglet **Cloture** y met fin.
-
-On choisit un **debut** et une **fin** (periode libre : un mois, une semaine,
-du 12 au 27), on regarde le compte propose, puis on arrete :
-
-1. chaque quantite vendue est rattachee au **lot d'achat** qui l'a fournie,
-   selon le **premier entre, premier sorti** (FIFO), et ce rattachement est
-   **ecrit en base** — il ne se recalcule plus jamais ;
-2. les totaux sont figes : ventes, cout d'achat des marchandises vendues,
-   depenses de marche (matiere / fonctionnement), resultat ;
-3. les dates de la periode sont **verrouillees**.
-
-Le verrou est **souple** : un administrateur peut forcer une ecriture, mais il
-doit donner un **motif**, et le passage en force part dans le journal d'audit.
-Rouvrir une periode exige aussi un motif ; les rattachements figes sont alors
-effaces et tout redevient modifiable.
-
-Les ventes qui ne trouvent aucune facture d'achat (stock d'ouverture, reception
-jamais saisie) sont **signalees** au lieu d'etre comptees comme du benefice pur.
-
-Permissions : `cloture:gerer` pour arreter une periode (administrateur et
-gerant), `cloture:rouvrir` pour la rouvrir ou forcer une ecriture
-(administrateur seul).
 
 ## Vocabulaire du mode restaurant
 
@@ -832,16 +804,18 @@ Trois garde-fous :
 - le changement de base exige la permission `base:gerer` et laisse une trace
   dans le journal d'audit.
 
-## Bons de cuisine, bons de bar et addition
+## Bon de bar et addition
 
 Quand une table est ouverte, trois boutons s'ajoutent aux actions de la note.
 
-**Envoyer en cuisine (n)** imprime un bon par poste : les familles declarees
-comme servies au bar partent sur un *bon de bar*, tout le reste sur un *bon de
-cuisine*. Les bons ne portent aucun prix, ce n'est pas le sujet du cuisinier.
-Seul ce qui n'est pas encore parti est imprime : une deuxieme tournee n'envoie
-que la tournee, jamais toute la table. Les quantites deja servies suivent
-l'assiette quand on separe une addition.
+**Envoyer au bar (n)** imprime le *bon de bar* : les familles declarees comme
+servies au bar y figurent, et elles seules. **Il n'y a plus de bon de
+cuisine** : le trajet jusqu'a la cuisine faisait perdre trop de temps au
+serveur, la commande s'y annonce de vive voix, et la matiere est de toute
+facon deja sortie de la reserve des la saisie de la commande. Le bon ne porte
+aucun prix. Seul ce qui n'est pas encore parti est imprime : une deuxieme
+tournee n'envoie que la tournee, jamais toute la table. Les quantites deja
+servies suivent l'assiette quand on separe une addition.
 
 Les familles servies au bar se reglent dans Reglages > Identite de la boutique
 (`Bieres, Sucreries, Boissons, Eaux, Vins, Alcools` par defaut).

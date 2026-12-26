@@ -109,7 +109,7 @@ test('le rapport benefices peut etre limite a une facture choisie', () => {
   assert.deepEqual(new Set(selectionSansVente.facturesDisponibles.map((f) => f.id)), new Set([achatVendu.id, achatSansVente.id]));
 });
 
-test('au maquis, l ecran dit qu il ne couvre que les boissons et renvoie vers Cloture', () => {
+test('au maquis, l ecran dit qu il ne couvre que les boissons et renvoie vers le tableau de bord', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const ecran = fs.readFileSync(path.join(__dirname, '..', 'src', 'rendu', 'benefices.js'), 'utf8');
@@ -117,7 +117,7 @@ test('au maquis, l ecran dit qu il ne couvre que les boissons et renvoie vers Cl
   assert.match(ecran, /modeActivite\(\) === 'restaurant'/,
     'l avertissement ne doit paraitre qu au maquis');
   assert.match(ecran, /ne couvre que les boissons/);
-  assert.match(ecran, /ouvrirVue\('clotures'\)/,
+  assert.match(ecran, /ouvrirVue\('tableauBord'\)/,
     'le patron doit pouvoir sauter au resultat complet');
 
   // Le filtre porte sur la date des factures d achat, pas sur celle des ventes.
