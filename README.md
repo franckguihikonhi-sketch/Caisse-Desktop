@@ -667,6 +667,19 @@ moment de la livraison, sans un mot.
 Depuis **Carte > Nouveau produit**, la fiche reste generale : c'est la qu'on
 cree les plats, avec le suivi de stock decoche.
 
+### Un plat ne se stocke pas
+
+Des qu'un article porte une **fiche de matieres** (onglet Cuisine), la caisse
+lui retire definitivement son stock : la case « Suivre le stock » disparait de
+sa fiche, son seuil d'alerte est remis a zero, il sort de l'ecran Stock et de
+la feuille d'inventaire, et il reste **vendable en permanence**. Ce qui se
+compte, ce sont ses matieres — poisson, cabri, attieke, riz — et elles
+baissent toutes seules des que le serveur pose le plat sur l'addition.
+
+Le critere est la fiche, **pas la famille** : un exploitant qui range toute sa
+carte dans une seule famille (« Extra » chez Resto Kelly) garde le compte
+exact de ses bieres. Une boutique en mode *boutique* n'est jamais concernee.
+
 ## Le resultat reel, pas la marge des plats
 
 La marge classique compare le prix de vente au prix d'achat de l'article. Elle

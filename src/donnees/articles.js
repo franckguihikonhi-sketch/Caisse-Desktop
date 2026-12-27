@@ -122,6 +122,27 @@ function normaliser(article) {
   };
 }
 
+/**
+ * Un plat ne se stocke pas.
+ *
+ * Au maquis, ce qui se compte ce sont les matieres : le poisson, le cabri,
+ * l'attieke, le riz. Le plat, lui, n'est qu'une recette. Tant qu'il reste de
+ * la matiere, la cuisine peut le preparer : lui tenir un compteur de portions
+ * affichait « epuise » sur des assiettes parfaitement faisables.
+ *
+ * Ce qui fait un plat, ce n'est pas sa famille - chez certains exploitants
+ * toute la carte tient dans une seule famille - mais sa fiche : des que des
+ * matieres sont attachees a l'article, c'est une recette, et son stock n'a
+ * plus de sens. La regle est tenue ici, a la source, pas seulement a l'ecran.
+ */
+function aUneFicheDePlat(base, articleId) {
+  if (!articleId) return false;
+  const existe = base
+    .prepare('SELECT 1 FROM fiches_plat WHERE article_id = ? LIMIT 1')
+    .get(articleId);
+  return Boolean(existe);
+}
+
 function sqlArticles(supplement = '') {
   const dernierPrixPiece = "(SELECT lignes_achat.prix_achat_unitaire FROM lignes_achat " +
     "JOIN achats ON achats.id = lignes_achat.achat_id " +
@@ -216,6 +237,9 @@ function traduireCollision(erreur, article) {
 
 function modifier(base, id, article) {
   const a = normaliser(article);
+  // Un plat dote d'une fiche de matieres ne redevient jamais stockable, meme
+  // si la case est cochee par megarde.
+  if (aUneFicheDePlat(base, id)) a.suiviStock = false;
   try {
     base.transaction(() => {
       base
@@ -233,11 +257,15 @@ function modifier(base, id, article) {
           a.codeCarton, a.ventePiece ? 1 : 0, a.venteCarton ? 1 : 0,
           a.suiviStock ? 1 : 0, a.categorie,
           ...(a.image === undefined ? [] : [a.image]), id);
-      stocks.fixerStock(base, {
-        articleId: id,
-        nouveauStock: a.stock,
-        motif: 'Correction depuis la fiche article',
-      });
+      // Un plat n'a pas de stock a corriger : sa fiche n'affiche meme pas le
+      // champ, et une valeur qui trainerait ne doit pas revenir par la bande.
+      if (a.suiviStock) {
+        stocks.fixerStock(base, {
+          articleId: id,
+          nouveauStock: a.stock,
+          motif: 'Correction depuis la fiche article',
+        });
+      }
     })();
   } catch (erreur) {
     throw traduireCollision(erreur, a);

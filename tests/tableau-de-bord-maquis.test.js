@@ -71,15 +71,21 @@ test('les plats servis a la demande ne sont pas des ruptures de stock', () => {
   base.close();
 });
 
-test('un plat dont le stock est suivi redevient une vraie alerte', () => {
-  const { base, plat } = maquis();
-  // Cas rare mais permis : un plat vendu en bocal, que le patron compte
-  // vraiment. S'il allume le suivi, l'alerte doit revenir.
-  articles.modifier(base, plat.id, { ...plat, seuilAlerte: 5, suiviStock: true, stock: 2 });
+test('rallumer le stock d un plat fiche ne change rien : un plat ne se stocke pas', () => {
+  // Le plat porte sa fiche de matieres : c'est ce qui en fait une recette.
+  const { base, plat } = maquis({ coutPortion: 900 });
+  // Le patron peut bien cocher « suivre le stock », la caisse ne le suivra
+  // pas : ce sont les matieres qui se comptent, et le plat reste vendable
+  // tant qu'il en reste.
+  const apres = articles.modifier(base, plat.id, {
+    ...plat, seuilAlerte: 5, suiviStock: true, stock: 2,
+  });
+  assert.equal(apres.suiviStock, false, 'le suivi doit rester eteint');
+  assert.equal(apres.stock, 0, 'et aucune portion ne doit entrer en stock');
 
   const vue = tableauDeBord.lire(base);
-  assert.equal(vue.stock.valorisation.articlesSousSeuil, 1);
-  assert.deepEqual(vue.stock.alertes.map((a) => a.designation), ['Attieke poisson']);
+  assert.equal(vue.stock.valorisation.articlesSousSeuil, 0, 'aucune fausse alerte de plat');
+  assert.deepEqual(vue.stock.alertes.map((a) => a.designation), []);
   base.close();
 });
 

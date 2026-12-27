@@ -174,7 +174,9 @@ test('le stock affiche un seul vocabulaire par ligne', () => {
     ecran.replace(/\s+/g, ' '),
     /classe: 'nombre montant stock-restant', texte: article\.suiviStock === false \? 'non suivi' : formaterStock\(article\.stock, article\)/
   );
-  assert.match(ecran, /estRestaurant\(\) \? 'Unites en stock' : 'Pieces en stock'/);
+  // Au maquis, l'ecran ne compte plus que des bouteilles : les plats n'ont
+  // aucun stock, ce sont leurs matieres qui se comptent dans l'onglet Cuisine.
+  assert.match(ecran, /estRestaurant\(\) \? 'Bouteilles en stock' : 'Pieces en stock'/);
 });
 
 test('les colonnes chiffrees du stock ne se coupent pas sur la pastille d etat', () => {

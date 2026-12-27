@@ -149,6 +149,7 @@ const GUIDE_UTILISATEUR = [
       'Les plats restent toujours vendables : la caisse ne refuse jamais une commande parce que la matiere manque, car la cuisine se depanne souvent en cours de soiree.',
       'Une matiere affichee en Manquant veut dire qu il en est sorti plus qu il n en est entre : un achat n a pas ete saisi. Corrigez avec Compter.',
       'Un plat sans fiche ne retire rien du magasin : l ecran les signale en haut, ce sont eux a remplir en premier.',
+      'Des que la fiche d un plat est remplie, la caisse lui retire tout stock : il n apparait plus dans l ecran Stock, il ne declenche plus d alerte de rupture, et il reste vendable en permanence. L ecran Stock ne compte plus que les boissons.',
       'Ne faites pas les deux a la fois : si vous remplissez les fiches, ne repassez pas le marche en depense matiere, sinon les vivres sont comptes deux fois.',
       'La matiere part a la COMMANDE, pas a l encaissement : le cuisinier prend le poisson quand le bon arrive. Retirer un plat de l addition, ou abandonner l addition, remet la viande en reserve.',
       'Pour un plat a plusieurs viandes, le cout matiere affiche est celui de la viande la plus chere : la marge annoncee est donc la plus prudente.',

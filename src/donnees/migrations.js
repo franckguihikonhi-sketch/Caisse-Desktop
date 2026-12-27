@@ -931,6 +931,24 @@ const MIGRATIONS = [
       base.exec('DROP TABLE IF EXISTS clotures');
     },
   },
+  {
+    version: 29,
+    intitule: 'Un plat avec fiche de matieres ne se stocke plus',
+    appliquer(base) {
+      // La version 26 avait eteint le suivi des plats d'apres leur famille.
+      // Ce critere ne vaut pas partout : certains exploitants rangent toute
+      // leur carte dans une seule famille, et des bieres se seraient
+      // retrouvees sans stock. Le critere sur : des qu'un article porte une
+      // fiche de matieres, c'est une recette, donc rien a compter.
+      //
+      // Le compteur de portions est remis a zero en meme temps : laisse en
+      // place, il ferait croire a une reserve de plats qui n'existe pas.
+      base.exec(
+        'UPDATE articles SET suivi_stock = 0, seuil_alerte = 0, stock = 0 ' +
+          'WHERE id IN (SELECT DISTINCT article_id FROM fiches_plat)'
+      );
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

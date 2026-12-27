@@ -386,6 +386,17 @@ function enregistrerFiche(base, { articleId, lignes = [] } = {}) {
     // fera la marge sur le ticket et au tableau de bord.
     base.prepare('UPDATE articles SET prix_achat_piece = ? WHERE id = ?')
       .run(metier.coutMatiere(fiche), article.id);
+
+    // Des qu'un plat a ses matieres, il cesse d'etre stockable : ce sont
+    // elles qui se comptent, et lui reste vendable tant qu'il en reste. Un
+    // ancien compteur de portions ne doit plus afficher « epuise ».
+    if (fiche.length > 0) {
+      // Le compteur de portions qui trainait est remis a zero : laisse en
+      // place, il reapparaitrait dans les ecrans de stock et ferait croire a
+      // une reserve de plats qui n'existe pas.
+      base.prepare('UPDATE articles SET suivi_stock = 0, seuil_alerte = 0, stock = 0 WHERE id = ?')
+        .run(article.id);
+    }
     return fiche;
   })();
 }

@@ -173,12 +173,14 @@ const Stock = {
     const pieces = suivis.reduce((s, a) => s + a.stock, 0);
 
     zone.append(creer('div', { classe: 'stock-resume' }, [
-      this.carte('Articles suivis', String(totalArticles),
-        sansSuivi > 0 ? sansSuivi + ' sans suivi de stock' : 'catalogue actif', ''),
-      // Le total melange des plats et des bouteilles : on ne lui donne pas le
-      // nom de l un des deux.
-      this.carte(estRestaurant() ? 'Unites en stock' : 'Pieces en stock', String(pieces),
-        estRestaurant() ? 'plats et bouteilles' : 'unite canonique', ''),
+      this.carte(estRestaurant() ? 'Boissons suivies' : 'Articles suivis', String(totalArticles),
+        estRestaurant()
+          ? (sansSuivi > 0 ? sansSuivi + ' plats, jamais en stock' : 'catalogue actif')
+          : (sansSuivi > 0 ? sansSuivi + ' sans suivi de stock' : 'catalogue actif'), ''),
+      // Au maquis seules les boissons entrent ici : un plat n'a pas de stock,
+      // ce sont ses matieres qui se comptent dans l'onglet Cuisine.
+      this.carte(estRestaurant() ? 'Bouteilles en stock' : 'Pieces en stock', String(pieces),
+        estRestaurant() ? 'boissons uniquement' : 'unite canonique', ''),
       this.carte('Alertes', String(alertes), 'stock <= seuil', alertes ? 'warning' : 'succes'),
       this.carte('Ruptures', String(ruptures), 'stock nul', ruptures ? 'alerte' : 'succes'),
     ]));
@@ -194,7 +196,9 @@ const Stock = {
     });
     const filtres = creer('div', { classe: 'filtres-stock' });
     const onglets = [['tous', 'Tous'], ['ok', 'OK'], ['alerte', 'Alertes'], ['rupture', 'Ruptures']];
-    if (this.articles.some((a) => a.suiviStock === false)) onglets.push(['nonSuivi', 'Sans stock']);
+    if (this.articles.some((a) => a.suiviStock === false)) {
+      onglets.push(['nonSuivi', estRestaurant() ? 'Plats (sans stock)' : 'Sans stock']);
+    }
     for (const [cle, libelle] of onglets) {
       filtres.append(creer('button', {
         classe: 'bouton discret' + (this.filtre === cle ? ' actif' : ''),
@@ -205,6 +209,12 @@ const Stock = {
     zone.append(creer('div', { classe: 'stock-outils panneau' }, [
       creer('label', { texte: 'Recherche stock' }, [recherche]),
       filtres,
+      ...(estRestaurant() ? [creer('p', {
+        classe: 'aide',
+        texte: 'Cet ecran ne compte que les boissons. Un plat ne se stocke pas : '
+          + 'ce sont ses matieres - poisson, cabri, attieke, riz - qui se comptent, '
+          + 'dans l onglet Cuisine, et elles baissent toutes seules a la commande.',
+      })] : []),
     ]));
 
     const tableau = creer('div', { classe: 'panneau stock-tableau' });

@@ -243,6 +243,15 @@ const Articles = {
    * Rend l'article enregistre, ou null si la saisie a ete abandonnee.
    */
   async editer(article, valeursParDefaut = {}) {
+    /* Un article dont la fiche porte des matieres est une recette : il ne se
+       stocke pas, et la caisse ne propose meme pas de le compter. On le sait
+       avant d'ouvrir la fiche, pour que le formulaire s'affiche juste du
+       premier coup. */
+    const fichePlat = article
+      ? await appeler(window.caisse.cuisine.fiche({ articleId: article.id })).catch(() => [])
+      : [];
+    const estRecette = Array.isArray(fichePlat) && fichePlat.length > 0;
+
     const donnees = await ouvrirBoite((fermer) => {
       const champ = (nom, etiquette, attributs) => {
         const entree = creer('input', { attributs: { name: nom, ...attributs } });
@@ -356,12 +365,39 @@ const Articles = {
         texte: 'Decochez pour un plat prepare ou un service : il se vend sans controle de stock, '
           + 'et le prix d achat saisi sert de cout de revient pour la marge.',
       });
+
+      /* Au maquis, la famille decide a la place de l'exploitant : une boisson
+         se compte bouteille par bouteille, un plat ne se compte pas du tout.
+         Ce sont les matieres - poisson, cabri, attieke - qui ont un stock, et
+         elles se gerent dans l'onglet Cuisine. On n'offre donc meme pas la
+         case a cocher pour un plat : elle n'a jamais la bonne reponse. */
+      /* Attention : la famille ne suffit pas a trancher. Certains exploitants
+         rangent toute leur carte dans une seule famille (« Extra » chez Resto
+         Kelly) : eteindre le stock sur ce seul motif ferait perdre le compte
+         des bieres. Seule une fiche de matieres fait foi. */
+      const estPlat = () => restaurant && estRecette;
+
+      const aidePlat = creer('p', {
+        classe: 'aide',
+        texte: 'Un plat ne se stocke pas : il reste toujours vendable. Ce sont les matieres '
+          + '(poisson, cabri, attieke, riz...) qui se comptent, dans l onglet Cuisine. '
+          + 'A la commande, la caisse sort d elle-meme la matiere de la reserve.',
+      });
+
       const refletSuivi = () => {
-        const suit = suivi.checked;
+        const plat = estPlat();
+        if (plat) suivi.checked = false;
+        suiviBloc.hidden = plat;
+        aideSuivi.hidden = plat;
+        // L'explication sert aussi quand la case est simplement decochee :
+        // c'est la que l'exploitant comprend ou se compte sa matiere.
+        aidePlat.hidden = !(plat || (restaurant && !suivi.checked));
+        const suit = suivi.checked && !plat;
         stock.bloc.hidden = !suit;
         seuil.bloc.hidden = !suit;
       };
       suivi.addEventListener('change', refletSuivi);
+      categorie.entree.addEventListener('input', refletSuivi);
       const pieces = champ('piecesParCarton', motPiece(2, { majuscule: true }) + ' par carton (1 si vente a l unite)', { type: 'number', min: '1', step: '1', required: 'required', value: article?.piecesParCarton ?? '1' });
       const codeCarton = champ('codeBarresCarton', 'Code-barres carton (facultatif)', {
         type: 'text', inputmode: 'numeric', autocomplete: 'off',
@@ -419,7 +455,7 @@ const Articles = {
         ...(restaurant ? [] : [codeCarton.bloc]),
         prixAchatPiece.bloc, prixAchatCarton.bloc,
         prix.bloc, prixCarton.bloc, taux.bloc,
-        suiviBloc, aideSuivi, stock.bloc, seuil.bloc,
+        suiviBloc, aideSuivi, aidePlat, stock.bloc, seuil.bloc,
         creer('div', { classe: 'actions' }, [
           creer('button', {
             classe: 'bouton discret', texte: 'Annuler',
