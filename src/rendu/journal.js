@@ -13,6 +13,10 @@ function ligneSession(etiquette, valeur, classe = '') {
 
 const Journal = {
   jour: null,
+  // Faux : on ne montre que le service en cours, celui de la caissiere qui
+  // tient la caisse maintenant. Vrai : toute la journee, toutes caissieres
+  // confondues, pour la patronne.
+  toutLeJour: false,
 
   async activer() {
     if (!this.jour) this.jour = new Date().toISOString().slice(0, 10);
@@ -23,8 +27,15 @@ const Journal = {
       attributs: { type: 'date', value: this.jour },
       sur: { change: (e) => { this.jour = e.target.value; this.charger(); } },
     });
+    const bascule = creer('button', {
+      classe: 'bouton discret espace-gauche' + (this.toutLeJour ? ' actif' : ''),
+      texte: this.toutLeJour ? 'Voir mon service' : 'Voir toute la journee',
+      attributs: { type: 'button', title: 'Chaque caissiere ne voit que son service ; la journee entiere reste consultable.' },
+      sur: { click: () => { this.toutLeJour = !this.toutLeJour; this.activer(); } },
+    });
     actions.append(
       creer('label', { classe: 'etiquette-en-ligne', texte: 'Journee' }, [champ]),
+      bascule,
       creer('button', { classe: 'bouton discret espace-gauche', texte: 'Ouvrir / fermer', sur: { click: () => this.actionCaisse() } })
     );
 
@@ -33,10 +44,10 @@ const Journal = {
 
   async charger() {
     const [ventes, cloture, etatCaisse, parServeur] = await Promise.all([
-      appeler(window.caisse.ventes.journal({ jour: this.jour })),
-      appeler(window.caisse.ventes.cloture({ jour: this.jour })),
+      appeler(window.caisse.ventes.journal({ jour: this.jour, toutLeJour: this.toutLeJour })),
+      appeler(window.caisse.ventes.cloture({ jour: this.jour, toutLeJour: this.toutLeJour })),
       appeler(window.caisse.caisseJournee.etat()),
-      appeler(window.caisse.ventes.parServeur({ jour: this.jour })).catch(() => []),
+      appeler(window.caisse.ventes.parServeur({ jour: this.jour, toutLeJour: this.toutLeJour })).catch(() => []),
     ]);
     this.afficherSession(etatCaisse);
     this.afficherVentes(ventes);
@@ -196,7 +207,16 @@ const Journal = {
         creer('span', { classe: 'montant', texte: valeur }),
       ]);
 
-    panneau.append(creer('h3', { texte: 'Cloture du ' + z.jour }));
+    panneau.append(creer('h3', {
+      texte: z.serviceEnCours ? 'Cloture du service en cours' : 'Cloture du ' + z.jour,
+    }));
+    if (z.serviceEnCours) {
+      panneau.append(creer('p', {
+        classe: 'aide',
+        texte: 'Depuis l ouverture de la caisse. Chaque fermeture remet ce compteur a zero : '
+          + 'la caissiere suivante part d une caisse neuve.',
+      }));
+    }
     panneau.append(ligne('Ventes', String(z.nombreVentes)));
     panneau.append(ligne('Chiffre d affaires', formater(z.totalTtc), 'forte'));
     if (z.totalRetoursClients > 0) {
@@ -208,6 +228,12 @@ const Journal = {
     if (z.totalCredit > 0) panneau.append(ligne('Ventes a credit', formater(z.totalCredit)));
     if (z.totalRetoursDeduitsCreances > 0) panneau.append(ligne('Retours deduits credits', '-' + formater(z.totalRetoursDeduitsCreances)));
     if (z.totalAvoirsClients > 0) panneau.append(ligne('Avoirs clients', formater(z.totalAvoirsClients)));
+    // Rappel pour la patronne : ce que la maison a fait depuis ce matin,
+    // toutes caissieres confondues.
+    if (z.serviceEnCours && z.jourEntier && z.jourEntier.totalTtc !== z.totalTtc) {
+      panneau.append(ligne('Journee entiere (' + z.jourEntier.nombreVentes + ' ventes)',
+        formater(z.jourEntier.totalTtc)));
+    }
 
     // Qui a encaisse quoi : controle de caisse en boutique, base de la
     // commission dans un maquis.

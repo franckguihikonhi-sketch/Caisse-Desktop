@@ -5,6 +5,7 @@ const { horodater, jourDe } = require('../metier/horodatage');
 const { arrondirEspeces, rendreMonnaie, formater } = require('../metier/monnaie');
 const { exigerMotif } = require('../metier/motif-obligatoire');
 const conditionnement = require('../metier/conditionnement');
+const { prixApplique, portions } = require('../metier/prix-ligne');
 const articles = require('./articles');
 const clients = require('./clients');
 const caisse = require('./caisse');
@@ -96,11 +97,17 @@ function enregistrer(base, {
             ' en rayon, ' + conditionnement.decrireStock(quantiteStock, article) + ' demandes.'
         );
       }
+      // Prix de la carte, puis prix reellement porte par la ligne : la
+      // caissiere peut l'avoir tape a la main, ou avoir servi une demi-part.
+      const catalogue = conditionnement.prixPourUnite(article, uniteVente);
+      const demi = Boolean(l.demi);
       return {
         articleId: article.id,
         reference: article.reference,
-        designation: article.designation,
-        prixUnitaire: conditionnement.prixPourUnite(article, uniteVente),
+        designation: demi ? '1/2 ' + article.designation : article.designation,
+        prixCatalogue: catalogue,
+        demi,
+        prixUnitaire: prixApplique(catalogue, { prixUnitaire: l.prixUnitaire, demi }),
         prixAchatUnitaire: prixAchatPourUnite(article, uniteVente),
         tauxTva: article.tauxTva,
         quantite: l.quantite,
@@ -173,8 +180,8 @@ function enregistrer(base, {
     const poserLigne = base.prepare(
       'INSERT INTO lignes_vente (vente_id, article_id, reference, designation, prix_unitaire, ' +
         'quantite, taux_tva, remise_pourcent, total_ttc, unite_vente, facteur_stock, ' +
-        'prix_achat_unitaire, marge_totale, matiere_id) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'prix_achat_unitaire, marge_totale, matiere_id, prix_catalogue, demi) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     panier.lignes.forEach((l, i) => {
@@ -183,7 +190,7 @@ function enregistrer(base, {
       poserLigne.run(vente.lastInsertRowid, source.articleId, l.reference, l.designation,
         l.prixUnitaire, l.quantite, l.tauxTva, l.remisePourcent, l.totalTtc,
         source.uniteVente, source.facteurStock, source.prixAchatUnitaire, margeTotale,
-        lignes[i]?.matiereId ?? null);
+        lignes[i]?.matiereId ?? null, source.prixCatalogue, source.demi ? 1 : 0);
       stocks.mouvement(base, {
         articleId: source.articleId,
         type: 'sortie',
@@ -206,7 +213,8 @@ function enregistrer(base, {
       require('./cuisine').consommerPourVente(base, {
         lignes: panier.lignes.map((l, i) => ({
           articleId: lignesVerifiees[i].articleId,
-          quantite: l.quantite,
+          // Une demi-assiette ne prend que la moitie de la matiere.
+          quantite: portions(l.quantite, lignesVerifiees[i].demi),
           matiereId: lignes[i]?.matiereId ?? null,
         })),
         venteId: vente.lastInsertRowid,
@@ -678,8 +686,13 @@ function ventiler(lignes) {
     });
 }
 
-/** Ventes d'une journee, la plus recente en tete. */
-function journal(base, jour) {
+/**
+ * Ventes d'une journee, la plus recente en tete. Avec `depuis`, on ne montre
+ * que le service en cours : la caissiere qui prend la releve part d'un ecran
+ * vide, comme d'une caisse neuve.
+ */
+function journal(base, jour, { sessionId = null } = {}) {
+  const service = sessionId ?? null;
   return base
     .prepare(
       'SELECT ventes.id, numero, date_vente, total_ttc, ' +
@@ -688,9 +701,9 @@ function journal(base, jour) {
         'annulee, utilisateurs.nom AS caissier, clients.nom AS client_nom FROM ventes ' +
         'JOIN utilisateurs ON utilisateurs.id = ventes.utilisateur_id ' +
         'LEFT JOIN clients ON clients.id = ventes.client_id ' +
-        'WHERE date(date_vente) = ? ORDER BY ventes.id DESC'
+        'WHERE date(date_vente) = ? AND (? IS NULL OR ventes.caisse_id = ?) ORDER BY ventes.id DESC'
     )
-    .all(jour)
+    .all(jour, service, service)
     .map((v) => ({
       id: v.id,
       numero: v.numero,
@@ -705,32 +718,51 @@ function journal(base, jour) {
     }));
 }
 
-/** Cloture de caisse : le total du jour, ventile par mode de paiement et par taux. */
-function cloture(base, jour) {
+/**
+ * Cloture de caisse.
+ *
+ * Plusieurs caissieres se relaient dans la journee, chacune sa demi-journee.
+ * Le total affiche est donc celui du **service en cours** : il repart de zero
+ * des que la caisse est fermee et rouverte, pour que chacune compare son
+ * tiroir a ce qu'elle a encaisse, elle, et pas a ce que la collegue du matin
+ * avait fait.
+ *
+ * Le cumul de toute la journee n'est pas perdu pour autant : il est rendu a
+ * part, sous `jourEntier`, pour la patronne.
+ *
+ * `depuis` est l'heure d'ouverture du service. Sans elle, on retombe sur la
+ * journee entiere : c'est le cas quand on relit une journee passee.
+ */
+function cloture(base, jour, { sessionId = null, depuis = null } = {}) {
+  // Les ventes portent l'identifiant de la session de caisse : c'est le
+  // filtre exact. Les retours clients, eux, n'ont que leur heure, d'ou la
+  // borne de temps en second recours.
+  const service = sessionId ?? null;
+  const borne = depuis ?? null;
   const totaux = base
     .prepare(
       'SELECT COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS ttc, ' +
         'COALESCE(SUM(total_ht), 0) AS ht, COALESCE(SUM(total_tva), 0) AS tva, ' +
         'COALESCE(SUM(remise), 0) AS remise FROM ventes ' +
-        'WHERE date(date_vente) = ? AND annulee = 0'
+        'WHERE date(date_vente) = ? AND annulee = 0 AND (? IS NULL OR caisse_id = ?)'
     )
-    .get(jour);
+    .get(jour, service, service);
 
   const encaissement = base
     .prepare(
       'SELECT COALESCE(SUM(CASE WHEN paiement_credit = 1 THEN total_ttc ELSE 0 END), 0) AS credit, ' +
         'COALESCE(SUM(CASE WHEN paiement_credit = 0 THEN total_ttc ELSE 0 END), 0) AS encaisse FROM ventes ' +
-        'WHERE date(date_vente) = ? AND annulee = 0'
+        'WHERE date(date_vente) = ? AND annulee = 0 AND (? IS NULL OR caisse_id = ?)'
     )
-    .get(jour);
+    .get(jour, service, service);
 
   const parPaiement = base
     .prepare(
       'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE mode_paiement END AS mode, ' +
         'COUNT(*) AS nombre, SUM(total_ttc) AS ttc FROM ventes ' +
-        'WHERE date(date_vente) = ? AND annulee = 0 GROUP BY mode'
+        'WHERE date(date_vente) = ? AND annulee = 0 AND (? IS NULL OR caisse_id = ?) GROUP BY mode'
     )
-    .all(jour);
+    .all(jour, service, service);
 
   const retours = base
     .prepare(
@@ -738,29 +770,45 @@ function cloture(base, jour) {
         'COALESCE(SUM(montant_deduit_creance), 0) AS deduitCreance, ' +
         'COALESCE(SUM(montant_rembourse), 0) AS rembourse, ' +
         'COALESCE(SUM(montant_avoir), 0) AS avoir FROM retours_clients ' +
-        "WHERE date(date_retour) = ? AND statut = 'valide'"
+        "WHERE date(date_retour) = ? AND statut = 'valide' AND (? IS NULL OR date_retour >= ?)"
     )
-    .get(jour);
+    .get(jour, borne, borne);
 
   const parTaux = base
     .prepare(
       'SELECT taux_tva AS taux, SUM(lignes_vente.total_ttc) AS ttc FROM lignes_vente ' +
         'JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
         'WHERE date(ventes.date_vente) = ? AND ventes.annulee = 0 ' +
+        'AND (? IS NULL OR ventes.caisse_id = ?) ' +
         'GROUP BY taux_tva ORDER BY taux_tva DESC'
     )
-    .all(jour)
+    .all(jour, service, service)
     .map((r) => {
       const base_ht = Math.round(r.ttc / (1 + r.taux / 100));
       return { taux: r.taux, base: base_ht, tva: r.ttc - base_ht, ttc: r.ttc };
     });
 
   const annulees = base
-    .prepare('SELECT COUNT(*) AS n FROM ventes WHERE date(date_vente) = ? AND annulee = 1')
-    .get(jour).n;
+    .prepare('SELECT COUNT(*) AS n FROM ventes WHERE date(date_vente) = ? AND annulee = 1 ' +
+      'AND (? IS NULL OR caisse_id = ?)')
+    .get(jour, service, service).n;
+
+  // Le cumul de la journee entiere, toutes caissieres confondues : il ne
+  // s'affiche qu'en rappel, et seulement s'il differe du service en cours.
+  const jourEntier = base
+    .prepare(
+      'SELECT COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS ttc FROM ventes ' +
+        'WHERE date(date_vente) = ? AND annulee = 0'
+    )
+    .get(jour);
 
   return {
     jour,
+    // Debut du service affiche : null quand on relit une journee entiere.
+    depuis: borne,
+    sessionId: service,
+    serviceEnCours: Boolean(service),
+    jourEntier: { nombreVentes: jourEntier.nombre, totalTtc: jourEntier.ttc },
     nombreVentes: totaux.nombre,
     totalTtc: totaux.ttc,
     totalRetoursClients: retours.total,
@@ -786,7 +834,8 @@ function cloture(base, jour) {
  * maquis, c'est la base de la commission ; en boutique, c'est le controle de
  * caisse par personne.
  */
-function parServeur(base, jour) {
+function parServeur(base, jour, { sessionId = null } = {}) {
+  const service = sessionId ?? null;
   return base
     .prepare(
       'SELECT utilisateurs.id AS id, utilisateurs.nom AS nom, ' +
@@ -794,10 +843,11 @@ function parServeur(base, jour) {
         "COALESCE(SUM(CASE WHEN ventes.paiement_credit = 1 THEN ventes.total_ttc ELSE 0 END), 0) AS credit " +
         'FROM ventes JOIN utilisateurs ON utilisateurs.id = ventes.utilisateur_id ' +
         'WHERE date(ventes.date_vente) = ? AND ventes.annulee = 0 ' +
+        'AND (? IS NULL OR ventes.caisse_id = ?) ' +
         'GROUP BY utilisateurs.id, utilisateurs.nom ' +
         'ORDER BY total DESC, nom COLLATE NOCASE'
     )
-    .all(jour)
+    .all(jour, service, service)
     .map((l) => ({ id: l.id, nom: l.nom, nombre: l.nombre, total: l.total, credit: l.credit }));
 }
 

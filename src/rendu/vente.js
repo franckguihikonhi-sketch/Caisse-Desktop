@@ -627,8 +627,11 @@ const Vente = {
       cle: 'note-' + l.id,
       ligneNoteId: l.id,
       reference: l.reference,
-      designation: l.designation,
+      designation: (l.demi ? '1/2 ' : '') + l.designation,
       prixUnitaire: l.prixUnitaire,
+      prixCatalogue: l.prixCatalogue ?? l.prixUnitaire,
+      prixModifie: Boolean(l.prixModifie),
+      demi: Boolean(l.demi),
       tauxTva: l.tauxTva,
       quantite: l.quantite,
       uniteVente: l.uniteVente,
@@ -1119,10 +1122,12 @@ const Vente = {
     return creer('div', { classe: 'prix-achats' }, lignes);
   },
 
-  clePanier(reference, unite, matiereId = null) {
+  clePanier(reference, unite, matiereId = null, demi = false) {
     // La matiere fait partie de la cle : une brochette de cabri et une de
     // poulet sont deux lignes, sinon le cuisinier ne saurait pas quoi faire.
-    return reference + '|' + (unite ?? 'piece') + (matiereId ? '|m' + matiereId : '');
+    // La demi-assiette aussi : elle n'a ni le meme prix ni la meme part.
+    return reference + '|' + (unite ?? 'piece')
+      + (matiereId ? '|m' + matiereId : '') + (demi ? '|demi' : '');
   },
 
   stockReserve(article) {
@@ -1406,19 +1411,24 @@ const Vente = {
       return;
     }
 
-    const cle = this.clePanier(article.reference, uniteVente, matiereId);
+    const demi = Boolean(options.demi);
+    const cle = this.clePanier(article.reference, uniteVente, matiereId, demi);
     const ligne = this.panier.find((l) => l.cle === cle);
     if (ligne) {
       ligne.quantite += qte;
       if (!options.silencieux) annoncer(article.designation + ' ' + ligne.quantite + ' ' + libelleUnite(uniteVente, ligne.quantite));
     } else {
+      const catalogue = prixUnite(article, uniteVente);
       this.panier.push({
         cle,
         reference: article.reference,
-        designation: article.designation,
+        designation: demi ? '1/2 ' + article.designation : article.designation,
         // La viande retenue voyage avec la ligne jusqu'a l'encaissement.
         matiereId,
-        prixUnitaire: prixUnite(article, uniteVente),
+        // Demi-assiette : moitie du prix, moitie de la matiere.
+        demi,
+        prixCatalogue: catalogue,
+        prixUnitaire: demi ? Math.ceil(catalogue / 2) : catalogue,
         tauxTva: article.tauxTva,
         quantite: qte,
         uniteVente,
@@ -1500,6 +1510,96 @@ const Vente = {
     this.afficherResultats();
   },
 
+  /**
+   * Change le prix d'une ligne.
+   *
+   * Le prix de la carte n'est pas toujours celui qu'on encaisse : geste
+   * commercial a un habitue, prix du jour negocie, arrangement de fin de
+   * soiree. La caissiere tape le montant, la caisse obeit - et garde le prix
+   * de la carte a cote pour que l'historique dise de combien on s'en est
+   * ecarte.
+   */
+  async definirPrixLigne(ligne) {
+    const catalogue = ligne.prixCatalogue ?? ligne.prixUnitaire;
+    const valeur = await ouvrirBoite((fermer) => {
+      const champ = creer('input', {
+        attributs: {
+          type: 'number', min: '0', step: '5', value: String(ligne.prixUnitaire),
+          inputmode: 'numeric', 'aria-label': 'Nouveau prix',
+        },
+      });
+      const valider = () => fermer(Number(champ.value));
+      champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') valider(); });
+      setTimeout(() => { champ.focus(); champ.select(); }, 30);
+      return creer('div', {}, [
+        creer('h3', { texte: 'Prix de ' + ligne.designation }),
+        creer('p', { classe: 'aide', texte: 'Prix de la carte : ' + formater(catalogue) + '.' }),
+        creer('label', { texte: 'Prix a encaisser (F)' }, [champ]),
+        creer('div', { classe: 'actions' }, [
+          creer('button', { classe: 'bouton discret', texte: 'Annuler', sur: { click: () => fermer(null) } }),
+          creer('button', {
+            classe: 'bouton discret', texte: 'Prix de la carte',
+            sur: { click: () => fermer(catalogue) },
+          }),
+          creer('button', { classe: 'bouton', texte: 'Appliquer', sur: { click: valider } }),
+        ]),
+      ]);
+    });
+
+    if (valeur === null || !Number.isFinite(valeur) || valeur < 0) return;
+    const prix = Math.round(valeur);
+
+    if (this.noteActive && ligne.ligneNoteId) {
+      try {
+        this.noteActive = await appeler(window.caisse.notes.changerPrix({
+          id: this.noteActive.id, ligneId: ligne.ligneNoteId, prixUnitaire: prix,
+        }));
+        this.chargerPanierDepuisNote();
+        await this.chargerNotes();
+      } catch (erreur) {
+        return annoncer(erreur.message, 'erreur');
+      }
+    } else {
+      ligne.prixUnitaire = prix;
+      ligne.prixModifie = prix !== catalogue;
+    }
+    annoncer(ligne.designation + ' : prix mis a ' + formater(prix) + '.');
+    this.afficherPanier();
+    this.afficherResultats();
+  },
+
+  /**
+   * Bascule une ligne en demi-portion, ou la ramene en assiette entiere.
+   * Un enfant mange une demi-part : moitie du prix, moitie de la matiere
+   * prise a la reserve.
+   */
+  async basculerDemi(ligne) {
+    const demi = !ligne.demi;
+
+    if (this.noteActive && ligne.ligneNoteId) {
+      try {
+        this.noteActive = await appeler(window.caisse.notes.changerDemi({
+          id: this.noteActive.id, ligneId: ligne.ligneNoteId, demi,
+        }));
+        this.chargerPanierDepuisNote();
+        await this.chargerNotes();
+      } catch (erreur) {
+        return annoncer(erreur.message, 'erreur');
+      }
+    } else {
+      const nom = ligne.designation.replace(/^1\/2 /, '');
+      const catalogue = ligne.prixCatalogue ?? ligne.prixUnitaire;
+      ligne.demi = demi;
+      ligne.designation = demi ? '1/2 ' + nom : nom;
+      ligne.prixUnitaire = demi ? Math.ceil(catalogue / 2) : catalogue;
+      ligne.prixModifie = false;
+      ligne.cle = this.clePanier(ligne.reference, ligne.uniteVente, ligne.matiereId ?? null, demi);
+    }
+    annoncer(demi ? 'Demi-portion : ' + ligne.designation : 'Portion entiere : ' + ligne.designation);
+    this.afficherPanier();
+    this.afficherResultats();
+  },
+
   async definirRemiseLigne(ligne) {
     const valeur = await ouvrirBoite((fermer) => {
       const champ = creer('input', {
@@ -1537,16 +1637,40 @@ const Vente = {
       const unite = ligne.uniteVente === 'carton'
         ? ' ' + libelleUnite('carton', ligne.quantite) + ' (' + ligne.facteurStock + ' pieces/carton)'
         : ' ' + libelleUnite('piece', ligne.quantite);
+      const catalogue = ligne.prixCatalogue ?? ligne.prixUnitaire;
+      const prixRetouche = Boolean(ligne.prixModifie)
+        || (!ligne.demi && catalogue !== ligne.prixUnitaire);
       const detail = ligne.quantite + unite + ' x ' + formater(ligne.prixUnitaire) +
+        (prixRetouche ? ' (carte : ' + formater(catalogue) + ')' : '') +
         (ligne.remisePourcent > 0 ? '  -' + ligne.remisePourcent + ' %' : '');
 
       zone.append(creer('div', { classe: 'ligne-panier' }, [
         creer('div', {}, [
           creer('div', { classe: 'designation', texte: ligne.designation }),
           creer('div', {
-            classe: 'detail', texte: detail,
+            classe: 'detail' + (prixRetouche ? ' prix-retouche' : ''), texte: detail,
             attributs: { title: 'Cliquer pour une remise sur cette ligne' },
             sur: { click: () => this.definirRemiseLigne(ligne) },
+          }),
+        ]),
+        // Deux gestes demandes par la salle : changer le prix d'une ligne, et
+        // servir une demi-assiette.
+        creer('div', { classe: 'actions-ligne' }, [
+          creer('button', {
+            classe: 'bouton-ligne prix',
+            texte: 'Prix',
+            attributs: { type: 'button', title: 'Changer le prix de cette ligne' },
+            sur: { click: () => this.definirPrixLigne(ligne) },
+          }),
+          creer('button', {
+            classe: 'bouton-ligne demi' + (ligne.demi ? ' actif' : ''),
+            texte: '1/2',
+            attributs: {
+              type: 'button',
+              title: ligne.demi ? 'Revenir a une portion entiere' : 'Servir une demi-portion',
+              'aria-pressed': ligne.demi ? 'true' : 'false',
+            },
+            sur: { click: () => this.basculerDemi(ligne) },
           }),
         ]),
         creer('div', { classe: 'quantite' }, [
@@ -1669,6 +1793,10 @@ const Vente = {
             uniteVente: l.uniteVente,
             remisePourcent: l.remisePourcent,
             matiereId: l.matiereId ?? null,
+            // Le prix affiche est celui que la caissiere a sous les yeux :
+            // c'est lui qui doit etre encaisse, meme s'il a ete retouche.
+            prixUnitaire: l.prixUnitaire,
+            demi: Boolean(l.demi),
           })),
         }));
 

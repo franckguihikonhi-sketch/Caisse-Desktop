@@ -259,7 +259,7 @@ label > input, label > select { color: var(--texte); }
 
 .ligne-panier {
   display: grid;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: 1fr auto auto auto auto;
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -268,6 +268,35 @@ label > input, label > select { color: var(--texte); }
 
 .ligne-panier .designation { font-weight: 600; }
 .ligne-panier .detail { color: var(--texte-doux); font-size: 12px; }
+
+/* Un prix retouche se voit : le controle de caisse doit pouvoir le reperer
+   d'un coup d'oeil sur l'ecran comme sur le ticket. */
+.ligne-panier .detail.prix-retouche { color: var(--accent); font-weight: 700; }
+
+/* Changer le prix, servir une demi-part : deux gestes frequents en salle,
+   donc deux boutons sur la ligne, assez larges pour le doigt. */
+.ligne-panier .actions-ligne { display: flex; gap: 6px; }
+
+.ligne-panier .bouton-ligne {
+  min-width: 46px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  background: var(--fond-panneau);
+  color: var(--texte-doux);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ligne-panier .bouton-ligne:hover { border-color: var(--accent); color: var(--texte); }
+
+.ligne-panier .bouton-ligne.actif {
+  border-color: var(--accent);
+  background: rgba(18, 165, 148, 0.18);
+  color: var(--texte);
+}
 .ligne-panier .quantite { display: flex; align-items: center; gap: 6px; }
 
 .ligne-panier .quantite button {
@@ -7208,8 +7237,11 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   top: 50%;
   transform: translateY(-50%);
   z-index: 41;
-  width: min(420px, calc(100vw - 92px));
+  width: min(560px, calc(100vw - 92px));
   padding: 10px;
+  /* Le pave se promene au doigt : pas de selection de texte parasite. */
+  user-select: none;
+  touch-action: none;
   border: 1px solid var(--bord);
   border-radius: 14px;
   background: var(--fond-panneau);
@@ -7222,27 +7254,44 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 8px;
+  /* Toute la barre sert de poignee : c'est la qu'on attrape le clavier. */
+  cursor: grab;
+}
+
+.pave-clavier.en-deplacement { opacity: 0.92; }
+.pave-clavier.en-deplacement .entete-pave { cursor: grabbing; }
+
+.poignee-pave {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  color: var(--texte-doux);
+  font-size: 18px;
+  line-height: 1;
 }
 
 .cible-pave {
   min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   color: var(--texte-doux);
-  font-size: 11.5px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .fermer-pave {
   flex: 0 0 auto;
-  padding: 4px 10px;
+  padding: 7px 14px;
   border: 1px solid var(--bord);
   border-radius: 8px;
   background: transparent;
   color: var(--texte-doux);
-  font-size: 11.5px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
 }
+
+.fermer-pave.taille-pave { font-size: 15px; }
 
 .fermer-pave:hover { border-color: var(--accent); color: var(--texte); }
 
@@ -7254,22 +7303,32 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 
 .rangee-pave:last-child { margin-bottom: 0; }
 
-/* Touches larges : on tape avec le doigt, pas avec une souris. */
+/* Touches larges : on tape avec le doigt, pas avec une souris. Trois tailles
+   au choix, le bouton A+ de l'en-tete passe de l'une a l'autre et la retient.
+   Les valeurs ci-dessous sont celles de la taille « moyen » ; les classes
+   posees sur le pave les augmentent. */
 .touche-pave {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 46px;
+  min-height: 54px;
   padding: 0 4px;
   border: 1px solid var(--bord);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
   color: inherit;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.touches-pave.chiffres .touche-pave { min-height: 54px; font-size: 20px; }
+.touches-pave.chiffres .touche-pave { min-height: 62px; font-size: 26px; }
+
+.pave-clavier.taille-grand .touche-pave { min-height: 64px; font-size: 25px; }
+.pave-clavier.taille-grand .touches-pave.chiffres .touche-pave { min-height: 74px; font-size: 32px; }
+
+.pave-clavier.taille-geant { width: min(720px, calc(100vw - 40px)); }
+.pave-clavier.taille-geant .touche-pave { min-height: 76px; font-size: 31px; }
+.pave-clavier.taille-geant .touches-pave.chiffres .touche-pave { min-height: 88px; font-size: 40px; }
 
 .touche-pave:active { background: var(--accent); color: #ffffff; }
 
@@ -7278,7 +7337,9 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
   background: rgba(229, 72, 77, 0.12);
 }
 
-.touche-pave.espace { flex: 2 1 0; font-size: 12.5px; }
+.touche-pave.espace { flex: 2 1 0; font-size: 16px; }
+.pave-clavier.taille-grand .touche-pave.espace { font-size: 18px; }
+.pave-clavier.taille-geant .touche-pave.espace { font-size: 22px; }
 
 /* Ecran etroit : le pave prend toute la largeur sous les boutons. */
 @media (max-width: 760px) {

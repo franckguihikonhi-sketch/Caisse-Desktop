@@ -63,11 +63,24 @@ test('les tournees s ajoutent et se regroupent sur une seule ligne', () => {
   assert.equal(articles.lireParReference(base, 'BIE').stock, 20);
 });
 
-test('le prix vient de la base, pas de ce que l ecran envoie', () => {
+test('sans prix tape, le prix vient de la carte', () => {
   const { base, patron } = salle();
   const table = notes.ouvrir(base, { libelle: 'Table 2', utilisateurId: patron.id });
-  const apres = notes.ajouterLigne(base, table.id, { reference: 'BIE', quantite: 1, prixUnitaire: 1, utilisateurId: patron.id });
+  const apres = notes.ajouterLigne(base, table.id, { reference: 'BIE', quantite: 1, utilisateurId: patron.id });
   assert.equal(apres.lignes[0].prixUnitaire, 1000);
+  assert.equal(apres.lignes[0].prixModifie, false);
+});
+
+test('un prix tape a la main s applique, et se voit sur la ligne', () => {
+  const { base, patron } = salle();
+  const table = notes.ouvrir(base, { libelle: 'Table 9', utilisateurId: patron.id });
+  const apres = notes.ajouterLigne(base, table.id, {
+    reference: 'BIE', quantite: 2, prixUnitaire: 800, utilisateurId: patron.id,
+  });
+  assert.equal(apres.lignes[0].prixUnitaire, 800);
+  assert.equal(apres.lignes[0].prixCatalogue, 1000);
+  assert.equal(apres.lignes[0].prixModifie, true);
+  assert.equal(apres.totalTtc, 1600);
 });
 
 test('corriger une quantite, et la mettre a zero retire la ligne', () => {

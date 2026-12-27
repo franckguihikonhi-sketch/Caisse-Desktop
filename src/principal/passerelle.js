@@ -71,6 +71,8 @@ contextBridge.exposeInMainWorld('caisse', {
     ouvrirSurTable: appeler('notes:ouvrirSurTable'),
     ajouterLigne: appeler('notes:ajouterLigne'),
     changerQuantite: appeler('notes:changerQuantite'),
+    changerPrix: appeler('notes:changerPrix'),
+    changerDemi: appeler('notes:changerDemi'),
     renommer: appeler('notes:renommer'),
     scinder: appeler('notes:scinder'),
     encaisser: appeler('notes:encaisser'),

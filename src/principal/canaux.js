@@ -311,9 +311,22 @@ function enregistrerCanaux(bd, session) {
     }).id), droit(P.VENTE_ENCAISSER,
       (_a, r) => ({ action: 'creation', entite: 'vente', entiteId: r.id, resume: r.numero + ' - ' + r.panier.totalTtc + ' F', details: { lignes: r.panier.lignes.length, client: r.client?.nom || null } })));
   repondre('ventes:lire', ({ id }) => ventes.lire(bd, id), droit(P.VENTE_LIRE));
-  repondre('ventes:journal', ({ jour: j } = {}) => ventes.journal(bd, j ?? jour()), droit(P.CAISSE_JOURNAL));
-  repondre('ventes:cloture', ({ jour: j } = {}) => ventes.cloture(bd, j ?? jour()), droit(P.CAISSE_JOURNAL));
-  repondre('ventes:parServeur', ({ jour: j } = {}) => ventes.parServeur(bd, j ?? jour()), droit(P.CAISSE_JOURNAL));
+  /* Plusieurs caissieres se relaient, chacune sa demi-journee. Le journal et
+     la cloture ne montrent donc que le **service en cours** : celui de la
+     session de caisse ouverte. A la fermeture, tout repart de zero pour la
+     suivante. On relit une journee passee en demandant explicitement
+     `toutLeJour`, et le cumul du jour reste affiche en rappel. */
+  const serviceEnCours = (demande = {}) => {
+    if (demande.toutLeJour) return {};
+    const session = caisse.ouverte(bd);
+    return session ? { sessionId: session.id, depuis: session.ouverteLe } : {};
+  };
+  repondre('ventes:journal', (d = {}) =>
+    ventes.journal(bd, d?.jour ?? jour(), serviceEnCours(d)), droit(P.CAISSE_JOURNAL));
+  repondre('ventes:cloture', (d = {}) =>
+    ventes.cloture(bd, d?.jour ?? jour(), serviceEnCours(d)), droit(P.CAISSE_JOURNAL));
+  repondre('ventes:parServeur', (d = {}) =>
+    ventes.parServeur(bd, d?.jour ?? jour(), serviceEnCours(d)), droit(P.CAISSE_JOURNAL));
   repondre('ventes:annuler', ({ id, motif }) => ventes.annuler(bd, id, motif, session.utilisateur.id), droit(P.VENTE_ANNULER,
     (a, r) => ({ action: 'annulation', entite: 'vente', entiteId: a.id, resume: r.numero + ' annulee - ' + (a.motif || '') })));
   repondre('ventes:retourner', (donnees) =>
@@ -339,6 +352,14 @@ function enregistrerCanaux(bd, session) {
     notes.ajouterLigne(bd, id, { ...ligne, utilisateurId: session.utilisateur.id }), droit(P.VENTE_ENCAISSER));
   repondre('notes:changerQuantite', ({ id, ligneId, quantite }) =>
     notes.changerQuantite(bd, id, ligneId, quantite), droit(P.VENTE_ENCAISSER));
+  /* Changer le prix d'une ligne laisse une trace : c'est de l'argent qui ne
+     rentre pas, le patron doit pouvoir le relire dans l'historique. */
+  repondre('notes:changerPrix', ({ id, ligneId, prixUnitaire }) =>
+    notes.changerPrix(bd, id, ligneId, prixUnitaire), droit(P.VENTE_ENCAISSER,
+      (a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.id,
+        resume: r.libelle + ' - prix d une ligne mis a ' + a.prixUnitaire + ' F' })));
+  repondre('notes:changerDemi', ({ id, ligneId, demi }) =>
+    notes.changerDemi(bd, id, ligneId, demi), droit(P.VENTE_ENCAISSER));
   repondre('notes:renommer', ({ id, libelle, table = null }) => notes.renommer(bd, id, libelle, { table }), droit(P.VENTE_ENCAISSER,
     (_a, r) => ({ action: 'modification', entite: 'note_table', entiteId: r.id, resume: r.numero + ' deplacee vers ' + r.libelle })));
   repondre('notes:scinder', ({ id, libelle, table = null, parts }) =>

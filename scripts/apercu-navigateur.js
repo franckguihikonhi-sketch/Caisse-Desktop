@@ -167,6 +167,16 @@ window.caisse = {
     const i=n.lignes.findIndex(l=>l.id===ligneId);
     if(i>=0){ if(Number(quantite)<=0) n.lignes.splice(i,1); else n.lignes[i].quantite=Number(quantite); }
     return Salle.totaux(n);}),
+  changerPrix:({id,ligneId,prixUnitaire})=>repondre(()=>{const n=Salle.trouver(id);
+    const l=n.lignes.find(x=>x.id===ligneId);
+    if(l){ l.prixCatalogue=l.prixCatalogue??l.prixUnitaire; l.prixUnitaire=Math.round(Number(prixUnitaire)||0);
+      l.prixModifie=l.prixUnitaire!==l.prixCatalogue; }
+    return Salle.totaux(n);}),
+  changerDemi:({id,ligneId,demi})=>repondre(()=>{const n=Salle.trouver(id);
+    const l=n.lignes.find(x=>x.id===ligneId);
+    if(l){ const carte=l.prixCatalogue??l.prixUnitaire; l.prixCatalogue=carte; l.demi=Boolean(demi);
+      l.prixUnitaire=l.demi?Math.ceil(carte/2):carte; l.prixModifie=false; }
+    return Salle.totaux(n);}),
   retirerLigne:({id,ligneId})=>repondre(()=>{const n=Salle.trouver(id);
     n.lignes=n.lignes.filter(l=>l.id!==ligneId);return Salle.totaux(n);}),
   scinder:({id,libelle,parts})=>repondre(()=>{

@@ -163,14 +163,31 @@ test('les ventes du jour se numerotent a la suite', () => {
   assert.match(ventes.enregistrer(base, commande).numero, /-0003$/);
 });
 
-test('le prix vient de la base, pas du panier envoye', () => {
+test('le prix tape a la main est accepte, et le prix de la carte reste trace', () => {
   const { base, caissier } = caisseNeuve();
+  // La patronne fait un geste a un habitue : 150 au lieu de 200. La caisse
+  // obeit, mais garde le prix de la carte a cote pour l'historique.
   const vendue = ventes.enregistrer(base, {
-    lignes: [{ reference: 'PAIN', quantite: 1, prixUnitaire: 1, tauxTva: 0 }],
+    lignes: [{ reference: 'PAIN', quantite: 1, prixUnitaire: 150 }],
     paiement: { mode: 'carte' },
     utilisateurId: caissier.id,
   });
-  assert.equal(vendue.panier.totalTtc, 200);
+  assert.equal(vendue.panier.totalTtc, 150);
+
+  const ligne = base.prepare('SELECT prix_unitaire, prix_catalogue FROM lignes_vente WHERE vente_id = ?')
+    .get(vendue.id);
+  assert.equal(ligne.prix_unitaire, 150);
+  assert.equal(ligne.prix_catalogue, 200, 'le prix de la carte doit rester lisible');
+});
+
+test('sans prix tape, c est toujours le prix de la carte qui s applique', () => {
+  const { base, caissier } = caisseNeuve();
+  const vendue = ventes.enregistrer(base, {
+    lignes: [{ reference: 'PAIN', quantite: 1, tauxTva: 0 }],
+    paiement: { mode: 'carte' },
+    utilisateurId: caissier.id,
+  });
+  assert.equal(vendue.panier.totalTtc, 200, 'un taux de TVA envoye par l ecran ne change rien');
 });
 
 test('la marge commerciale est enregistree au moment de la vente', () => {

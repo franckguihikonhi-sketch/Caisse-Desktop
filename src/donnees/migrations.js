@@ -949,6 +949,24 @@ const MIGRATIONS = [
       );
     },
   },
+  {
+    version: 30,
+    intitule: 'Prix modifiable pendant la vente, et demi-portion',
+    appliquer(base) {
+      // Deux demandes de la salle, un seul mecanisme : une ligne peut porter
+      // un prix different de celui de la carte.
+      //  - le prix libre : la patronne fait un geste commercial au client ;
+      //  - la demi-portion : un enfant mange une demi assiette.
+      // On garde le prix de la carte a cote (prix_catalogue) pour que
+      // l'historique dise toujours de combien on s'est ecarte.
+      base.exec('ALTER TABLE lignes_note ADD COLUMN prix_catalogue INTEGER');
+      base.exec('ALTER TABLE lignes_note ADD COLUMN demi INTEGER NOT NULL DEFAULT 0');
+      base.exec('ALTER TABLE lignes_vente ADD COLUMN prix_catalogue INTEGER');
+      base.exec('ALTER TABLE lignes_vente ADD COLUMN demi INTEGER NOT NULL DEFAULT 0');
+      base.exec('UPDATE lignes_note SET prix_catalogue = prix_unitaire WHERE prix_catalogue IS NULL');
+      base.exec('UPDATE lignes_vente SET prix_catalogue = prix_unitaire WHERE prix_catalogue IS NULL');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -966,6 +984,10 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'lignes_note', colonne: 'matiere_id', definition: 'INTEGER' },
   { table: 'lignes_vente', colonne: 'matiere_id', definition: 'INTEGER' },
   { table: 'notes_table', colonne: 'cuisine_decomptee', definition: 'INTEGER NOT NULL DEFAULT 1' },
+  { table: 'lignes_note', colonne: 'prix_catalogue', definition: 'INTEGER' },
+  { table: 'lignes_note', colonne: 'demi', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'lignes_vente', colonne: 'prix_catalogue', definition: 'INTEGER' },
+  { table: 'lignes_vente', colonne: 'demi', definition: 'INTEGER NOT NULL DEFAULT 0' },
 ]);
 
 function tableExiste(base, table) {

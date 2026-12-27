@@ -24,6 +24,7 @@ const { exigerMotif } = require('../metier/motif-obligatoire');
 const conditionnement = require('../metier/conditionnement');
 const serviceSalle = require('../metier/service-salle');
 const panier = require('../metier/panier');
+const { prixApplique } = require('../metier/prix-ligne');
 const articles = require('./articles');
 const { lireParametres } = require('./base');
 const ventes = require('./ventes');
@@ -104,6 +105,12 @@ function ligneEnLigne(l) {
     reference: l.reference,
     designation: l.designation,
     prixUnitaire: l.prix_unitaire,
+    // Le prix de la carte, pour que l'ecran puisse dire « 2 500 au lieu de
+    // 3 000 » quand un prix a ete change a la main.
+    prixCatalogue: l.prix_catalogue ?? l.prix_unitaire,
+    prixModifie: (l.prix_catalogue ?? l.prix_unitaire) !== l.prix_unitaire,
+    // Une demi-assiette : moitie du prix, moitie de la matiere.
+    demi: l.demi === 1,
     quantite: l.quantite,
     uniteVente: l.unite_vente,
     facteurStock: l.facteur_stock,
@@ -118,7 +125,8 @@ function ligneEnLigne(l) {
     matiereId: l.matiere_id ?? null,
     matiere: l.matiere_nom ?? null,
     // Ce que le serveur et le cuisinier doivent lire sur la ligne.
-    designationServie: l.matiere_nom ? l.designation + ' (' + l.matiere_nom + ')' : l.designation,
+    designationServie: (l.demi === 1 ? '1/2 ' : '')
+      + (l.matiere_nom ? l.designation + ' (' + l.matiere_nom + ')' : l.designation),
   };
 }
 
@@ -282,6 +290,11 @@ function lister(base, { statut = 'ouverte' } = {}) {
 function ajouterLigne(base, id, {
   reference, quantite = 1, uniteVente = 'piece', remisePourcent = 0,
   matiereId = null, utilisateurId = null,
+  // Prix tape a la main par la caissiere : un geste commercial, un prix du
+  // jour. Vide = le prix de la carte.
+  prixUnitaire = null,
+  // Demi-assiette : la moitie du prix, la moitie de la matiere.
+  demi = false,
 } = {}) {
   return base.transaction(() => {
     exigerNoteOuverte(base, id);
@@ -293,7 +306,9 @@ function ajouterLigne(base, id, {
     const unite = conditionnement.normaliserUnite(uniteVente);
     conditionnement.verifierVendable(article, unite);
     const facteur = conditionnement.facteurStock(article, unite);
-    const prix = conditionnement.prixPourUnite(article, unite);
+    const catalogue = conditionnement.prixPourUnite(article, unite);
+    const moitie = Boolean(demi);
+    const prix = prixApplique(catalogue, { prixUnitaire, demi: moitie });
     const remise = Number(remisePourcent) || 0;
     if (remise < 0 || remise > 100) throw new RangeError('Remise hors de 0 a 100 %.');
 
@@ -303,7 +318,8 @@ function ajouterLigne(base, id, {
     const retenue = cuisine.lireFiche(base, article.id).length > 0 ? matiereId : null;
     cuisine.consommerCommande(base, {
       articleId: article.id,
-      quantite,
+      // Une demi-assiette ne prend que la moitie du poisson.
+      quantite: moitie ? quantite / 2 : quantite,
       matiereId: retenue,
       motif: 'Commande ' + (lire(base, id).libelle ?? ''),
       utilisateurId,
@@ -315,9 +331,9 @@ function ajouterLigne(base, id, {
     const existante = base
       .prepare(
         'SELECT * FROM lignes_note WHERE note_id = ? AND article_id IS ? AND unite_vente = ? ' +
-          'AND prix_unitaire = ? AND remise_pourcent = ? AND matiere_id IS ? LIMIT 1'
+          'AND prix_unitaire = ? AND remise_pourcent = ? AND matiere_id IS ? AND demi = ? LIMIT 1'
       )
-      .get(id, article.id, unite, prix, remise, retenue);
+      .get(id, article.id, unite, prix, remise, retenue, moitie ? 1 : 0);
 
     if (existante) {
       base.prepare('UPDATE lignes_note SET quantite = ? WHERE id = ?')
@@ -327,11 +343,12 @@ function ajouterLigne(base, id, {
         .prepare(
           'INSERT INTO lignes_note (note_id, article_id, reference, designation, prix_unitaire, ' +
             'quantite, unite_vente, facteur_stock, taux_tva, remise_pourcent, ajoutee_le, ' +
-            'ajoutee_par_id, matiere_id) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'ajoutee_par_id, matiere_id, prix_catalogue, demi) ' +
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .run(id, article.id, article.reference, article.designation, prix, quantite, unite,
-          facteur, article.tauxTva, remise, horodater(), utilisateurId, retenue);
+          facteur, article.tauxTva, remise, horodater(), utilisateurId, retenue,
+          catalogue, moitie ? 1 : 0);
     }
     return lire(base, id);
   })();
@@ -356,7 +373,7 @@ function changerQuantite(base, id, ligneId, quantite) {
     if (ecart !== 0 && ligne.article_id) {
       const commande = {
         articleId: ligne.article_id,
-        quantite: Math.abs(ecart),
+        quantite: ligne.demi === 1 ? Math.abs(ecart) / 2 : Math.abs(ecart),
         matiereId: ligne.matiere_id ?? null,
         motif: ecart > 0 ? 'Commande en plus' : 'Commande retiree',
       };
@@ -366,6 +383,55 @@ function changerQuantite(base, id, ligneId, quantite) {
 
     if (quantite === 0) base.prepare('DELETE FROM lignes_note WHERE id = ?').run(ligneId);
     else base.prepare('UPDATE lignes_note SET quantite = ? WHERE id = ?').run(quantite, ligneId);
+    return lire(base, id);
+  })();
+}
+
+/**
+ * Change le prix d'une ligne deja posee.
+ *
+ * Le client discute le prix une fois l'assiette servie : la caissiere corrige
+ * sur l'addition, sans avoir a tout ressaisir. Le prix de la carte reste
+ * enregistre a cote, et le passage se lit dans l'historique.
+ */
+function changerPrix(base, id, ligneId, prixUnitaire) {
+  return base.transaction(() => {
+    exigerNoteOuverte(base, id);
+    const ligne = base.prepare('SELECT * FROM lignes_note WHERE id = ? AND note_id = ?').get(ligneId, id);
+    if (!ligne) throw new RangeError('Ligne introuvable sur cette note.');
+    const prix = prixApplique(ligne.prix_catalogue ?? ligne.prix_unitaire, { prixUnitaire });
+    base.prepare('UPDATE lignes_note SET prix_unitaire = ? WHERE id = ?').run(prix, ligneId);
+    return lire(base, id);
+  })();
+}
+
+/**
+ * Bascule une ligne en demi-portion, ou la ramene en portion entiere.
+ * La matiere suit : passer en demi rend la moitie du poisson a la reserve.
+ */
+function changerDemi(base, id, ligneId, demi) {
+  return base.transaction(() => {
+    exigerNoteOuverte(base, id);
+    const ligne = base.prepare('SELECT * FROM lignes_note WHERE id = ? AND note_id = ?').get(ligneId, id);
+    if (!ligne) throw new RangeError('Ligne introuvable sur cette note.');
+    const moitie = Boolean(demi);
+    if ((ligne.demi === 1) === moitie) return lire(base, id);
+
+    if (ligne.article_id) {
+      const cuisine = require('./cuisine');
+      const commande = {
+        articleId: ligne.article_id,
+        quantite: ligne.quantite / 2,
+        matiereId: ligne.matiere_id ?? null,
+        motif: moitie ? 'Passage en demi-portion' : 'Retour en portion entiere',
+      };
+      if (moitie) cuisine.rendreCommande(base, commande);
+      else cuisine.consommerCommande(base, commande);
+    }
+
+    const catalogue = ligne.prix_catalogue ?? ligne.prix_unitaire;
+    base.prepare('UPDATE lignes_note SET demi = ?, prix_unitaire = ? WHERE id = ?')
+      .run(moitie ? 1 : 0, prixApplique(catalogue, { demi: moitie }), ligneId);
     return lire(base, id);
   })();
 }
@@ -584,7 +650,8 @@ function enCours(base) {
 }
 
 module.exports = {
-  ouvrir, ouvrirSurTable, notesDeTable, nomGroupeLibre, lister, lire, ajouterLigne, changerQuantite, retirerLigne,
+  ouvrir, ouvrirSurTable, notesDeTable, nomGroupeLibre, lister, lire, ajouterLigne,
+  changerQuantite, changerPrix, changerDemi, retirerLigne,
   renommer, scinder, encaisser, annuler, enCours,
   lignesAEnvoyer, marquerEnvoyees, STATUTS,
 };
