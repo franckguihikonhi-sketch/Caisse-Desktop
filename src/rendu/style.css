@@ -520,6 +520,62 @@ label.case input { width: auto; margin: 0; }
 .choix-ligne:hover { border-color: var(--accent); background: rgba(18, 165, 148, 0.1); }
 .choix-ligne span { color: var(--texte-doux); font-size: 12px; }
 
+/* --- Ce qui entre dans le plat -------------------------------------------
+   La fiche s'affiche a chaque commande : le serveur decoche ce que la
+   cuisine ne met pas et corrige une quantite au besoin. Tout est dimensionne
+   pour le doigt, pas pour la souris. */
+.boite-preparation { min-width: min(560px, 92vw); }
+
+.liste-preparation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.ligne-preparation {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--fond-champ);
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.ligne-preparation.retenue { border-color: var(--accent); background: rgba(18, 165, 148, 0.12); }
+.ligne-preparation.epuise .etat-matiere { color: var(--alerte); font-weight: 700; }
+
+.ligne-preparation input[type="checkbox"] {
+  width: 26px;
+  height: 26px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ligne-preparation .nom-matiere { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ligne-preparation .etat-matiere { color: var(--texte-doux); font-size: 12px; }
+
+.ligne-preparation .quantite-preparation {
+  width: 92px;
+  min-height: 40px;
+  padding: 0 8px;
+  text-align: right;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ligne-preparation .unite-matiere { color: var(--texte-doux); font-size: 12px; min-width: 74px; }
+
+.ajout-matiere { width: 100%; min-height: 42px; margin-bottom: 8px; }
+
+.avertissement-preparation:empty { display: none; }
+.avertissement-preparation { color: var(--alerte); font-weight: 700; }
+
 @media (max-width: 1180px) {
   .grille-indicateurs { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
   .tableau-bord-panneaux { grid-template-columns: 1fr; }

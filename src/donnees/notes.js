@@ -25,6 +25,7 @@ const conditionnement = require('../metier/conditionnement');
 const serviceSalle = require('../metier/service-salle');
 const panier = require('../metier/panier');
 const { prixApplique } = require('../metier/prix-ligne');
+const metierCuisine = require('../metier/cuisine');
 const articles = require('./articles');
 const { lireParametres } = require('./base');
 const ventes = require('./ventes');
@@ -98,6 +99,18 @@ function exigerLibelleLibre(base, libelle, saufId = null) {
   }
 }
 
+/** La composition rangee en JSON a cote de la ligne, relue sans jamais jeter. */
+function lireComposition(brut) {
+  if (!brut) return null;
+  try {
+    const liste = JSON.parse(brut);
+    return Array.isArray(liste) ? liste : null;
+  } catch (_erreur) {
+    // Une ligne illisible ne doit pas empecher d'afficher l'addition.
+    return null;
+  }
+}
+
 function ligneEnLigne(l) {
   return {
     id: l.id,
@@ -124,6 +137,8 @@ function ligneEnLigne(l) {
     // La matiere retenue a la commande : brochette au cabri ou au poulet.
     matiereId: l.matiere_id ?? null,
     matiere: l.matiere_nom ?? null,
+    // Ce que le serveur a coche comme entrant vraiment dans l'assiette.
+    composition: lireComposition(l.composition),
     // Ce que le serveur et le cuisinier doivent lire sur la ligne.
     designationServie: (l.demi === 1 ? '1/2 ' : '')
       + (l.matiere_nom ? l.designation + ' (' + l.matiere_nom + ')' : l.designation),
@@ -290,6 +305,9 @@ function lister(base, { statut = 'ouverte' } = {}) {
 function ajouterLigne(base, id, {
   reference, quantite = 1, uniteVente = 'piece', remisePourcent = 0,
   matiereId = null, utilisateurId = null,
+  // Ce que le serveur a coche a la commande : la liste des matieres qui
+  // entrent vraiment dans cette assiette-la. Vide = on suit la fiche.
+  composition = null,
   // Prix tape a la main par la caissiere : un geste commercial, un prix du
   // jour. Vide = le prix de la carte.
   prixUnitaire = null,
@@ -315,15 +333,21 @@ function ajouterLigne(base, id, {
     // Le plat consomme sa matiere tout de suite. L'appel est paresseux :
     // cuisine.js lit les parametres, et un require en tete ferait une boucle.
     const cuisine = require('./cuisine');
-    const retenue = cuisine.lireFiche(base, article.id).length > 0 ? matiereId : null;
+    const aUneFiche = cuisine.lireFiche(base, article.id).length > 0;
+    const retenue = aUneFiche ? matiereId : null;
+    const compo = aUneFiche && Array.isArray(composition)
+      ? metierCuisine.nettoyerComposition(composition)
+      : null;
     cuisine.consommerCommande(base, {
       articleId: article.id,
       // Une demi-assiette ne prend que la moitie du poisson.
       quantite: moitie ? quantite / 2 : quantite,
       matiereId: retenue,
+      composition: compo,
       motif: 'Commande ' + (lire(base, id).libelle ?? ''),
       utilisateurId,
     });
+    const compoJson = compo ? JSON.stringify(compo) : null;
 
     // Deux tournees du meme article se regroupent sur une seule ligne - mais
     // pas si la viande differe : une brochette de cabri et une de poulet
@@ -331,9 +355,10 @@ function ajouterLigne(base, id, {
     const existante = base
       .prepare(
         'SELECT * FROM lignes_note WHERE note_id = ? AND article_id IS ? AND unite_vente = ? ' +
-          'AND prix_unitaire = ? AND remise_pourcent = ? AND matiere_id IS ? AND demi = ? LIMIT 1'
+          'AND prix_unitaire = ? AND remise_pourcent = ? AND matiere_id IS ? AND demi = ? ' +
+          'AND composition IS ? LIMIT 1'
       )
-      .get(id, article.id, unite, prix, remise, retenue, moitie ? 1 : 0);
+      .get(id, article.id, unite, prix, remise, retenue, moitie ? 1 : 0, compoJson);
 
     if (existante) {
       base.prepare('UPDATE lignes_note SET quantite = ? WHERE id = ?')
@@ -343,12 +368,12 @@ function ajouterLigne(base, id, {
         .prepare(
           'INSERT INTO lignes_note (note_id, article_id, reference, designation, prix_unitaire, ' +
             'quantite, unite_vente, facteur_stock, taux_tva, remise_pourcent, ajoutee_le, ' +
-            'ajoutee_par_id, matiere_id, prix_catalogue, demi) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'ajoutee_par_id, matiere_id, prix_catalogue, demi, composition) ' +
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .run(id, article.id, article.reference, article.designation, prix, quantite, unite,
           facteur, article.tauxTva, remise, horodater(), utilisateurId, retenue,
-          catalogue, moitie ? 1 : 0);
+          catalogue, moitie ? 1 : 0, compoJson);
     }
     return lire(base, id);
   })();
@@ -375,6 +400,7 @@ function changerQuantite(base, id, ligneId, quantite) {
         articleId: ligne.article_id,
         quantite: ligne.demi === 1 ? Math.abs(ecart) / 2 : Math.abs(ecart),
         matiereId: ligne.matiere_id ?? null,
+        composition: lireComposition(ligne.composition),
         motif: ecart > 0 ? 'Commande en plus' : 'Commande retiree',
       };
       if (ecart > 0) cuisine.consommerCommande(base, commande);
@@ -423,6 +449,7 @@ function changerDemi(base, id, ligneId, demi) {
         articleId: ligne.article_id,
         quantite: ligne.quantite / 2,
         matiereId: ligne.matiere_id ?? null,
+        composition: lireComposition(ligne.composition),
         motif: moitie ? 'Passage en demi-portion' : 'Retour en portion entiere',
       };
       if (moitie) cuisine.rendreCommande(base, commande);

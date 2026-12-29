@@ -967,6 +967,21 @@ const MIGRATIONS = [
       base.exec('UPDATE lignes_vente SET prix_catalogue = prix_unitaire WHERE prix_catalogue IS NULL');
     },
   },
+  {
+    version: 31,
+    intitule: 'La composition retenue a la commande',
+    appliquer(base) {
+      // La fiche dit ce qu'un plat contient d'habitude. La commande dit ce
+      // qu'il contient aujourd'hui : sans attieke pour ce client-la, avec une
+      // part de viande en plus pour celui-ci. Le serveur voit la liste des
+      // matieres au moment ou il pose le plat et coche ce qui entre vraiment
+      // dans l'assiette ; on range son choix a cote de la ligne, en JSON,
+      // pour que la reserve baisse de ce qui a vraiment ete pris et que le
+      // bon de cuisine le dise.
+      base.exec('ALTER TABLE lignes_note ADD COLUMN composition TEXT');
+      base.exec('ALTER TABLE lignes_vente ADD COLUMN composition TEXT');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -976,6 +991,8 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'articles', colonne: 'suivi_stock', definition: 'INTEGER NOT NULL DEFAULT 1' },
   { table: 'articles', colonne: 'categorie', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'envoyee_le', definition: 'TEXT' },
+  { table: 'lignes_note', colonne: 'composition', definition: 'TEXT' },
+  { table: 'lignes_vente', colonne: 'composition', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'quantite_envoyee', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'table_libelle', definition: 'TEXT' },

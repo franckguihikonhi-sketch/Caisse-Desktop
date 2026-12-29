@@ -192,6 +192,71 @@ function consommationDUneCommande(fiche, quantite, matiereChoisieId = null) {
     .map((b) => ({ matiereId: b.matiereId, quantite: Math.round(b.quantite * 1000) / 1000 }));
 }
 
+/**
+ * Nettoie la composition retenue par le serveur a la commande.
+ *
+ * La fiche dit ce qu'un plat contient d'habitude ; la commande dit ce qu'il
+ * contient AUJOURD'HUI. Le client ne veut pas d'attieke, la cuisine n'a plus
+ * d'oignon, le patron rajoute une part de viande : la caisse doit retirer de
+ * la reserve exactement ce que le cuisinier a mis dans l'assiette, pas ce que
+ * la fiche prevoyait.
+ *
+ * On rend une liste propre `[{ matiereId, quantite }]` par portion, les
+ * doublons additionnes et les quantites nulles ecartees.
+ */
+function nettoyerComposition(composition) {
+  if (!Array.isArray(composition)) return [];
+  const parMatiere = new Map();
+  for (const ligne of composition) {
+    const matiereId = Number(ligne?.matiereId);
+    if (!Number.isInteger(matiereId) || matiereId <= 0) continue;
+    // Une case decochee reste dans la liste mais ne consomme rien.
+    if (ligne?.retenue === false) continue;
+    const q = nombre(ligne?.quantite);
+    if (!(q > 0)) continue;
+    parMatiere.set(matiereId, nombre(parMatiere.get(matiereId)) + q);
+  }
+  return [...parMatiere].map(([matiereId, quantite]) => ({
+    matiereId,
+    quantite: Math.round(quantite * 1000) / 1000,
+  }));
+}
+
+/**
+ * Ce que consomme une commande dont le serveur a compose l'assiette lui-meme.
+ * La fiche n'intervient plus : la liste retenue fait foi.
+ */
+function consommationChoisie(composition, quantite) {
+  const portions = nombre(quantite);
+  if (!(portions > 0)) return [];
+  return nettoyerComposition(composition)
+    .map((l) => ({ matiereId: l.matiereId, quantite: Math.round(l.quantite * portions * 1000) / 1000 }))
+    .filter((l) => l.quantite > 0);
+}
+
+/**
+ * La composition proposee d'emblee quand la commande s'affiche : tout ce que
+ * la fiche prevoit, les lignes fixes cochees, les lignes au choix decochees
+ * tant que le serveur n'a pas tranche.
+ */
+function compositionProposee(fiche, matiereChoisieId = null) {
+  const choisie = Number(matiereChoisieId);
+  return (Array.isArray(fiche) ? fiche : []).map((l) => ({
+    matiereId: l.matiereId,
+    matiere: l.matiere,
+    unite: l.unite,
+    quantite: nombre(l.quantite),
+    quantiteLibelle: l.quantiteLibelle,
+    stock: nombre(l.stock),
+    stockLibelle: l.stockLibelle,
+    choix: Boolean(l.choix),
+    // Sans choix a faire, tout part ; avec un choix, seule la matiere
+    // retenue est cochee.
+    retenue: l.choix ? l.matiereId === choisie : true,
+    epuisee: nombre(l.stock) < nombre(l.quantite),
+  }));
+}
+
 /** Ce que coute une ligne de fiche. */
 function coutLigne(l) {
   return nombre(l.quantite) * nombre(l.prixUnitaire ?? l.prix_unitaire);
@@ -302,5 +367,6 @@ module.exports = {
   etatMatiere, libelleEtat, resume,
   verifierLigneFiche, coutMatiere, coutLigne, margePlat,
   partieFixe, partieAuChoix, demandeUnChoix, consommationDUneCommande,
+  nettoyerComposition, consommationChoisie, compositionProposee,
   consommationDUneVente, portionsPossibles, nomValide,
 };

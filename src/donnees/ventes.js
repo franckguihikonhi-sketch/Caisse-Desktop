@@ -6,6 +6,7 @@ const { arrondirEspeces, rendreMonnaie, formater } = require('../metier/monnaie'
 const { exigerMotif } = require('../metier/motif-obligatoire');
 const conditionnement = require('../metier/conditionnement');
 const { prixApplique, portions } = require('../metier/prix-ligne');
+const metierCuisine = require('../metier/cuisine');
 const articles = require('./articles');
 const clients = require('./clients');
 const caisse = require('./caisse');
@@ -101,7 +102,13 @@ function enregistrer(base, {
       // caissiere peut l'avoir tape a la main, ou avoir servi une demi-part.
       const catalogue = conditionnement.prixPourUnite(article, uniteVente);
       const demi = Boolean(l.demi);
+      // Ce que le serveur a coche comme entrant vraiment dans l'assiette ;
+      // sans liste, la fiche du plat s'applique comme avant.
+      const composition = Array.isArray(l.composition)
+        ? metierCuisine.nettoyerComposition(l.composition)
+        : null;
       return {
+        composition,
         articleId: article.id,
         reference: article.reference,
         designation: demi ? '1/2 ' + article.designation : article.designation,
@@ -180,8 +187,8 @@ function enregistrer(base, {
     const poserLigne = base.prepare(
       'INSERT INTO lignes_vente (vente_id, article_id, reference, designation, prix_unitaire, ' +
         'quantite, taux_tva, remise_pourcent, total_ttc, unite_vente, facteur_stock, ' +
-        'prix_achat_unitaire, marge_totale, matiere_id, prix_catalogue, demi) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'prix_achat_unitaire, marge_totale, matiere_id, prix_catalogue, demi, composition) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     panier.lignes.forEach((l, i) => {
@@ -190,7 +197,8 @@ function enregistrer(base, {
       poserLigne.run(vente.lastInsertRowid, source.articleId, l.reference, l.designation,
         l.prixUnitaire, l.quantite, l.tauxTva, l.remisePourcent, l.totalTtc,
         source.uniteVente, source.facteurStock, source.prixAchatUnitaire, margeTotale,
-        lignes[i]?.matiereId ?? null, source.prixCatalogue, source.demi ? 1 : 0);
+        lignes[i]?.matiereId ?? null, source.prixCatalogue, source.demi ? 1 : 0,
+        source.composition ? JSON.stringify(source.composition) : null);
       stocks.mouvement(base, {
         articleId: source.articleId,
         type: 'sortie',
@@ -216,6 +224,7 @@ function enregistrer(base, {
           // Une demi-assiette ne prend que la moitie de la matiere.
           quantite: portions(l.quantite, lignesVerifiees[i].demi),
           matiereId: lignes[i]?.matiereId ?? null,
+          composition: lignesVerifiees[i].composition,
         })),
         venteId: vente.lastInsertRowid,
         numero,

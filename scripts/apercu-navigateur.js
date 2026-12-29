@@ -153,7 +153,7 @@ window.caisse = {
   ouvrir:({libelle,table})=>repondre(()=>Salle.ouvrir(libelle,table)),
   ouvrirSurTable:({table,libelle})=>repondre(()=>Salle.ouvrirSurTable(table,libelle)),
   renommer:({id,libelle})=>repondre(()=>{const n=Salle.trouver(id);n.libelle=Salle.libelleLibre(libelle,n.id);return Salle.totaux(n);}),
-  ajouterLigne:({id,reference,quantite,uniteVente})=>repondre(()=>{
+  ajouterLigne:({id,reference,quantite,uniteVente,composition=null})=>repondre(()=>{
     const n=Salle.trouver(id); const a=Salle.article(reference);
     if(!a) throw new Error('Article introuvable.');
     const prix = uniteVente==='carton' ? (a.prixCarton||a.prixUnitaire*(a.piecesParCarton||1)) : a.prixUnitaire;
@@ -161,7 +161,8 @@ window.caisse = {
     if(existante) existante.quantite += Number(quantite)||1;
     else n.lignes.push({id:Date.now()+n.lignes.length,articleId:a.id,reference:a.reference,designation:a.designation,
       prixUnitaire:prix,quantite:Number(quantite)||1,uniteVente:uniteVente||'piece',facteurStock:uniteVente==='carton'?(a.piecesParCarton||1):1,
-      tauxTva:a.tauxTva,remisePourcent:0,categorie:a.categorie,quantiteEnvoyee:0});
+      tauxTva:a.tauxTva,remisePourcent:0,categorie:a.categorie,quantiteEnvoyee:0,
+      composition:Array.isArray(composition)?composition.filter(l=>l.retenue!==false):null});
     return Salle.totaux(n);}),
   changerQuantite:({id,ligneId,quantite})=>repondre(()=>{const n=Salle.trouver(id);
     const i=n.lignes.findIndex(l=>l.id===ligneId);
@@ -349,8 +350,14 @@ window.caisse = {
       fixes:[{matiere:'Attieke',quantiteLibelle:'0,2 kg'}],
       options:[{matiereId:4,matiere:'Cabri',quantite:0.3,quantiteLibelle:'0,3 kg',stock:4.5,stockLibelle:'4,5 kg',epuisee:false,portionsPossibles:15},
                {matiereId:2,matiere:'Pondeuse',quantite:1,quantiteLibelle:'1',stock:3,stockLibelle:'3',epuisee:false,portionsPossibles:3},
-               {matiereId:1,matiere:'Poisson',quantite:1,quantiteLibelle:'1',stock:14,stockLibelle:'14',epuisee:false,portionsPossibles:14}]}
-    :{articleId,designation:'',obligatoire:false,fixes:[],options:[]})};
+               {matiereId:1,matiere:'Poisson',quantite:1,quantiteLibelle:'1',stock:14,stockLibelle:'14',epuisee:false,portionsPossibles:14}],
+      // La fiche entiere, telle que le serveur la voit a la commande.
+      composition:[{matiereId:3,matiere:'Attieke',unite:'kg',quantite:0.2,quantiteLibelle:'0,2 kg',stock:8,stockLibelle:'8 kg',choix:false,retenue:true,epuisee:false},
+                   {matiereId:4,matiere:'Cabri',unite:'kg',quantite:0.3,quantiteLibelle:'0,3 kg',stock:4.5,stockLibelle:'4,5 kg',choix:true,retenue:false,epuisee:false},
+                   {matiereId:1,matiere:'Poisson',unite:'piece',quantite:1,quantiteLibelle:'1',stock:14,stockLibelle:'14',choix:true,retenue:false,epuisee:false}],
+      reserve:[{matiereId:5,matiere:'Huile',unite:'litre',stock:6,stockLibelle:'6 L'},
+               {matiereId:6,matiere:'Piment',unite:'tas',stock:10,stockLibelle:'10 tas'}]}
+    :{articleId,designation:'',obligatoire:false,fixes:[],options:[],composition:[],reserve:[]})};
  })(),
  ecranClient:{etat:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),appliquer:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),afficher:()=>ok(false)},
  ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},

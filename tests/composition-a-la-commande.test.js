@@ -1,0 +1,239 @@
+'use strict';
+
+/* Ce qui entre dans le plat se decide a la commande.
+ *
+ * La fiche dit ce qu'un plat contient d'habitude. Le client, lui, dit ce
+ * qu'il veut dans SON assiette : sans attieke, avec une part de viande en
+ * plus, avec du piment. Le serveur voit donc la liste des matieres a chaque
+ * commande, coche ce qui entre vraiment dedans, et la reserve baisse de cela
+ * exactement - pas de ce que la fiche prevoyait. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { ouvrir, ecrireParametres } = require('../src/donnees/base');
+const utilisateurs = require('../src/donnees/utilisateurs');
+const articles = require('../src/donnees/articles');
+const caisse = require('../src/donnees/caisse');
+const notes = require('../src/donnees/notes');
+const ventes = require('../src/donnees/ventes');
+const cuisine = require('../src/donnees/cuisine');
+const metier = require('../src/metier/cuisine');
+
+function maquis() {
+  const base = ouvrir(':memory:');
+  ecrireParametres(base, { 'activite.mode': 'restaurant' });
+  const patron = utilisateurs.creer(base, {
+    identifiant: 'patron', nom: 'Patron', role: 'administrateur', motDePasse: 'secret123',
+  });
+  const plat = articles.creer(base, {
+    reference: 'ATT', designation: 'Attieke poisson', categorie: 'Plats', prixUnitaire: 2500,
+  });
+  const poisson = cuisine.creerMatiere(base, { nom: 'Poisson', unite: 'piece', prixUnitaire: 900 });
+  const attieke = cuisine.creerMatiere(base, { nom: 'Attieke', unite: 'kg', prixUnitaire: 500 });
+  const piment = cuisine.creerMatiere(base, { nom: 'Piment', unite: 'tas', prixUnitaire: 100 });
+  cuisine.enregistrerFiche(base, {
+    articleId: plat.id,
+    lignes: [{ matiereId: poisson.id, quantite: 1 }, { matiereId: attieke.id, quantite: 0.3 }],
+  });
+  for (const [m, q] of [[poisson, 10], [attieke, 5], [piment, 20]]) {
+    cuisine.approvisionner(base, {
+      matiereId: m.id, quantite: q, prixUnitaire: 100, utilisateurId: patron.id,
+    });
+  }
+  caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: patron.id });
+  return { base, patron, plat, poisson, attieke, piment };
+}
+
+const stock = (base, id) => cuisine.listerMatieres(base).find((m) => m.id === id).stock;
+
+/* --- Ce que le serveur voit ------------------------------------------------ */
+
+test('la commande montre toutes les matieres du plat, deja cochees', () => {
+  const { base, plat, poisson, attieke, piment } = maquis();
+  const choix = cuisine.choixPourPlat(base, plat.id);
+
+  const vus = choix.composition.map((l) => l.matiere).sort();
+  assert.deepEqual(vus, ['Attieke', 'Poisson'], 'la fiche entiere s affiche');
+  for (const l of choix.composition) {
+    assert.equal(l.retenue, true, 'sans choix a faire, tout est coche d avance');
+    assert.ok(l.stockLibelle, 'le serveur voit ce qui reste en reserve');
+  }
+  assert.equal(choix.composition.find((l) => l.matiere === 'Attieke').quantite, 0.3);
+
+  // Et de quoi ajouter une matiere que la fiche ne prevoyait pas.
+  const aAjouter = choix.reserve.map((m) => m.matiereId);
+  assert.ok(aAjouter.includes(piment.id), 'le piment peut etre ajoute');
+  assert.ok(!aAjouter.includes(poisson.id), 'ce qui est deja sur la fiche n y figure pas');
+  assert.ok(!aAjouter.includes(attieke.id));
+  base.close();
+});
+
+test('un plat au choix laisse les options decochees tant qu on n a pas tranche', () => {
+  const fiche = [
+    { matiereId: 1, matiere: 'Attieke', quantite: 0.2, choix: false, stock: 5 },
+    { matiereId: 2, matiere: 'Cabri', quantite: 0.3, choix: true, stock: 4 },
+    { matiereId: 3, matiere: 'Poulet', quantite: 0.3, choix: true, stock: 0 },
+  ];
+  const propose = metier.compositionProposee(fiche, 2);
+  assert.equal(propose.find((l) => l.matiere === 'Attieke').retenue, true);
+  assert.equal(propose.find((l) => l.matiere === 'Cabri').retenue, true, 'la viande retenue');
+  assert.equal(propose.find((l) => l.matiere === 'Poulet').retenue, false);
+  assert.equal(propose.find((l) => l.matiere === 'Poulet').epuisee, true, 'et il n y en a plus');
+});
+
+/* --- Ce qui sort de la reserve --------------------------------------------- */
+
+test('decocher une matiere l empeche de sortir de la reserve', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 1', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 1, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: true },
+      { matiereId: attieke.id, quantite: 0.3, retenue: false },
+    ],
+  });
+
+  assert.equal(stock(base, poisson.id), 9);
+  assert.equal(stock(base, attieke.id), 5, 'ce client-la ne mange pas d attieke');
+  base.close();
+});
+
+test('on peut corriger une quantite et ajouter une matiere hors fiche', () => {
+  const { base, patron, poisson, attieke, piment } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 2', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 1, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: true },
+      // Grosse faim : double part d'attieke.
+      { matiereId: attieke.id, quantite: 0.6, retenue: true },
+      // Et du piment, que la fiche ne prevoyait pas.
+      { matiereId: piment.id, quantite: 1, retenue: true },
+    ],
+  });
+
+  assert.equal(stock(base, attieke.id), 4.4);
+  assert.equal(stock(base, piment.id), 19);
+  base.close();
+});
+
+test('deux assiettes composees differemment restent deux lignes', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 3', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 1, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: true },
+      { matiereId: attieke.id, quantite: 0.3, retenue: false },
+    ],
+  });
+  const apres = notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 1, utilisateurId: patron.id,
+  });
+
+  assert.equal(apres.lignes.length, 2, 'le cuisinier doit voir laquelle est sans attieke');
+  assert.equal(stock(base, attieke.id), 4.7, 'une seule des deux a pris de l attieke');
+  assert.equal(stock(base, poisson.id), 8);
+  base.close();
+});
+
+test('retirer la ligne rend exactement ce qu elle avait pris', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 4', utilisateurId: patron.id });
+  const posee = notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 2, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: true },
+      { matiereId: attieke.id, quantite: 0.3, retenue: false },
+    ],
+  });
+  assert.equal(stock(base, poisson.id), 8);
+
+  notes.changerQuantite(base, table.id, posee.lignes[0].id, 0);
+  assert.equal(stock(base, poisson.id), 10, 'les deux poissons reviennent');
+  assert.equal(stock(base, attieke.id), 5, 'et pas un gramme d attieke en trop');
+  base.close();
+});
+
+test('la composition retenue se relit sur l addition', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 5', utilisateurId: patron.id });
+  const apres = notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 1, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: true },
+      { matiereId: attieke.id, quantite: 0.3, retenue: false },
+    ],
+  });
+  assert.deepEqual(apres.lignes[0].composition, [{ matiereId: poisson.id, quantite: 1 }]);
+  base.close();
+});
+
+test('la vente directe suit elle aussi la composition choisie', () => {
+  const { base, patron, poisson, attieke, piment } = maquis();
+  const vente = ventes.enregistrer(base, {
+    lignes: [{
+      reference: 'ATT', quantite: 1,
+      composition: [
+        { matiereId: poisson.id, quantite: 1, retenue: true },
+        { matiereId: attieke.id, quantite: 0.3, retenue: false },
+        { matiereId: piment.id, quantite: 2, retenue: true },
+      ],
+    }],
+    paiement: { mode: 'especes', montantRecu: 2500 },
+    utilisateurId: patron.id,
+  });
+
+  assert.equal(stock(base, poisson.id), 9);
+  assert.equal(stock(base, attieke.id), 5);
+  assert.equal(stock(base, piment.id), 18);
+  const range = base
+    .prepare('SELECT composition FROM lignes_vente WHERE vente_id = ?')
+    .get(vente.id).composition;
+  assert.deepEqual(JSON.parse(range), [
+    { matiereId: poisson.id, quantite: 1 },
+    { matiereId: piment.id, quantite: 2 },
+  ]);
+  base.close();
+});
+
+test('sans composition envoyee, la fiche s applique comme avant', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 6', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, { reference: 'ATT', quantite: 1, utilisateurId: patron.id });
+  assert.equal(stock(base, poisson.id), 9);
+  assert.equal(stock(base, attieke.id), 4.7);
+  base.close();
+});
+
+/* --- Le calcul lui-meme ----------------------------------------------------- */
+
+test('la liste retenue additionne les doublons et ignore le reste', () => {
+  assert.deepEqual(
+    metier.nettoyerComposition([
+      { matiereId: 1, quantite: 0.2 },
+      { matiereId: 1, quantite: 0.1 },
+      { matiereId: 2, quantite: 1, retenue: false },
+      { matiereId: 3, quantite: 0 },
+      { matiereId: null, quantite: 5 },
+    ]),
+    [{ matiereId: 1, quantite: 0.3 }]
+  );
+});
+
+test('une assiette ou rien n est coche ne touche pas a la reserve', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const table = notes.ouvrir(base, { libelle: 'Table 7', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, {
+    reference: 'ATT', quantite: 1, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: false },
+      { matiereId: attieke.id, quantite: 0.3, retenue: false },
+    ],
+  });
+  assert.equal(stock(base, poisson.id), 10);
+  assert.equal(stock(base, attieke.id), 5);
+  base.close();
+});

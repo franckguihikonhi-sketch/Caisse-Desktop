@@ -632,6 +632,7 @@ const Vente = {
       prixCatalogue: l.prixCatalogue ?? l.prixUnitaire,
       prixModifie: Boolean(l.prixModifie),
       demi: Boolean(l.demi),
+      composition: l.composition ?? null,
       tauxTva: l.tauxTva,
       quantite: l.quantite,
       uniteVente: l.uniteVente,
@@ -1122,12 +1123,25 @@ const Vente = {
     return creer('div', { classe: 'prix-achats' }, lignes);
   },
 
-  clePanier(reference, unite, matiereId = null, demi = false) {
+  /** Une empreinte courte de la composition, pour comparer deux assiettes. */
+  empreinteComposition(composition) {
+    if (!Array.isArray(composition) || composition.length === 0) return '';
+    return '|c' + composition
+      .filter((l) => l.retenue !== false && Number(l.quantite) > 0)
+      .map((l) => l.matiereId + ':' + l.quantite)
+      .sort()
+      .join(',');
+  },
+
+  clePanier(reference, unite, matiereId = null, demi = false, composition = null) {
     // La matiere fait partie de la cle : une brochette de cabri et une de
     // poulet sont deux lignes, sinon le cuisinier ne saurait pas quoi faire.
     // La demi-assiette aussi : elle n'a ni le meme prix ni la meme part.
+    // Deux assiettes composees differemment restent deux lignes : le
+    // cuisinier doit lire laquelle est sans attieke.
     return reference + '|' + (unite ?? 'piece')
-      + (matiereId ? '|m' + matiereId : '') + (demi ? '|demi' : '');
+      + (matiereId ? '|m' + matiereId : '') + (demi ? '|demi' : '')
+      + this.empreinteComposition(composition);
   },
 
   stockReserve(article) {
@@ -1343,36 +1357,121 @@ const Vente = {
       // Pas de cuisine configuree, ou droit manquant : la commande passe.
       return { matiereId: null };
     }
-    if (!choix?.obligatoire) return { matiereId: null };
+    // Un plat sans fiche n'a rien a composer : une biere part directement.
+    const composition = Array.isArray(choix?.composition) ? choix.composition : [];
+    if (composition.length === 0) return { matiereId: null };
 
-    const retenu = await ouvrirBoite((fermer) => creer('div', {}, [
-      creer('h3', { texte: article.designation + ' : avec quoi ?' }),
-      creer('p', {
-        classe: 'aide',
-        texte: choix.fixes.length > 0
-          ? 'Dans tous les cas : ' + choix.fixes.map((f) => f.matiere + ' ' + f.quantiteLibelle).join(', ') + '.'
-          : 'Choisissez la matiere qui entre dans ce plat.',
-      }),
-      creer('div', { classe: 'liste-choix' }, choix.options.map((o) =>
-        creer('button', {
-          classe: 'choix-ligne' + (o.epuisee ? ' epuise' : ''),
-          sur: { click: () => fermer({ matiereId: o.matiereId }) },
-        }, [
-          creer('strong', { texte: o.matiere }),
-          creer('span', {
-            texte: o.quantiteLibelle + ' par portion  -  '
-              + (o.epuisee
-                ? 'plus en reserve'
-                : 'reste ' + o.stockLibelle + ', de quoi faire ' + o.portionsPossibles),
-          }),
-        ]))),
-      creer('div', { classe: 'actions' }, [
-        creer('button', {
-          classe: 'bouton discret', texte: 'Annuler',
-          sur: { click: () => fermer({ annule: true }) },
+    // L'etat de travail : une copie de la fiche que le serveur modifie sous
+    // les yeux du client, sans jamais toucher la fiche elle-meme.
+    const lignes = composition.map((l) => ({ ...l }));
+    const reserve = Array.isArray(choix.reserve) ? choix.reserve : [];
+    const auChoix = lignes.filter((l) => l.choix);
+
+    const retenu = await ouvrirBoite((fermer) => {
+      const liste = creer('div', { classe: 'liste-preparation' });
+      const avertissement = creer('p', { classe: 'aide avertissement-preparation', texte: '' });
+
+      const valider = () => {
+        // Une brochette doit dire si elle est au cabri ou au poulet.
+        if (auChoix.length > 0 && !auChoix.some((l) => l.retenue)) {
+          avertissement.textContent = 'Dites avec quelle matiere ce plat est prepare.';
+          return;
+        }
+        fermer({
+          matiereId: lignes.find((l) => l.choix && l.retenue)?.matiereId ?? null,
+          composition: lignes.map((l) => ({
+            matiereId: l.matiereId, quantite: l.quantite, retenue: l.retenue,
+          })),
+        });
+      };
+
+      const dessiner = () => {
+        vider(liste);
+        for (const l of lignes) {
+          const coche = creer('input', { attributs: { type: 'checkbox' } });
+          coche.checked = Boolean(l.retenue);
+          coche.addEventListener('change', () => {
+            l.retenue = coche.checked;
+            avertissement.textContent = '';
+            dessiner();
+          });
+
+          const quantite = creer('input', {
+            classe: 'quantite-preparation',
+            attributs: {
+              type: 'number', min: '0', step: '0.05', value: String(l.quantite),
+              inputmode: 'decimal', 'aria-label': 'Quantite de ' + l.matiere,
+            },
+          });
+          quantite.addEventListener('change', () => {
+            const valeur = Number(quantite.value);
+            l.quantite = Number.isFinite(valeur) && valeur >= 0 ? valeur : l.quantite;
+            quantite.value = String(l.quantite);
+          });
+
+          liste.append(creer('label', {
+            classe: 'ligne-preparation'
+              + (l.retenue ? ' retenue' : '')
+              + (l.epuisee ? ' epuise' : ''),
+          }, [
+            coche,
+            creer('span', { classe: 'nom-matiere' }, [
+              creer('strong', { texte: l.matiere + (l.choix ? '  (au choix)' : '') }),
+              creer('span', {
+                classe: 'etat-matiere',
+                texte: l.epuisee
+                  ? 'plus en reserve'
+                  : 'reste ' + (l.stockLibelle ?? l.stock),
+              }),
+            ]),
+            quantite,
+            creer('span', { classe: 'unite-matiere', texte: l.unite === 'piece' ? 'par part' : l.unite + ' / part' }),
+          ]));
+        }
+      };
+      dessiner();
+
+      // Ajouter une matiere que la fiche ne prevoyait pas : le client demande
+      // un supplement, ou la cuisine remplace ce qui manque.
+      const ajout = creer('select', { classe: 'ajout-matiere' }, [
+        creer('option', { texte: 'Ajouter une matiere...', attributs: { value: '' } }),
+        ...reserve.map((m) => creer('option', {
+          texte: m.matiere + '  (reste ' + (m.stockLibelle ?? m.stock) + ')',
+          attributs: { value: String(m.matiereId) },
+        })),
+      ]);
+      ajout.addEventListener('change', () => {
+        const id = Number(ajout.value);
+        const m = reserve.find((x) => x.matiereId === id);
+        ajout.value = '';
+        if (!m || lignes.some((l) => l.matiereId === id)) return;
+        lignes.push({
+          matiereId: m.matiereId, matiere: m.matiere, unite: m.unite,
+          quantite: 1, stock: m.stock, stockLibelle: m.stockLibelle,
+          choix: false, retenue: true, epuisee: m.stock < 1,
+        });
+        dessiner();
+      });
+
+      return creer('div', { classe: 'boite-preparation' }, [
+        creer('h3', { texte: article.designation + ' : qu est-ce qui entre dedans ?' }),
+        creer('p', {
+          classe: 'aide',
+          texte: 'Decochez ce que la cuisine ne met pas, corrigez une quantite, '
+            + 'ou ajoutez une matiere. La reserve baissera exactement de ce qui est coche.',
         }),
-      ]),
-    ]));
+        liste,
+        ajout,
+        avertissement,
+        creer('div', { classe: 'actions' }, [
+          creer('button', {
+            classe: 'bouton discret', texte: 'Annuler',
+            sur: { click: () => fermer({ annule: true }) },
+          }),
+          creer('button', { classe: 'bouton', texte: 'Commander', sur: { click: valider } }),
+        ]),
+      ]);
+    });
 
     return retenu ?? { annule: true };
   },
@@ -1403,16 +1502,17 @@ const Vente = {
     const choisi = await this.demanderLaMatiere(article);
     if (choisi.annule) return;
     const matiereId = choisi.matiereId ?? null;
+    const composition = choisi.composition ?? null;
 
     // Table ouverte : la commande part en base tout de suite, et la matiere
     // sort de la reserve dans le meme geste.
     if (this.noteActive) {
-      await this.ajouterSurNote(article, uniteVente, qte, { ...options, matiereId });
+      await this.ajouterSurNote(article, uniteVente, qte, { ...options, matiereId, composition });
       return;
     }
 
     const demi = Boolean(options.demi);
-    const cle = this.clePanier(article.reference, uniteVente, matiereId, demi);
+    const cle = this.clePanier(article.reference, uniteVente, matiereId, demi, composition);
     const ligne = this.panier.find((l) => l.cle === cle);
     if (ligne) {
       ligne.quantite += qte;
@@ -1425,6 +1525,8 @@ const Vente = {
         designation: demi ? '1/2 ' + article.designation : article.designation,
         // La viande retenue voyage avec la ligne jusqu'a l'encaissement.
         matiereId,
+        // Et la composition exacte de l'assiette avec elle.
+        composition,
         // Demi-assiette : moitie du prix, moitie de la matiere.
         demi,
         prixCatalogue: catalogue,
@@ -1456,6 +1558,7 @@ const Vente = {
         quantite,
         uniteVente,
         matiereId: options.matiereId ?? null,
+        composition: options.composition ?? null,
       }));
       this.chargerPanierDepuisNote();
       await this.chargerNotes();
@@ -1593,7 +1696,7 @@ const Vente = {
       ligne.designation = demi ? '1/2 ' + nom : nom;
       ligne.prixUnitaire = demi ? Math.ceil(catalogue / 2) : catalogue;
       ligne.prixModifie = false;
-      ligne.cle = this.clePanier(ligne.reference, ligne.uniteVente, ligne.matiereId ?? null, demi);
+      ligne.cle = this.clePanier(ligne.reference, ligne.uniteVente, ligne.matiereId ?? null, demi, ligne.composition ?? null);
     }
     annoncer(demi ? 'Demi-portion : ' + ligne.designation : 'Portion entiere : ' + ligne.designation);
     this.afficherPanier();
@@ -1793,6 +1896,7 @@ const Vente = {
             uniteVente: l.uniteVente,
             remisePourcent: l.remisePourcent,
             matiereId: l.matiereId ?? null,
+            composition: l.composition ?? null,
             // Le prix affiche est celui que la caissiere a sous les yeux :
             // c'est lui qui doit etre encaisse, meme s'il a ete retouche.
             prixUnitaire: l.prixUnitaire,

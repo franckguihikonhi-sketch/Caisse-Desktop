@@ -516,6 +516,16 @@ function choixPourPlat(base, articleId) {
     fixes: metier.partieFixe(fiche).map((l) => ({
       matiere: l.matiere, quantiteLibelle: l.quantiteLibelle,
     })),
+    // La fiche entiere, cochee comme elle sera consommee : le serveur la voit
+    // a chaque commande et decoche ce qui n'entre pas dans cette assiette-la.
+    composition: metier.compositionProposee(fiche),
+    // Et de quoi ajouter une matiere qui n'etait pas prevue sur la fiche.
+    reserve: listerMatieres(base)
+      .filter((m) => !fiche.some((l) => l.matiereId === m.id))
+      .map((m) => ({
+        matiereId: m.id, matiere: m.nom, unite: m.unite,
+        stock: m.stock, stockLibelle: metier.decrireQuantite(m.stock, m.unite),
+      })),
   };
 }
 
@@ -526,6 +536,22 @@ function nomDeLaMatiere(base, matiereId) {
 }
 
 /**
+ * Ce qu'une commande prend vraiment a la reserve.
+ *
+ * Le serveur a compose l'assiette sous les yeux du client : sa liste fait
+ * foi. Sans liste - commande passee par une douchette, ancienne ligne
+ * enregistree avant cette possibilite - on retombe sur la fiche du plat.
+ */
+function besoinsDeLaCommande(base, { articleId, quantite, matiereId = null, composition = null }) {
+  const retenue = metier.nettoyerComposition(composition);
+  if (retenue.length > 0) return metier.consommationChoisie(retenue, quantite);
+  if (Array.isArray(composition)) return []; // liste vide assumee : rien ne sort
+  const fiche = lireFiche(base, articleId);
+  if (fiche.length === 0) return [];
+  return metier.consommationDUneCommande(fiche, quantite, matiereId);
+}
+
+/**
  * Retire de la reserve ce qu'une commande consomme.
  *
  * Appelee des que le serveur pose le plat sur l'addition : c'est a ce
@@ -533,10 +559,10 @@ function nomDeLaMatiere(base, matiereId) {
  * stock peut passer sous zero, comme partout ailleurs en cuisine : on ne
  * bloque jamais une commande.
  */
-function consommerCommande(base, { articleId, quantite, matiereId = null, motif = '', utilisateurId = null } = {}) {
-  const fiche = lireFiche(base, articleId);
-  if (fiche.length === 0) return [];
-  const besoins = metier.consommationDUneCommande(fiche, quantite, matiereId);
+function consommerCommande(base, {
+  articleId, quantite, matiereId = null, composition = null, motif = '', utilisateurId = null,
+} = {}) {
+  const besoins = besoinsDeLaCommande(base, { articleId, quantite, matiereId, composition });
   return besoins.map((b) => mouvement(base, {
     matiereId: b.matiereId,
     type: 'sortie',
@@ -551,10 +577,10 @@ function consommerCommande(base, { articleId, quantite, matiereId = null, motif 
  * Le client s'est ravise avant que le plat ne soit prepare : la viande est
  * toujours la, elle doit revenir au compteur.
  */
-function rendreCommande(base, { articleId, quantite, matiereId = null, motif = '', utilisateurId = null } = {}) {
-  const fiche = lireFiche(base, articleId);
-  if (fiche.length === 0) return [];
-  const besoins = metier.consommationDUneCommande(fiche, quantite, matiereId);
+function rendreCommande(base, {
+  articleId, quantite, matiereId = null, composition = null, motif = '', utilisateurId = null,
+} = {}) {
+  const besoins = besoinsDeLaCommande(base, { articleId, quantite, matiereId, composition });
   return besoins.map((b) => mouvement(base, {
     matiereId: b.matiereId,
     type: 'entree',
@@ -581,9 +607,13 @@ function rendreCommande(base, { articleId, quantite, matiereId = null, motif = '
 function consommerPourVente(base, { lignes = [], venteId = null, numero = '', utilisateurId = null } = {}) {
   const parMatiere = new Map();
   for (const ligne of lignes) {
-    const fiche = lireFiche(base, ligne.articleId);
-    if (fiche.length === 0) continue;
-    for (const b of metier.consommationDUneCommande(fiche, ligne.quantite, ligne.matiereId ?? null)) {
+    // La composition retenue a la commande prime sur la fiche du plat.
+    for (const b of besoinsDeLaCommande(base, {
+      articleId: ligne.articleId,
+      quantite: ligne.quantite,
+      matiereId: ligne.matiereId ?? null,
+      composition: ligne.composition ?? null,
+    })) {
       parMatiere.set(b.matiereId, (parMatiere.get(b.matiereId) ?? 0) + b.quantite);
     }
   }
@@ -603,9 +633,13 @@ function consommerPourVente(base, { lignes = [], venteId = null, numero = '', ut
 function rendrePourVente(base, { lignes = [], venteId = null, numero = '', utilisateurId = null } = {}) {
   const parMatiere = new Map();
   for (const ligne of lignes) {
-    const fiche = lireFiche(base, ligne.articleId);
-    if (fiche.length === 0) continue;
-    for (const b of metier.consommationDUneCommande(fiche, ligne.quantite, ligne.matiereId ?? null)) {
+    // La composition retenue a la commande prime sur la fiche du plat.
+    for (const b of besoinsDeLaCommande(base, {
+      articleId: ligne.articleId,
+      quantite: ligne.quantite,
+      matiereId: ligne.matiereId ?? null,
+      composition: ligne.composition ?? null,
+    })) {
       parMatiere.set(b.matiereId, (parMatiere.get(b.matiereId) ?? 0) + b.quantite);
     }
   }
@@ -640,5 +674,5 @@ module.exports = {
   listerMouvements, annulerMouvement,
   lireFiche, enregistrerFiche, toutesLesFiches, listerPlats, rafraichirCoutsPlats,
   consommerPourVente, rendrePourVente, tableau,
-  choixPourPlat, nomDeLaMatiere, consommerCommande, rendreCommande,
+  choixPourPlat, nomDeLaMatiere, besoinsDeLaCommande, consommerCommande, rendreCommande,
 };
