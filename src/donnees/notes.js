@@ -334,10 +334,13 @@ function ajouterLigne(base, id, {
     // cuisine.js lit les parametres, et un require en tete ferait une boucle.
     const cuisine = require('./cuisine');
     const aUneFiche = cuisine.lireFiche(base, article.id).length > 0;
-    const retenue = aUneFiche ? matiereId : null;
-    const compo = aUneFiche && Array.isArray(composition)
+    // La liste composee a la commande vaut pour tout plat, fiche ou non :
+    // au maquis, beaucoup de plats n'ont aucune fiche et c'est le caissier
+    // qui dit ce que la cuisine y met.
+    const compo = Array.isArray(composition)
       ? metierCuisine.nettoyerComposition(composition)
       : null;
+    const retenue = aUneFiche || (compo && compo.length > 0) ? matiereId : null;
     cuisine.consommerCommande(base, {
       articleId: article.id,
       // Une demi-assiette ne prend que la moitie du poisson.

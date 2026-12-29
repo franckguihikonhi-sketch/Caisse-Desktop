@@ -355,9 +355,17 @@ window.caisse = {
       composition:[{matiereId:3,matiere:'Attieke',unite:'kg',quantite:0.2,quantiteLibelle:'0,2 kg',stock:8,stockLibelle:'8 kg',choix:false,retenue:true,epuisee:false},
                    {matiereId:4,matiere:'Cabri',unite:'kg',quantite:0.3,quantiteLibelle:'0,3 kg',stock:4.5,stockLibelle:'4,5 kg',choix:true,retenue:false,epuisee:false},
                    {matiereId:1,matiere:'Poisson',unite:'piece',quantite:1,quantiteLibelle:'1',stock:14,stockLibelle:'14',choix:true,retenue:false,epuisee:false}],
+      estPlat:true,
       reserve:[{matiereId:5,matiere:'Huile',unite:'litre',stock:6,stockLibelle:'6 L'},
                {matiereId:6,matiere:'Piment',unite:'tas',stock:10,stockLibelle:'10 tas'}]}
-    :{articleId,designation:'',obligatoire:false,fixes:[],options:[],composition:[],reserve:[]})};
+    // Un plat sans fiche voit quand meme toute la cuisine : c'est le
+    // caissier qui compose l'assiette.
+    :{articleId,designation:'',obligatoire:false,fixes:[],options:[],composition:[],estPlat:true,
+      reserve:[{matiereId:1,matiere:'Poisson',unite:'piece',stock:14,stockLibelle:'14'},
+               {matiereId:3,matiere:'Attieke',unite:'kg',stock:8,stockLibelle:'8 kg'},
+               {matiereId:4,matiere:'Cabri',unite:'kg',stock:4.5,stockLibelle:'4,5 kg'},
+               {matiereId:5,matiere:'Huile',unite:'litre',stock:6,stockLibelle:'6 L'},
+               {matiereId:6,matiere:'Piment',unite:'tas',stock:10,stockLibelle:'10 tas'}]})};
  })(),
  ecranClient:{etat:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),appliquer:()=>ok({ouvert:false,ecrans:1,deuxiemeEcran:false,actif:false}),afficher:()=>ok(false)},
  ticket:{imprimer:()=>ok({imprime:true,mode:'texte'}),test:()=>ok({imprime:true,mode:'texte'}),pdf:()=>ok({chemin:'t.pdf'}),factureImprimer:()=>ok({imprime:true}),facturePdf:()=>ok({chemin:'f.pdf'})},

@@ -571,7 +571,17 @@ label.case input { width: auto; margin: 0; }
 
 .ligne-preparation .unite-matiere { color: var(--texte-doux); font-size: 12px; min-width: 74px; }
 
-.ajout-matiere { width: 100%; min-height: 42px; margin-bottom: 8px; }
+.recherche-preparation { width: 100%; min-height: 44px; font-size: 16px; }
+
+.intertitre-preparation {
+  margin: 6px 0 0;
+  color: var(--texte-doux);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.resume-preparation { margin: 4px 0 0; color: var(--texte-doux); font-size: 13px; }
 
 .avertissement-preparation:empty { display: none; }
 .avertissement-preparation { color: var(--alerte); font-weight: 700; }

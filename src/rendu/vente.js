@@ -1357,19 +1357,39 @@ const Vente = {
       // Pas de cuisine configuree, ou droit manquant : la commande passe.
       return { matiereId: null };
     }
-    // Un plat sans fiche n'a rien a composer : une biere part directement.
-    const composition = Array.isArray(choix?.composition) ? choix.composition : [];
-    if (composition.length === 0) return { matiereId: null };
 
-    // L'etat de travail : une copie de la fiche que le serveur modifie sous
-    // les yeux du client, sans jamais toucher la fiche elle-meme.
-    const lignes = composition.map((l) => ({ ...l }));
-    const reserve = Array.isArray(choix.reserve) ? choix.reserve : [];
+    const fiche = Array.isArray(choix?.composition) ? choix.composition : [];
+    const reste = Array.isArray(choix?.reserve) ? choix.reserve : [];
+
+    /* Quand faut-il poser la question ?
+       - un plat qui a une fiche : on montre sa composition ;
+       - un plat sans fiche : on montre toute la cuisine, le caissier compose
+         l'assiette lui-meme - au maquis on cuisine ce qu'on a trouve au
+         marche, aucune fiche ne le prevoit ;
+       - une boisson : jamais. Une biere se prend au casier, elle ne passe pas
+         par la cuisine. On la reconnait a son stock : les plats ne se
+         stockent pas, les boissons si. */
+    const aComposer = fiche.length > 0
+      || (article.suiviStock === false && choix?.estPlat !== false && reste.length > 0);
+    if (!aComposer) return { matiereId: null };
+
+    // L'etat de travail : la fiche d'abord, cochee, puis toute la cuisine,
+    // decochee. Le caissier coche ce qui entre vraiment dans le plat.
+    const lignes = [
+      ...fiche.map((l) => ({ ...l, deLaFiche: true })),
+      ...reste.map((m) => ({
+        matiereId: m.matiereId, matiere: m.matiere, unite: m.unite,
+        quantite: 1, stock: m.stock, stockLibelle: m.stockLibelle,
+        choix: false, retenue: false, epuisee: m.stock < 1, deLaFiche: false,
+      })),
+    ];
     const auChoix = lignes.filter((l) => l.choix);
 
     const retenu = await ouvrirBoite((fermer) => {
       const liste = creer('div', { classe: 'liste-preparation' });
       const avertissement = creer('p', { classe: 'aide avertissement-preparation', texte: '' });
+      const resume = creer('p', { classe: 'resume-preparation', texte: '' });
+      let filtre = '';
 
       const valider = () => {
         // Une brochette doit dire si elle est au cabri ou au poulet.
@@ -1378,16 +1398,40 @@ const Vente = {
           return;
         }
         fermer({
-          matiereId: lignes.find((l) => l.choix && l.retenue)?.matiereId ?? null,
+          matiereId: lignes.find((l) => l.choix && l.retenue)?.matiereId
+            ?? lignes.find((l) => l.retenue && !l.deLaFiche)?.matiereId
+            ?? null,
           composition: lignes.map((l) => ({
             matiereId: l.matiereId, quantite: l.quantite, retenue: l.retenue,
           })),
         });
       };
 
+      const majResume = () => {
+        const prises = lignes.filter((l) => l.retenue);
+        resume.textContent = prises.length === 0
+          ? 'Aucune matiere retenue : rien ne sortira de la reserve.'
+          : 'Entrent dans le plat : ' + prises.map((l) => l.matiere).join(', ') + '.';
+      };
+
       const dessiner = () => {
         vider(liste);
-        for (const l of lignes) {
+        const visibles = lignes.filter((l) =>
+          !filtre || l.matiere.toLowerCase().includes(filtre));
+
+        if (visibles.length === 0) {
+          liste.append(creer('p', { classe: 'vide', texte: 'Aucune matiere a ce nom.' }));
+        }
+
+        let titreAutres = false;
+        for (const l of visibles) {
+          if (!l.deLaFiche && !titreAutres && lignes.some((x) => x.deLaFiche)) {
+            titreAutres = true;
+            liste.append(creer('p', {
+              classe: 'intertitre-preparation', texte: 'Autres matieres de la cuisine',
+            }));
+          }
+
           const coche = creer('input', { attributs: { type: 'checkbox' } });
           coche.checked = Boolean(l.retenue);
           coche.addEventListener('change', () => {
@@ -1407,6 +1451,8 @@ const Vente = {
             const valeur = Number(quantite.value);
             l.quantite = Number.isFinite(valeur) && valeur >= 0 ? valeur : l.quantite;
             quantite.value = String(l.quantite);
+            // Toucher la quantite, c'est vouloir cette matiere.
+            if (l.quantite > 0 && !l.retenue) { l.retenue = true; dessiner(); }
           });
 
           liste.append(creer('label', {
@@ -1416,7 +1462,11 @@ const Vente = {
           }, [
             coche,
             creer('span', { classe: 'nom-matiere' }, [
-              creer('strong', { texte: l.matiere + (l.choix ? '  (au choix)' : '') }),
+              creer('strong', {
+                texte: l.matiere
+                  + (l.choix ? '  (au choix)' : '')
+                  + (l.deLaFiche && !l.choix ? '  (fiche)' : ''),
+              }),
               creer('span', {
                 classe: 'etat-matiere',
                 texte: l.epuisee
@@ -1425,43 +1475,36 @@ const Vente = {
               }),
             ]),
             quantite,
-            creer('span', { classe: 'unite-matiere', texte: l.unite === 'piece' ? 'par part' : l.unite + ' / part' }),
+            creer('span', {
+              classe: 'unite-matiere',
+              texte: l.unite === 'piece' ? 'par part' : l.unite + ' / part',
+            }),
           ]));
         }
+        majResume();
       };
-      dessiner();
 
-      // Ajouter une matiere que la fiche ne prevoyait pas : le client demande
-      // un supplement, ou la cuisine remplace ce qui manque.
-      const ajout = creer('select', { classe: 'ajout-matiere' }, [
-        creer('option', { texte: 'Ajouter une matiere...', attributs: { value: '' } }),
-        ...reserve.map((m) => creer('option', {
-          texte: m.matiere + '  (reste ' + (m.stockLibelle ?? m.stock) + ')',
-          attributs: { value: String(m.matiereId) },
-        })),
-      ]);
-      ajout.addEventListener('change', () => {
-        const id = Number(ajout.value);
-        const m = reserve.find((x) => x.matiereId === id);
-        ajout.value = '';
-        if (!m || lignes.some((l) => l.matiereId === id)) return;
-        lignes.push({
-          matiereId: m.matiereId, matiere: m.matiere, unite: m.unite,
-          quantite: 1, stock: m.stock, stockLibelle: m.stockLibelle,
-          choix: false, retenue: true, epuisee: m.stock < 1,
-        });
+      const recherche = creer('input', {
+        classe: 'recherche-preparation',
+        attributs: { type: 'search', placeholder: 'Chercher une matiere...', 'aria-label': 'Chercher une matiere' },
+      });
+      recherche.addEventListener('input', () => {
+        filtre = recherche.value.trim().toLowerCase();
         dessiner();
       });
+
+      dessiner();
 
       return creer('div', { classe: 'boite-preparation' }, [
         creer('h3', { texte: article.designation + ' : qu est-ce qui entre dedans ?' }),
         creer('p', {
           classe: 'aide',
-          texte: 'Decochez ce que la cuisine ne met pas, corrigez une quantite, '
-            + 'ou ajoutez une matiere. La reserve baissera exactement de ce qui est coche.',
+          texte: 'Cochez les matieres que la cuisine met dans ce plat, corrigez les '
+            + 'quantites si besoin. La reserve baissera exactement de ce qui est coche.',
         }),
+        reste.length > 6 ? recherche : creer('span'),
         liste,
-        ajout,
+        resume,
         avertissement,
         creer('div', { classe: 'actions' }, [
           creer('button', {

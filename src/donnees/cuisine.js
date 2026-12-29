@@ -490,7 +490,9 @@ function listerPlats(base) {
  * a demander et la commande passe directement.
  */
 function choixPourPlat(base, articleId) {
-  const article = base.prepare('SELECT id, designation FROM articles WHERE id = ?').get(articleId);
+  const article = base
+    .prepare('SELECT id, designation, categorie FROM articles WHERE id = ?')
+    .get(articleId);
   if (!article) throw new RangeError('Plat introuvable.');
   const fiche = lireFiche(base, article.id);
   const options = metier.partieAuChoix(fiche);
@@ -519,7 +521,11 @@ function choixPourPlat(base, articleId) {
     // La fiche entiere, cochee comme elle sera consommee : le serveur la voit
     // a chaque commande et decoche ce qui n'entre pas dans cette assiette-la.
     composition: metier.compositionProposee(fiche),
-    // Et de quoi ajouter une matiere qui n'etait pas prevue sur la fiche.
+    // Ce plat part-il en cuisine ? Une biere n'a rien a composer.
+    estPlat: estPlat(article, famillesBar(base)),
+    // Toutes les autres matieres de la cuisine. Le caissier doit pouvoir
+    // composer une assiette meme quand le plat n'a aucune fiche : au maquis
+    // on cuisine ce qu'on a trouve au marche ce matin-la.
     reserve: listerMatieres(base)
       .filter((m) => !fiche.some((l) => l.matiereId === m.id))
       .map((m) => ({

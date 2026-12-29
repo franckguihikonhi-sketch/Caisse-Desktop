@@ -82,6 +82,58 @@ test('un plat au choix laisse les options decochees tant qu on n a pas tranche',
   assert.equal(propose.find((l) => l.matiere === 'Poulet').epuisee, true, 'et il n y en a plus');
 });
 
+test('un plat sans fiche voit quand meme toute la cuisine', () => {
+  // Le cas du maquis : la plupart des plats n'ont aucune fiche, on cuisine
+  // ce qu'on a trouve au marche. Le caissier doit pouvoir composer
+  // l'assiette a partir de la reserve entiere.
+  const { base, poisson, attieke, piment } = maquis();
+  const sansFiche = articles.creer(base, {
+    reference: 'KED', designation: 'Kedjenou', categorie: 'Extra',
+    prixUnitaire: 3000, suiviStock: false,
+  });
+
+  const choix = cuisine.choixPourPlat(base, sansFiche.id);
+  assert.equal(choix.composition.length, 0, 'aucune fiche a proposer');
+  assert.equal(choix.estPlat, true, 'mais cela part bien en cuisine');
+  const offertes = choix.reserve.map((m) => m.matiereId).sort();
+  assert.deepEqual(offertes, [poisson.id, attieke.id, piment.id].sort(),
+    'toutes les matieres de la cuisine sont proposees');
+  base.close();
+});
+
+test('une boisson ne declenche aucune composition', () => {
+  const { base } = maquis();
+  const biere = articles.creer(base, {
+    reference: 'FLAG', designation: 'Flag 60cl', categorie: 'Bieres',
+    prixUnitaire: 1000, stock: 24,
+  });
+  const choix = cuisine.choixPourPlat(base, biere.id);
+  assert.equal(choix.estPlat, false, 'une biere ne passe pas par la cuisine');
+  base.close();
+});
+
+test('le caissier compose un plat sans fiche, et la reserve suit', () => {
+  const { base, patron, poisson, attieke, piment } = maquis();
+  articles.creer(base, {
+    reference: 'KED', designation: 'Kedjenou', categorie: 'Extra',
+    prixUnitaire: 3000, suiviStock: false,
+  });
+  const table = notes.ouvrir(base, { libelle: 'Table 8', utilisateurId: patron.id });
+  notes.ajouterLigne(base, table.id, {
+    reference: 'KED', quantite: 2, utilisateurId: patron.id,
+    composition: [
+      { matiereId: poisson.id, quantite: 1, retenue: true },
+      { matiereId: piment.id, quantite: 2, retenue: true },
+      { matiereId: attieke.id, quantite: 0.3, retenue: false },
+    ],
+  });
+
+  assert.equal(stock(base, poisson.id), 8, 'deux kedjenou, deux poissons');
+  assert.equal(stock(base, piment.id), 16);
+  assert.equal(stock(base, attieke.id), 5, 'ce qui n est pas coche ne sort pas');
+  base.close();
+});
+
 /* --- Ce qui sort de la reserve --------------------------------------------- */
 
 test('decocher une matiere l empeche de sortir de la reserve', () => {
