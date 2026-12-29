@@ -1362,15 +1362,22 @@ const Vente = {
     const reste = Array.isArray(choix?.reserve) ? choix.reserve : [];
 
     /* Quand faut-il poser la question ?
-       - un plat qui a une fiche : on montre sa composition ;
-       - un plat sans fiche : on montre toute la cuisine, le caissier compose
-         l'assiette lui-meme - au maquis on cuisine ce qu'on a trouve au
-         marche, aucune fiche ne le prevoit ;
-       - une boisson : jamais. Une biere se prend au casier, elle ne passe pas
-         par la cuisine. On la reconnait a son stock : les plats ne se
-         stockent pas, les boissons si. */
-    const aComposer = fiche.length > 0
-      || (article.suiviStock === false && choix?.estPlat !== false && reste.length > 0);
+
+       Tout ce qui part en cuisine se compose : la fenetre s'ouvre pour chaque
+       plat commande, qu'il ait une fiche ou non. Ce qui part au bar - les
+       familles declarees dans les reglages - ne passe jamais par la cuisine :
+       une biere se prend au casier.
+
+       Reste le cas des maquis qui rangent tout dans une seule famille, les
+       boissons avec les plats. On les separe alors sur ce que la caisse sait
+       deja : une boisson a un stock qu'on reapprovisionne, un plat non. Une
+       boisson en rupture n'arrive jamais ici, la vente est refusee avant. */
+    const regle = globalThis.CompositionCommande;
+    const aComposer = regle
+      ? regle.fautDemanderLaComposition({
+        estPlat: choix?.estPlat, article, fiche, reserve: reste,
+      })
+      : fiche.length > 0;
     if (!aComposer) return { matiereId: null };
 
     // L'etat de travail : la fiche d'abord, cochee, puis toute la cuisine,

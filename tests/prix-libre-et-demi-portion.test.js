@@ -269,13 +269,15 @@ test('le tableau de bord distingue le jour entier et le service en cours', () =>
 
   const ouvert = tableauBord.lire(base).ventes;
   assert.equal(ouvert.total, 4000);
-  assert.deepEqual(ouvert.service, { ouverte: true, nombre: 1, total: 4000 });
+  assert.deepEqual(ouvert.service,
+    { ouverte: true, nombre: 1, total: 4000, encaisse: 4000, credit: 0 });
 
   caisse.fermer(base, { fondFermeture: 4000, utilisateurId: patron.id });
   const ferme = tableauBord.lire(base).ventes;
   assert.equal(ferme.total, 4000, 'la journee de la maison ne bouge pas');
-  assert.deepEqual(ferme.service, { ouverte: false, nombre: 0, total: 0 },
-    'mais le service est a zero des la fermeture');
+  assert.deepEqual(ferme.service,
+    { ouverte: false, nombre: 0, total: 0, encaisse: 0, credit: 0 },
+    'mais le service est a zero des la fermeture : c est ce que le tableau de bord montre en gros');
   base.close();
 });
 

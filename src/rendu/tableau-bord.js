@@ -228,6 +228,9 @@ const TableauBord = {
     // pas article par article. C'est le resultat (ventes moins achats moins
     // depenses) qui dit ce qui reste a la maison.
     const restaurant = modeActivite() === 'restaurant';
+    // Caisse fermee : plus de service, donc tout est a zero de ce cote-la.
+    const service = d.ventes.service
+      ?? { ouverte: false, nombre: 0, total: 0, encaisse: 0, credit: 0 };
     const resultatJour = d.resultat ?? null;
     const resultatMois = proprietaire.resultatMois ?? null;
 
@@ -237,23 +240,25 @@ const TableauBord = {
 
     zone.append(creer('div', { classe: 'grille-indicateurs grille-tableau-bord' }, [
       carte('Caisse', etatCaisse, detailCaisse, d.caisse.ouverte ? 'succes carte-caisse' : 'alerte carte-caisse', '₣'),
-      // Le cumul du jour reste affiche, mais la caissiere en poste doit lire
-      // tout de suite ce que son service a fait : c'est ce qu'elle compte
-      // dans le tiroir. Caisse fermee, le service est a zero.
-      carte('Ventes du jour', formater(d.ventes.total),
-        d.ventes.nombre + ' ticket(s)'
-          + (d.ventes.service
-            ? (d.ventes.service.ouverte
-              ? '  -  service en cours : ' + formater(d.ventes.service.total)
-              : '  -  caisse fermee, service a 0')
-            : ''),
-        'carte-ventes', 'V'),
+      // Le chiffre en gros est celui du SERVICE en cours : c'est ce que la
+      // caissiere doit retrouver dans son tiroir, et il repart de zero a
+      // chaque fermeture de caisse. Le cumul de la journee, toutes
+      // caissieres confondues, reste juste en dessous pour la patronne.
+      carte(
+        service.ouverte ? 'Ventes du service' : 'Ventes du service (caisse fermee)',
+        formater(service.total),
+        service.nombre + ' ticket(s)  -  journee entiere : '
+          + formater(d.ventes.total) + ' (' + d.ventes.nombre + ')',
+        'carte-ventes', 'V'
+      ),
       restaurant
         ? carteBenefice('Resultat du jour', resultatJour?.resultat ?? 0,
           'Ventes moins achats et depenses - ' + pourcentage(resultatJour?.taux ?? 0), 'R')
         : carteBenefice('Marge du jour', d.rentabilite?.margeNette ?? 0,
           'Taux ' + pourcentage(d.rentabilite?.tauxMarge ?? 0), 'M'),
-      carte('Encaisse', formater(d.ventes.encaisse), 'Hors ventes a credit', 'carte-encaisse', 'E'),
+      carte('Encaisse', formater(service.encaisse),
+        'Hors ventes a credit  -  journee entiere : ' + formater(d.ventes.encaisse),
+        'carte-encaisse', 'E'),
       carte('Ventes du mois', formater(proprietaire.mois?.ventes ?? 0),
         (proprietaire.mois?.tickets ?? 0) + ' ticket(s) depuis le 1er', 'carte-mois', 'Σ'),
       restaurant

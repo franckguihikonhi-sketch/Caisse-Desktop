@@ -28,14 +28,22 @@ function ventesDuJour(base, date = jour()) {
      Caisse fermee, le service vaut zero - c'est tout l'objet de la cloture. */
   const session = caisse.ouverte(base);
   const service = base.prepare(
-    'SELECT COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS total FROM ventes ' +
-      'WHERE date(date_vente) = ? AND annulee = 0 AND caisse_id = ?'
+    'SELECT COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS total, ' +
+      'COALESCE(SUM(CASE WHEN paiement_credit = 1 THEN total_ttc ELSE 0 END), 0) AS credit, ' +
+      'COALESCE(SUM(CASE WHEN paiement_credit = 0 THEN total_ttc ELSE 0 END), 0) AS encaisse ' +
+      'FROM ventes WHERE date(date_vente) = ? AND annulee = 0 AND caisse_id = ?'
   ).get(date, session ? session.id : -1);
 
   return {
     ...totaux,
     parMode,
-    service: { ouverte: Boolean(session), nombre: service.nombre, total: service.total },
+    service: {
+      ouverte: Boolean(session),
+      nombre: service.nombre,
+      total: service.total,
+      encaisse: service.encaisse,
+      credit: service.credit,
+    },
   };
 }
 

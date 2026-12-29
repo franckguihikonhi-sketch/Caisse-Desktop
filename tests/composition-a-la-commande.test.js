@@ -19,6 +19,7 @@ const notes = require('../src/donnees/notes');
 const ventes = require('../src/donnees/ventes');
 const cuisine = require('../src/donnees/cuisine');
 const metier = require('../src/metier/cuisine');
+const { fautDemanderLaComposition } = require('../src/metier/composition-commande');
 
 function maquis() {
   const base = ouvrir(':memory:');
@@ -132,6 +133,48 @@ test('le caissier compose un plat sans fiche, et la reserve suit', () => {
   assert.equal(stock(base, piment.id), 16);
   assert.equal(stock(base, attieke.id), 5, 'ce qui n est pas coche ne sort pas');
   base.close();
+});
+
+/* --- Quand la fenetre s'ouvre ---------------------------------------------- */
+
+test('la fenetre s ouvre pour un plat, fiche ou pas', () => {
+  const reserve = [{ matiereId: 1 }, { matiereId: 2 }];
+
+  // Plat avec fiche.
+  assert.equal(fautDemanderLaComposition({
+    estPlat: true, article: { suiviStock: true, stock: 0 }, fiche: [{ matiereId: 1 }], reserve: [],
+  }), true);
+
+  // Plat sans fiche, non stockable : le cas de la carte livree.
+  assert.equal(fautDemanderLaComposition({
+    estPlat: true, article: { suiviStock: false }, fiche: [], reserve,
+  }), true);
+
+  // Plat sans fiche qu'on a laisse « stockable » par megarde : il est a
+  // zero, donc c'est bien un plat. C'est le cas qui manquait.
+  assert.equal(fautDemanderLaComposition({
+    estPlat: true, article: { suiviStock: true, stock: 0 }, fiche: [], reserve,
+  }), true);
+});
+
+test('la fenetre ne s ouvre pas pour une boisson', () => {
+  const reserve = [{ matiereId: 1 }];
+
+  // Une famille de bar : la destination suffit.
+  assert.equal(fautDemanderLaComposition({
+    estPlat: false, article: { suiviStock: true, stock: 24 }, fiche: [], reserve,
+  }), false);
+
+  // Meme rangee avec les plats dans « Extra », une boisson a un stock.
+  assert.equal(fautDemanderLaComposition({
+    estPlat: true, article: { suiviStock: true, stock: 24 }, fiche: [], reserve,
+  }), false);
+});
+
+test('une cuisine vide n ouvre aucune fenetre', () => {
+  assert.equal(fautDemanderLaComposition({
+    estPlat: true, article: { suiviStock: false }, fiche: [], reserve: [],
+  }), false);
 });
 
 /* --- Ce qui sort de la reserve --------------------------------------------- */
