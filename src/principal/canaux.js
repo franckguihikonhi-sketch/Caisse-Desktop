@@ -19,7 +19,7 @@ const tableauDeBord = require('../donnees/tableau-de-bord');
 const benefices = require('../donnees/benefices');
 const audit = require('../donnees/audit');
 const { exigerMotif } = require('../metier/motif-obligatoire');
-const { jour } = require('../metier/horodatage');
+const { jour, horodater } = require('../metier/horodatage');
 
 const P = utilisateurs.PERMISSIONS;
 
@@ -319,7 +319,13 @@ function enregistrerCanaux(bd, session) {
   const serviceEnCours = (demande = {}) => {
     if (demande.toutLeJour) return {};
     const session = caisse.ouverte(bd);
-    return session ? { sessionId: session.id, depuis: session.ouverteLe } : {};
+    if (session) return { sessionId: session.id, depuis: session.ouverteLe };
+    // Caisse fermee : le service est termine, le compteur est donc a zero.
+    // Rendre la journee entiere ici afficherait de nouveau l'argent de la
+    // caissiere precedente, exactement ce que la fermeture doit effacer. Le
+    // -1 ne correspond a aucune session : le compteur repart vide, et le
+    // cumul du jour reste lisible en rappel et par « Voir toute la journee ».
+    return { sessionId: -1, depuis: horodater() };
   };
   repondre('ventes:journal', (d = {}) =>
     ventes.journal(bd, d?.jour ?? jour(), serviceEnCours(d)), droit(P.CAISSE_JOURNAL));

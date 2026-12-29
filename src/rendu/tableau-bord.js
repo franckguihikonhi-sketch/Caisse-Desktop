@@ -237,7 +237,17 @@ const TableauBord = {
 
     zone.append(creer('div', { classe: 'grille-indicateurs grille-tableau-bord' }, [
       carte('Caisse', etatCaisse, detailCaisse, d.caisse.ouverte ? 'succes carte-caisse' : 'alerte carte-caisse', '₣'),
-      carte('Ventes du jour', formater(d.ventes.total), d.ventes.nombre + ' ticket(s)', 'carte-ventes', 'V'),
+      // Le cumul du jour reste affiche, mais la caissiere en poste doit lire
+      // tout de suite ce que son service a fait : c'est ce qu'elle compte
+      // dans le tiroir. Caisse fermee, le service est a zero.
+      carte('Ventes du jour', formater(d.ventes.total),
+        d.ventes.nombre + ' ticket(s)'
+          + (d.ventes.service
+            ? (d.ventes.service.ouverte
+              ? '  -  service en cours : ' + formater(d.ventes.service.total)
+              : '  -  caisse fermee, service a 0')
+            : ''),
+        'carte-ventes', 'V'),
       restaurant
         ? carteBenefice('Resultat du jour', resultatJour?.resultat ?? 0,
           'Ventes moins achats et depenses - ' + pourcentage(resultatJour?.taux ?? 0), 'R')

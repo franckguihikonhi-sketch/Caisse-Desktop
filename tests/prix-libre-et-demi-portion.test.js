@@ -21,7 +21,8 @@ const ventes = require('../src/donnees/ventes');
 const notes = require('../src/donnees/notes');
 const cuisine = require('../src/donnees/cuisine');
 const prixLigne = require('../src/metier/prix-ligne');
-const { jour } = require('../src/metier/horodatage');
+const tableauBord = require('../src/donnees/tableau-de-bord');
+const { jour, horodater } = require('../src/metier/horodatage');
 
 function maquis() {
   const base = ouvrir(':memory:');
@@ -230,6 +231,51 @@ test('fermer la caisse remet le compteur du service a zero', () => {
   assert.equal(apres.totalTtc, 1000, 'son service a elle');
   assert.equal(apres.jourEntier.totalTtc, 4000, 'et la journee entiere pour la patronne');
   assert.equal(ventes.parServeur(base, jour(), { sessionId: releve.id })[0].total, 1000);
+  base.close();
+});
+
+test('fermer la caisse suffit : le compteur tombe a zero sans attendre la suivante', () => {
+  // Le defaut constate en salle : la caissiere fermait sa caisse et voyait
+  // toujours le montant du jour a l'ecran. Une caisse fermee n'a plus de
+  // service, donc plus rien a compter - c'est tout l'objet de la cloture.
+  const { base, patron } = maquis();
+  ventes.enregistrer(base, {
+    lignes: [{ reference: 'FLAG', quantite: 2 }],
+    paiement: { mode: 'especes', montantRecu: 2000 },
+    utilisateurId: patron.id,
+  });
+  caisse.fermer(base, { fondFermeture: 2000, utilisateurId: patron.id });
+
+  // Ce que le canal passe quand plus aucune session n'est ouverte.
+  const ferme = { sessionId: -1, depuis: horodater() };
+  const z = ventes.cloture(base, jour(), ferme);
+  assert.equal(z.totalTtc, 0, 'plus rien au compteur');
+  assert.equal(z.nombreVentes, 0);
+  assert.equal(ventes.journal(base, jour(), ferme).length, 0);
+  assert.deepEqual(ventes.parServeur(base, jour(), ferme), []);
+  // Mais l'argent du jour n'est pas perdu de vue pour autant.
+  assert.equal(z.jourEntier.totalTtc, 2000);
+  assert.equal(ventes.cloture(base, jour()).totalTtc, 2000, 'la journee entiere reste lisible');
+  base.close();
+});
+
+test('le tableau de bord distingue le jour entier et le service en cours', () => {
+  const { base, patron } = maquis();
+  ventes.enregistrer(base, {
+    lignes: [{ reference: 'FLAG', quantite: 4 }],
+    paiement: { mode: 'especes', montantRecu: 4000 },
+    utilisateurId: patron.id,
+  });
+
+  const ouvert = tableauBord.lire(base).ventes;
+  assert.equal(ouvert.total, 4000);
+  assert.deepEqual(ouvert.service, { ouverte: true, nombre: 1, total: 4000 });
+
+  caisse.fermer(base, { fondFermeture: 4000, utilisateurId: patron.id });
+  const ferme = tableauBord.lire(base).ventes;
+  assert.equal(ferme.total, 4000, 'la journee de la maison ne bouge pas');
+  assert.deepEqual(ferme.service, { ouverte: false, nombre: 0, total: 0 },
+    'mais le service est a zero des la fermeture');
   base.close();
 });
 

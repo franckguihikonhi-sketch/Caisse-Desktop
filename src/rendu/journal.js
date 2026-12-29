@@ -207,14 +207,23 @@ const Journal = {
         creer('span', { classe: 'montant', texte: valeur }),
       ]);
 
+    // Trois situations : un service ouvert, une caisse fermee (le compteur
+    // est alors a zero, c'est le but de la cloture), ou la journee entiere
+    // demandee expressement.
+    const caisseFermee = z.serviceEnCours && Number(z.sessionId) <= 0;
     panneau.append(creer('h3', {
-      texte: z.serviceEnCours ? 'Cloture du service en cours' : 'Cloture du ' + z.jour,
+      texte: caisseFermee
+        ? 'Caisse fermee - compteur a zero'
+        : z.serviceEnCours ? 'Cloture du service en cours' : 'Cloture du ' + z.jour,
     }));
     if (z.serviceEnCours) {
       panneau.append(creer('p', {
         classe: 'aide',
-        texte: 'Depuis l ouverture de la caisse. Chaque fermeture remet ce compteur a zero : '
-          + 'la caissiere suivante part d une caisse neuve.',
+        texte: caisseFermee
+          ? 'Le service est termine : le compteur repart de zero pour la caissiere suivante. '
+            + 'Le total de la journee reste consultable par « Voir toute la journee ».'
+          : 'Depuis l ouverture de la caisse. Chaque fermeture remet ce compteur a zero : '
+            + 'la caissiere suivante part d une caisse neuve.',
       }));
     }
     panneau.append(ligne('Ventes', String(z.nombreVentes)));

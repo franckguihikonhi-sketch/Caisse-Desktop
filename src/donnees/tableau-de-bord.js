@@ -22,7 +22,21 @@ function ventesDuJour(base, date = jour()) {
       'COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS total FROM ventes ' +
       'WHERE date(date_vente) = ? AND annulee = 0 GROUP BY mode'
   ).all(date);
-  return { ...totaux, parMode };
+  /* Plusieurs caissieres se relaient dans la journee. Le cumul du jour reste
+     la vraie mesure de l'activite, mais la caissiere en poste veut savoir ce
+     que SON service a fait : c'est ce qu'elle doit retrouver dans le tiroir.
+     Caisse fermee, le service vaut zero - c'est tout l'objet de la cloture. */
+  const session = caisse.ouverte(base);
+  const service = base.prepare(
+    'SELECT COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS total FROM ventes ' +
+      'WHERE date(date_vente) = ? AND annulee = 0 AND caisse_id = ?'
+  ).get(date, session ? session.id : -1);
+
+  return {
+    ...totaux,
+    parMode,
+    service: { ouverte: Boolean(session), nombre: service.nombre, total: service.total },
+  };
 }
 
 /**
