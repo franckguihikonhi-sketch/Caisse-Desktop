@@ -54,7 +54,11 @@ function fautDemanderLaComposition({
   return Number(article?.stock ?? 0) <= 0;
 }
 
-module.exports = { fautDemanderLaComposition, aUneFiche };
+// Charge comme un simple script dans la fenetre, « module » n'existe pas :
+// sans cette garde, le rendu s'arrete sur une erreur de console.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { fautDemanderLaComposition, aUneFiche };
+}
 
 /* L'ecran de vente charge ce fichier comme un simple script : il y trouve la
    meme regle que les tests, et personne ne la reecrit a cote. */

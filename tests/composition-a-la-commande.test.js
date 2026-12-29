@@ -332,3 +332,30 @@ test('une assiette ou rien n est coche ne touche pas a la reserve', () => {
   assert.equal(stock(base, attieke.id), 5);
   base.close();
 });
+
+/* --- Garde-fou de chargement ------------------------------------------------ */
+
+test('les modules metier charges par la fenetre protegent leur module.exports', () => {
+  // Dans la fenetre, ces fichiers sont de simples <script> : « module » n'y
+  // existe pas. Un module.exports nu arrete le rendu sur une erreur de
+  // console, et la verification de demarrage echoue. La regle vaut pour
+  // tous, pas seulement pour le dernier arrive.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const racine = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(racine, 'src/rendu/index.html'), 'utf8');
+
+  const charges = [...html.matchAll(/<script src="\.\.\/metier\/([a-z0-9-]+\.js)"/g)]
+    .map((m) => m[1]);
+  assert.ok(charges.length > 0, 'la fenetre charge bien des modules metier');
+
+  for (const fichier of charges) {
+    const source = fs.readFileSync(path.join(racine, 'src/metier', fichier), 'utf8');
+    if (!source.includes('module.exports')) continue;
+    assert.match(
+      source,
+      /typeof module !== 'undefined'/,
+      fichier + ' doit garder son module.exports derriere un test de presence'
+    );
+  }
+});
