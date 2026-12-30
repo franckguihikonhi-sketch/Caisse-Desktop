@@ -982,6 +982,19 @@ const MIGRATIONS = [
       base.exec('ALTER TABLE lignes_vente ADD COLUMN composition TEXT');
     },
   },
+  {
+    version: 32,
+    intitule: 'Une reserve de cuisine ne descend plus sous zero',
+    appliquer(base) {
+      // « Quand c'est fini en reserve, c'est fini, et il faut approvisionner. »
+      // Les compteurs negatifs herites de l'ancien fonctionnement ne veulent
+      // rien dire : personne ne doit un demi-poisson a personne. On les
+      // ramene a zero, l'etat « Fini » dit alors la verite et le marche du
+      // jour repart d'une base saine. L'historique des mouvements, lui, n'est
+      // pas touche : il garde la trace de ce qui s'est passe.
+      base.exec('UPDATE matieres_cuisine SET stock = 0 WHERE stock < 0');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */

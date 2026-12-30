@@ -120,6 +120,9 @@ function resume(matieres) {
     epuisees,
     bientot,
     manquantes,
+    // Ce qu'il y a encore a servir : le chiffre que le patron regarde avant
+    // d'ouvrir. Une reserve ne descend plus sous zero.
+    enReserve: liste.length - epuisees - manquantes,
     valeurStock: Math.round(valeur),
   };
 }

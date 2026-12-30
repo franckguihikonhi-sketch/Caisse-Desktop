@@ -115,16 +115,16 @@ const Cuisine = {
       this.carte('Matieres suivies', String(r.total), 'poissons, cabri, attieke...'),
       this.carte('Finies', String(r.epuisees), 'a racheter', r.epuisees > 0 ? 'alerte' : ''),
       this.carte('Bientot finies', String(r.bientot), 'sous le seuil', r.bientot > 0 ? 'attention' : ''),
-      this.carte('Valeur du magasin', formater(r.valeurStock), 'matiere en reserve')
+      this.carte('En reserve', String(r.enReserve ?? (r.total - r.epuisees)), 'matieres disponibles')
     );
 
-    // Une matiere en negatif veut dire qu'on a servi plus que ce qui a ete
-    // declare : un achat n'a pas ete saisi. On le dit, sans accuser personne.
-    if (r.manquantes > 0) {
+    // Une reserve ne descend plus sous zero : quand c'est fini, c'est fini,
+    // et il faut faire le marche. On le dit la ou le patron regarde.
+    if (r.epuisees > 0) {
       zone.append(creer('p', {
         classe: 'message erreur visible',
-        texte: r.manquantes + ' matiere(s) en manquant : il en est sorti plus qu il n en est entre. '
-          + 'Un achat n a sans doute pas ete saisi. Corrigez avec « Compter ».',
+        texte: r.epuisees + ' matiere(s) finie(s) : les plats qui en ont besoin ne partiront '
+          + 'plus tant que le marche n a pas ete fait. Cliquez « Marche » sur la ligne.',
       }));
     }
     // Un plat sans fiche ne fait rien baisser. C'est la seule chose qui
@@ -164,7 +164,7 @@ const Cuisine = {
     if (liste.length === 0) {
       corps.append(creer('tr', {}, [
         creer('td', {
-          classe: 'vide', attributs: { colspan: '6' },
+          classe: 'vide', attributs: { colspan: '5' },
           texte: this.matieres.length === 0
             ? 'Aucune matiere. Cliquez « Nouvelle matiere » et ajoutez ce que vous achetez '
               + 'au marche : poisson, pondeuse, escargot, cabri, attieke, huile...'
@@ -208,7 +208,6 @@ const Cuisine = {
         creer('strong', { texte: matiere.nom }),
         creer('small', { classe: 'sous-ligne', texte: 'en ' + matiere.uniteLibelle.toLowerCase() }),
       ]),
-      creer('td', { classe: 'nombre', texte: matiere.prixUnitaire > 0 ? formater(matiere.prixUnitaire) : '-' }),
       creer('td', { classe: 'nombre fort', texte: matiere.stockLibelle }),
       creer('td', { classe: 'nombre', texte: matiere.seuilAlerte > 0 ? matiere.seuilLibelle : '-' }),
       creer('td', {}, [etat]),
@@ -227,7 +226,7 @@ const Cuisine = {
     if (liste.length === 0) {
       corps.append(creer('tr', {}, [
         creer('td', {
-          classe: 'vide', attributs: { colspan: '6' },
+          classe: 'vide', attributs: { colspan: '5' },
           texte: this.plats.length === 0
             ? 'Aucun plat a la carte. Les plats sont les articles qui ne partent pas au bar : '
               + 'creez-les dans Articles.'
@@ -267,19 +266,13 @@ const Cuisine = {
         texte: String(plat.portionsPossibles),
       });
 
-    const marge = plat.coutMatiere > 0
-      ? formater(plat.marge.gain) + (plat.marge.taux !== null ? '  (' + plat.marge.taux + ' %)' : '')
-      : '-';
-
     return creer('tr', {}, [
       creer('td', {}, [
         creer('strong', { texte: plat.designation }),
         creer('small', { classe: 'sous-ligne', texte: plat.categorie ?? '' }),
       ]),
       creer('td', {}, [composition]),
-      creer('td', { classe: 'nombre', texte: plat.coutMatiere > 0 ? formater(plat.coutMatiere) : '-' }),
       creer('td', { classe: 'nombre', texte: formater(plat.prixVente) }),
-      creer('td', { classe: 'nombre' + (plat.marge.perte ? ' texte-alerte' : ''), texte: marge }),
       creer('td', { classe: 'nombre' }, [possible]),
       creer('td', {}, [
         creer('button', {
@@ -312,7 +305,6 @@ const Cuisine = {
     const erreur = creer('p', { classe: 'message erreur' });
     const nom = creer('input', { attributs: { type: 'text', placeholder: 'Poisson, pondeuse, escargot, cabri...' } });
     const unite = this.champUnite('piece');
-    const prix = creer('input', { attributs: { type: 'number', min: '0', step: '1', placeholder: '1200' } });
     const seuil = creer('input', { attributs: { type: 'number', min: '0', step: '1', placeholder: '5' } });
 
     const fait = await ouvrirBoite((fermer) => creer('div', {}, [
@@ -320,12 +312,11 @@ const Cuisine = {
       creer('p', {
         classe: 'aide',
         texte: 'Ce que vous achetez au marche et qui sert a preparer les plats. '
-          + 'Le prix est celui d une unite : un poisson, un kilo de cabri.',
+          + 'On ne suit que les quantites : combien il en reste, et quand prevenir.',
       }),
       erreur,
       creer('label', { texte: 'Nom' }, [nom]),
       creer('label', { texte: 'Compte en' }, [unite]),
-      creer('label', { texte: 'Prix d achat d une unite' }, [prix]),
       creer('label', { texte: 'Prevenir quand il reste moins de' }, [seuil]),
       creer('div', { classe: 'actions' }, [
         creer('button', { classe: 'bouton discret', texte: 'Annuler', sur: { click: () => fermer(null) } }),
@@ -337,7 +328,6 @@ const Cuisine = {
                 fermer(await appeler(window.caisse.cuisine.creerMatiere({
                   nom: nom.value,
                   unite: unite.value,
-                  prixUnitaire: prix.value === '' ? 0 : Number(prix.value),
                   seuilAlerte: seuil.value === '' ? 0 : Number(seuil.value),
                 })));
               } catch (probleme) {
@@ -359,7 +349,6 @@ const Cuisine = {
     const erreur = creer('p', { classe: 'message erreur' });
     const nom = creer('input', { attributs: { type: 'text', value: matiere.nom } });
     const unite = this.champUnite(matiere.unite);
-    const prix = creer('input', { attributs: { type: 'number', min: '0', step: '1', value: String(matiere.prixUnitaire || '') } });
     const seuil = creer('input', { attributs: { type: 'number', min: '0', step: this.pasDe(matiere.unite), value: String(matiere.seuilAlerte || '') } });
 
     const fait = await ouvrirBoite((fermer) => creer('div', {}, [
@@ -367,7 +356,6 @@ const Cuisine = {
       erreur,
       creer('label', { texte: 'Nom' }, [nom]),
       creer('label', { texte: 'Compte en' }, [unite]),
-      creer('label', { texte: 'Prix d achat d une unite' }, [prix]),
       creer('label', { texte: 'Prevenir quand il reste moins de' }, [seuil]),
       creer('div', { classe: 'actions' }, [
         creer('button', { classe: 'bouton discret', texte: 'Annuler', sur: { click: () => fermer(null) } }),
@@ -395,7 +383,6 @@ const Cuisine = {
                   id: matiere.id,
                   nom: nom.value,
                   unite: unite.value,
-                  prixUnitaire: prix.value === '' ? null : Number(prix.value),
                   seuilAlerte: seuil.value === '' ? null : Number(seuil.value),
                 })));
               } catch (probleme) {
@@ -439,20 +426,16 @@ const Cuisine = {
     const erreur = creer('p', { classe: 'message erreur' });
     const pas = this.pasDe(matiere.unite);
     const quantite = creer('input', { attributs: { type: 'number', min: '0', step: pas, placeholder: '12' } });
-    const prix = creer('input', {
-      attributs: { type: 'number', min: '0', step: '1', value: String(matiere.prixUnitaire || '') },
-    });
     const apercu = creer('p', { classe: 'aide' });
 
     const rafraichir = () => {
       const q = Number(quantite.value) || 0;
-      const p = Number(prix.value) || 0;
-      apercu.textContent = q > 0 && p > 0
-        ? 'Depense : ' + formater(Math.round(q * p))
-        : 'Indiquez la quantite et le prix pour voir ce que coute ce marche.';
+      apercu.textContent = q > 0
+        ? 'Apres ce marche : ' + matiere.nom + ' passe a '
+          + (Math.round((matiere.stock + q) * 1000) / 1000) + ' ' + matiere.uniteLibelle.toLowerCase() + '.'
+        : 'Indiquez la quantite rentree du marche.';
     };
     quantite.addEventListener('input', rafraichir);
-    prix.addEventListener('input', rafraichir);
     rafraichir();
 
     const fait = await ouvrirBoite((fermer) => creer('div', {}, [
@@ -460,11 +443,10 @@ const Cuisine = {
       creer('p', {
         classe: 'aide',
         texte: 'En reserve actuellement : ' + matiere.stockLibelle + '. '
-          + 'Le prix saisi devient le prix de reference de cette matiere.',
+          + 'Entrez ce qui rentre du marche.',
       }),
       erreur,
       creer('label', { texte: 'Quantite rentree (' + matiere.uniteLibelle.toLowerCase() + ')' }, [quantite]),
-      creer('label', { texte: 'Prix d une unite' }, [prix]),
       apercu,
       creer('div', { classe: 'actions' }, [
         creer('button', { classe: 'bouton discret', texte: 'Annuler', sur: { click: () => fermer(null) } }),
@@ -478,7 +460,6 @@ const Cuisine = {
                 fermer(await appeler(window.caisse.cuisine.approvisionner({
                   matiereId: matiere.id,
                   quantite: q,
-                  prixUnitaire: prix.value === '' ? null : Number(prix.value),
                 })));
               } catch (probleme) {
                 afficherMessage(erreur, probleme.message);
@@ -660,20 +641,22 @@ const Cuisine = {
     };
 
     const majTotal = () => {
-      const coutDe = (l) => (l.quantite || 0) * (matiereDe(l.matiereId)?.prixUnitaire ?? 0);
-      // Une brochette est au cabri OU au poulet, jamais aux deux : les
-      // matieres au choix ne s'additionnent pas, on retient la plus chere.
-      let cout = lignes.filter((l) => !l.choix).reduce((t, l) => t + coutDe(l), 0);
-      const options = lignes.filter((l) => l.choix);
-      if (options.length > 0) cout += Math.max(...options.map(coutDe));
-      cout = Math.round(cout);
-      const gain = plat.prixVente - cout;
-      total.textContent = cout > 0
-        ? 'Matiere d une portion : ' + formater(cout)
-          + '  -  vendu ' + formater(plat.prixVente)
-          + '  -  gain ' + formater(gain)
-          + (plat.prixVente > 0 ? '  (' + Math.round((gain / plat.prixVente) * 100) + ' %)' : '')
-        : 'Renseignez les quantites pour voir ce que rapporte ce plat.';
+      // La cuisine ne suit que des quantites : ce qui compte ici, c'est
+      // combien de portions la reserve permet encore de servir.
+      const portionsDe = (l) => {
+        const q = Number(l.quantite) || 0;
+        const m = matiereDe(l.matiereId);
+        if (!m || !(q > 0)) return null;
+        return Math.floor(Math.max(0, m.stock) / q);
+      };
+      const fixes = lignes.filter((l) => !l.choix).map(portionsDe).filter((n) => n !== null);
+      const options = lignes.filter((l) => l.choix).map(portionsDe).filter((n) => n !== null);
+      // Une brochette est au cabri OU au poulet : la meilleure viande encore
+      // disponible decide, et la matiere commune limite le tout.
+      const possibles = [...fixes, ...(options.length > 0 ? [Math.max(...options)] : [])];
+      total.textContent = possibles.length > 0
+        ? 'Avec ce qui reste en reserve : ' + Math.min(...possibles) + ' portion(s) possible(s).'
+        : 'Renseignez les quantites pour voir combien de portions la reserve permet.';
     };
 
     redessiner();

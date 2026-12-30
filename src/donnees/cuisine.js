@@ -176,6 +176,19 @@ function mouvement(base, {
   const avant = matiere.stock;
   const apres = metier.arrondirQuantite(avant + signee, matiere.unite);
 
+  /* Une reserve ne descend pas sous zero. Quand il n'y a plus de poisson, il
+     n'y a plus de poisson : on ne sert pas le plat, on fait le marche. Un
+     compteur negatif ne voulait rien dire de toute facon - personne ne doit
+     un demi-poisson a personne - et il masquait le vrai probleme, qui est
+     qu'il faut racheter. */
+  if (type === 'sortie' && apres < 0) {
+    throw new RangeError(
+      matiere.nom + ' : il n en reste que ' + metier.decrireQuantite(Math.max(0, avant), matiere.unite)
+        + ' en reserve, il en faut ' + metier.decrireQuantite(brut, matiere.unite)
+        + '. Faites le marche avant de servir.'
+    );
+  }
+
   base.prepare('UPDATE matieres_cuisine SET stock = ? WHERE id = ?').run(apres, matiere.id);
   const r = base
     .prepare(
@@ -233,6 +246,8 @@ function declarerPerte(base, { matiereId, quantite, motif = '', utilisateurId = 
 function corrigerStock(base, { matiereId, stockReel, motif = '', utilisateurId = null } = {}) {
   const matiere = lireMatiere(base, matiereId);
   const reel = metier.arrondirQuantite(stockReel, matiere.unite);
+  // On compte ce qui est la, et il n'y a jamais moins que rien.
+  if (reel < 0) throw new RangeError('Une reserve ne peut pas etre negative : comptez a partir de zero.');
   const ecart = metier.arrondirQuantite(reel - matiere.stock, matiere.unite);
   if (ecart === 0) throw new RangeError('Le compteur affiche deja cette quantite.');
   if (!String(motif).trim()) throw new RangeError('Dites pourquoi le compteur est corrige.');
@@ -309,14 +324,23 @@ function annulerMouvement(base, { mouvementId, motif = '', utilisateurId = null 
   if (!String(motif).trim()) throw new RangeError('Dites pourquoi ce mouvement est annule.');
 
   return base.transaction(() => {
-    mouvement(base, {
-      matiereId: vu.matiereId,
-      type: vu.quantite > 0 ? 'sortie' : 'entree',
-      quantite: Math.abs(vu.quantite),
-      motif: 'Annulation : ' + String(motif).trim(),
-      reference: 'ANNUL-' + vu.id,
-      utilisateurId,
-    });
+    try {
+      mouvement(base, {
+        matiereId: vu.matiereId,
+        type: vu.quantite > 0 ? 'sortie' : 'entree',
+        quantite: Math.abs(vu.quantite),
+        motif: 'Annulation : ' + String(motif).trim(),
+        reference: 'ANNUL-' + vu.id,
+        utilisateurId,
+      });
+    } catch (_erreur) {
+      // Annuler une entree reprend la marchandise : impossible si elle est
+      // deja partie en cuisine. On le dit dans les mots du patron.
+      throw new RangeError(
+        'Cette entree ne peut plus etre annulee : la marchandise a deja ete '
+          + 'consommee. Corrigez le compteur avec « Compter ».'
+      );
+    }
     return decrireMouvement(base.prepare(SQL_MOUVEMENTS + 'WHERE m.id = ?').get(mouvementId));
   })();
 }

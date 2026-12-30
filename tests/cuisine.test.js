@@ -246,21 +246,59 @@ test('un plat sans fiche se vend sans rien consommer', () => {
   m.base.close();
 });
 
-test('la caisse ne bloque jamais, meme quand la matiere manque', () => {
+test('quand la matiere est finie, le plat ne part plus', () => {
+  // Regle du patron : « pas de stock negatif, quand c est fini en reserve
+  // c est fini et il faut approvisionner, c est tout. » Un compteur negatif
+  // ne veut rien dire et masque la seule chose a faire : racheter.
   const m = avecFiche(maquis());
   caisse.ouvrir(m.base, { fondOuverture: 10000, utilisateurId: 1 });
-  // 12 poissons en reserve, 15 portions vendues : la cuisine s'est depannee
-  // en cours de soiree. Refuser la commande ferait perdre le client.
+
+  // 12 poissons en reserve, on en demande 15.
+  assert.throws(
+    () => ventes.enregistrer(m.base, {
+      lignes: [{ reference: 'POI', quantite: 15 }],
+      paiement: { mode: 'especes', montantRecu: 50000 },
+      utilisateurId: 1,
+    }),
+    /Poisson.*reserve.*marche/s
+  );
+
+  // Rien n'a bouge : ni la reserve, ni la caisse.
+  const poisson = cuisine.lireMatiere(m.base, m.poisson.id);
+  assert.equal(poisson.stock, 12, 'la vente refusee n a rien consomme');
+  assert.equal(ventes.journal(m.base, require('../src/metier/horodatage').jour()).length, 0);
+
+  // Ce qui tient dans la reserve passe, jusqu a la derniere portion.
   ventes.enregistrer(m.base, {
-    lignes: [{ reference: 'POI', quantite: 15 }],
+    lignes: [{ reference: 'POI', quantite: 12 }],
     paiement: { mode: 'especes', montantRecu: 50000 },
     utilisateurId: 1,
   });
-  const poisson = cuisine.lireMatiere(m.base, m.poisson.id);
-  assert.equal(poisson.stock, -3);
-  // Mais le manquant se voit : un achat n'a pas ete saisi.
-  assert.equal(poisson.etat, 'manquant');
-  assert.equal(cuisine.tableau(m.base).resume.manquantes, 1);
+  const apres = cuisine.lireMatiere(m.base, m.poisson.id);
+  assert.equal(apres.stock, 0);
+  assert.equal(apres.etat, 'epuise', 'fini, pas « manquant »');
+  assert.equal(cuisine.tableau(m.base).resume.manquantes, 0);
+
+  // Le marche fait, le service reprend.
+  cuisine.approvisionner(m.base, { matiereId: m.poisson.id, quantite: 6 });
+  ventes.enregistrer(m.base, {
+    lignes: [{ reference: 'POI', quantite: 1 }],
+    paiement: { mode: 'especes', montantRecu: 5000 },
+    utilisateurId: 1,
+  });
+  assert.equal(cuisine.lireMatiere(m.base, m.poisson.id).stock, 5);
+  m.base.close();
+});
+
+test('un comptage ne peut pas poser une reserve negative', () => {
+  const m = maquis();
+  assert.throws(
+    () => cuisine.corrigerStock(m.base, {
+      matiereId: m.poisson.id, stockReel: -4, motif: 'erreur de frappe',
+    }),
+    /negative/
+  );
+  assert.equal(cuisine.lireMatiere(m.base, m.poisson.id).stock, 12);
   m.base.close();
 });
 
@@ -301,13 +339,29 @@ test('une saisie du patron s annule, une sortie de vente non', () => {
     /annulez la vente/
   );
 
-  const annule = cuisine.annulerMouvement(m.base, { mouvementId: marche.id, motif: 'mauvaise matiere' });
-  assert.equal(annule.annule, true);
-  assert.equal(cuisine.lireMatiere(m.base, m.poisson.id).stock, -2, '12 entres annules, 2 vendus');
-  // L'erreur ET sa correction restent visibles : rien n'est efface.
-  assert.ok(cuisine.listerMouvements(m.base, { matiereId: m.poisson.id }).length >= 3);
+  // Reprendre les 12 poissons entres alors que 2 sont deja partis en
+  // cuisine mettrait la reserve en negatif : on refuse, en disant quoi faire.
   assert.throws(
-    () => cuisine.annulerMouvement(m.base, { mouvementId: marche.id, motif: 'encore' }),
+    () => cuisine.annulerMouvement(m.base, { mouvementId: marche.id, motif: 'mauvaise matiere' }),
+    /deja ete consommee/
+  );
+  assert.equal(cuisine.lireMatiere(m.base, m.poisson.id).stock, 10, 'la reserve n a pas bouge');
+
+  // Une entree a laquelle personne n'a touche s'annule normalement.
+  const entree = cuisine.approvisionner(m.base, { matiereId: m.attieke.id, quantite: 4 });
+  const ligneAttieke = cuisine.listerMouvements(m.base, { matiereId: m.attieke.id })
+    .find((x) => x.id === entree.id);
+  const annule = cuisine.annulerMouvement(m.base, {
+    mouvementId: ligneAttieke.id, motif: 'mauvaise matiere',
+  });
+  assert.equal(annule.annule, true);
+  // 10 entres au marche, 0,5 parti avec les deux plats : les 4 kg rentres
+  // par erreur sont repris, et rien de plus.
+  assert.equal(cuisine.lireMatiere(m.base, m.attieke.id).stock, 9.5, 'les 4 entres sont repris');
+  // L'erreur ET sa correction restent visibles : rien n'est efface.
+  assert.ok(cuisine.listerMouvements(m.base, { matiereId: m.attieke.id }).length >= 3);
+  assert.throws(
+    () => cuisine.annulerMouvement(m.base, { mouvementId: ligneAttieke.id, motif: 'encore' }),
     /deja ete annule/
   );
   m.base.close();
@@ -457,4 +511,45 @@ test('une matiere livree mal ecrite est ecartee seule', () => {
   assert.deepEqual(retenues.map((m) => m.nom), ['Poisson', 'Cabri']);
   assert.equal(retenues[1].seuilAlerte, 0, 'un seuil absurde est ramene a zero');
   fs.rmSync(dossier, { recursive: true, force: true });
+});
+
+test('une base dont la reserve etait deja negative est redressee', () => {
+  // Chez le client, l'escargot affichait « -1 tas ». Le palier 32 ramene ces
+  // compteurs a zero : l'etat « Fini » dit alors la verite, et le marche du
+  // jour repart d'une base saine.
+  const m = maquis();
+  const migrations = require('../src/donnees/migrations');
+  m.base.prepare('UPDATE matieres_cuisine SET stock = -1 WHERE id = ?').run(m.poisson.id);
+  m.base.pragma('user_version = 31');
+
+  migrations.migrer(m.base);
+
+  const poisson = cuisine.lireMatiere(m.base, m.poisson.id);
+  assert.equal(poisson.stock, 0);
+  assert.equal(poisson.etat, 'epuise');
+  assert.equal(cuisine.lireMatiere(m.base, m.attieke.id).stock, 10, 'le reste n est pas touche');
+  m.base.close();
+});
+
+test('la cuisine ne demande plus de prix : elle ne suit que des quantites', () => {
+  // « Enleve le prix d achat par portion, on veut juste gerer le stock. »
+  const ecran = lire('src', 'rendu', 'cuisine.js');
+  assert.ok(!/Prix d achat d une unite/.test(ecran),
+    'le formulaire de matiere ne doit plus demander de prix');
+  assert.ok(!/Prix d une unite/.test(ecran),
+    'le marche du jour ne demande que la quantite rentree');
+
+  const page = lire('src', 'rendu', 'index.html');
+  assert.ok(!/<th class="nombre">Prix d achat<\/th>/.test(page),
+    'la colonne « Prix d achat » disparait du tableau des matieres');
+  assert.ok(!/<th class="nombre">Cout matiere<\/th>/.test(page),
+    'la colonne « Cout matiere » disparait des fiches');
+
+  // Creer une matiere sans prix doit rester possible, c'est le cas normal.
+  const base = ouvrir(':memory:');
+  const m = cuisine.creerMatiere(base, { nom: 'Igname', unite: 'tas', seuilAlerte: 2 });
+  assert.equal(m.nom, 'Igname');
+  cuisine.approvisionner(base, { matiereId: m.id, quantite: 8 });
+  assert.equal(cuisine.lireMatiere(base, m.id).stock, 8);
+  base.close();
 });
