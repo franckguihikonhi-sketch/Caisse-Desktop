@@ -343,8 +343,11 @@ function ajouterLigne(base, id, {
     const retenue = aUneFiche || (compo && compo.length > 0) ? matiereId : null;
     cuisine.consommerCommande(base, {
       articleId: article.id,
-      // Une demi-assiette ne prend que la moitie du poisson.
-      quantite: moitie ? quantite / 2 : quantite,
+      quantite,
+      // Une demi-assiette ne prend que la moitie du poisson - sauf quand le
+      // caissier a lui-meme compose l'assiette : sa liste fait foi telle
+      // quelle, elle porte deja les demi-quantites.
+      demi: moitie,
       matiereId: retenue,
       composition: compo,
       motif: 'Commande ' + (lire(base, id).libelle ?? ''),
@@ -401,7 +404,8 @@ function changerQuantite(base, id, ligneId, quantite) {
     if (ecart !== 0 && ligne.article_id) {
       const commande = {
         articleId: ligne.article_id,
-        quantite: ligne.demi === 1 ? Math.abs(ecart) / 2 : Math.abs(ecart),
+        quantite: Math.abs(ecart),
+        demi: ligne.demi === 1,
         matiereId: ligne.matiere_id ?? null,
         composition: lireComposition(ligne.composition),
         motif: ecart > 0 ? 'Commande en plus' : 'Commande retiree',

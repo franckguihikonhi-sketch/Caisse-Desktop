@@ -1383,10 +1383,12 @@ const Vente = {
     // L'etat de travail : la fiche d'abord, cochee, puis toute la cuisine,
     // decochee. Le caissier coche ce qui entre vraiment dans le plat.
     const lignes = [
-      ...fiche.map((l) => ({ ...l, deLaFiche: true })),
+      // « reference » est ce que demande une portion entiere : c'est a elle
+      // qu'on compare pour savoir si le caissier sert une demi-assiette.
+      ...fiche.map((l) => ({ ...l, reference: l.quantite, deLaFiche: true })),
       ...reste.map((m) => ({
         matiereId: m.matiereId, matiere: m.matiere, unite: m.unite,
-        quantite: 1, stock: m.stock, stockLibelle: m.stockLibelle,
+        quantite: 1, reference: 1, stock: m.stock, stockLibelle: m.stockLibelle,
         choix: false, retenue: false, epuisee: m.stock < 1, deLaFiche: false,
       })),
     ];
@@ -1408,6 +1410,9 @@ const Vente = {
           matiereId: lignes.find((l) => l.choix && l.retenue)?.matiereId
             ?? lignes.find((l) => l.retenue && !l.deLaFiche)?.matiereId
             ?? null,
+          // Moitie de matiere, moitie de prix : la caisse le deduit de ce que
+          // le caissier a servi, sans qu'il ait a le redire ailleurs.
+          demi: Boolean(regle?.estDemiPortion(lignes)),
           composition: lignes.map((l) => ({
             matiereId: l.matiereId, quantite: l.quantite, retenue: l.retenue,
           })),
@@ -1416,10 +1421,42 @@ const Vente = {
 
       const majResume = () => {
         const prises = lignes.filter((l) => l.retenue);
-        resume.textContent = prises.length === 0
-          ? 'Aucune matiere retenue : rien ne sortira de la reserve.'
-          : 'Entrent dans le plat : ' + prises.map((l) => l.matiere).join(', ') + '.';
+        const demi = Boolean(regle?.estDemiPortion(lignes));
+        boutonDemi.classList.toggle('actif', demi);
+        boutonDemi.textContent = demi ? 'Portion entiere' : 'Demi-portion';
+
+        if (prises.length === 0) {
+          resume.textContent = 'Aucune matiere retenue : rien ne sortira de la reserve.';
+          return;
+        }
+        resume.textContent = 'Entrent dans le plat : ' + prises.map((l) => l.matiere).join(', ')
+          + '.' + (demi
+            ? '  Demi-portion : ' + formater(Math.ceil(prixUnite(article, 'piece') / 2))
+              + ' au lieu de ' + formater(prixUnite(article, 'piece')) + '.'
+            : '');
       };
+
+      /* La moitie de la preparation, c'est la moitie du prix. Le bouton fait
+         le geste d'un coup - diviser chaque quantite par deux - mais le
+         caissier peut aussi taper les quantites a la main : la caisse
+         reconnait la demi-assiette dans les deux cas. */
+      const boutonDemi = creer('button', {
+        classe: 'bouton discret bouton-demi-portion',
+        texte: 'Demi-portion',
+        attributs: { type: 'button', title: 'Moitie de matiere, moitie du prix' },
+        sur: {
+          click: () => {
+            const versDemi = !regle?.estDemiPortion(lignes);
+            for (const l of lignes) {
+              if (!l.retenue || !(l.reference > 0)) continue;
+              l.quantite = versDemi
+                ? Math.round((l.reference / 2) * 1000) / 1000
+                : l.reference;
+            }
+            dessiner();
+          },
+        },
+      });
 
       const dessiner = () => {
         vider(liste);
@@ -1511,6 +1548,7 @@ const Vente = {
         }),
         reste.length > 6 ? recherche : creer('span'),
         liste,
+        creer('div', { classe: 'actions-preparation' }, [boutonDemi]),
         resume,
         avertissement,
         creer('div', { classe: 'actions' }, [
@@ -1553,15 +1591,19 @@ const Vente = {
     if (choisi.annule) return;
     const matiereId = choisi.matiereId ?? null;
     const composition = choisi.composition ?? null;
+    // Servir la moitie de la preparation, c'est servir une demi-assiette :
+    // le prix suit sans que le caissier ait a le redire.
+    const demi = Boolean(options.demi) || Boolean(choisi.demi);
 
     // Table ouverte : la commande part en base tout de suite, et la matiere
     // sort de la reserve dans le meme geste.
     if (this.noteActive) {
-      await this.ajouterSurNote(article, uniteVente, qte, { ...options, matiereId, composition });
+      await this.ajouterSurNote(article, uniteVente, qte, {
+        ...options, matiereId, composition, demi,
+      });
       return;
     }
 
-    const demi = Boolean(options.demi);
     const cle = this.clePanier(article.reference, uniteVente, matiereId, demi, composition);
     const ligne = this.panier.find((l) => l.cle === cle);
     if (ligne) {
@@ -1609,6 +1651,7 @@ const Vente = {
         uniteVente,
         matiereId: options.matiereId ?? null,
         composition: options.composition ?? null,
+        demi: Boolean(options.demi),
       }));
       this.chargerPanierDepuisNote();
       await this.chargerNotes();

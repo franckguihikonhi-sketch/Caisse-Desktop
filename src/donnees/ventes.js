@@ -5,7 +5,7 @@ const { horodater, jourDe } = require('../metier/horodatage');
 const { arrondirEspeces, rendreMonnaie, formater } = require('../metier/monnaie');
 const { exigerMotif } = require('../metier/motif-obligatoire');
 const conditionnement = require('../metier/conditionnement');
-const { prixApplique, portions } = require('../metier/prix-ligne');
+const { prixApplique } = require('../metier/prix-ligne');
 const metierCuisine = require('../metier/cuisine');
 const articles = require('./articles');
 const clients = require('./clients');
@@ -221,8 +221,10 @@ function enregistrer(base, {
       require('./cuisine').consommerPourVente(base, {
         lignes: panier.lignes.map((l, i) => ({
           articleId: lignesVerifiees[i].articleId,
-          // Une demi-assiette ne prend que la moitie de la matiere.
-          quantite: portions(l.quantite, lignesVerifiees[i].demi),
+          quantite: l.quantite,
+          // Une demi-assiette ne prend que la moitie de la matiere, sauf si
+          // la composition servie a ete ecrite a la main : elle fait foi.
+          demi: lignesVerifiees[i].demi,
           matiereId: lignes[i]?.matiereId ?? null,
           composition: lignesVerifiees[i].composition,
         })),

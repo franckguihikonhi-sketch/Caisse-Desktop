@@ -359,3 +359,114 @@ test('les modules metier charges par la fenetre protegent leur module.exports', 
     );
   }
 });
+
+/* --- La moitie de la preparation vaut la moitie du prix -------------------- */
+
+test('servir la moitie de chaque matiere, c est une demi-portion', () => {
+  const { estDemiPortion, partServie } = require('../src/metier/composition-commande');
+
+  // Le serveur met un demi poisson et un demi attieke : demi-assiette.
+  const demie = [
+    { matiereId: 1, quantite: 0.5, reference: 1, retenue: true },
+    { matiereId: 2, quantite: 0.15, reference: 0.3, retenue: true },
+  ];
+  assert.equal(partServie(demie), 0.5);
+  assert.equal(estDemiPortion(demie), true);
+
+  // Tout y est : portion entiere, prix entier.
+  assert.equal(estDemiPortion([
+    { matiereId: 1, quantite: 1, reference: 1, retenue: true },
+    { matiereId: 2, quantite: 0.3, reference: 0.3, retenue: true },
+  ]), false);
+
+  // Juste moins de piment : c est un gout, pas une demi-assiette.
+  assert.equal(estDemiPortion([
+    { matiereId: 1, quantite: 1, reference: 1, retenue: true },
+    { matiereId: 2, quantite: 0.15, reference: 0.3, retenue: true },
+  ]), false);
+
+  // Une matiere decochee ne compte pas dans la comparaison.
+  assert.equal(estDemiPortion([
+    { matiereId: 1, quantite: 0.5, reference: 1, retenue: true },
+    { matiereId: 2, quantite: 0.3, reference: 0.3, retenue: false },
+  ]), true);
+});
+
+test('une demi-assiette composee a la main se paie moitie prix sans sortir trop de matiere', () => {
+  const { base, patron, plat, poisson, attieke } = maquis();
+  const avantPoisson = stock(base, poisson.id);
+  const avantAttieke = stock(base, attieke.id);
+
+  // Le serveur a compose une demi-assiette : les quantites sont deja celles
+  // qui partent. Le prix tombe de moitie, mais la reserve ne baisse qu une
+  // fois - pas de quart d assiette.
+  const vente = ventes.enregistrer(base, {
+    lignes: [{
+      reference: 'ATT',
+      quantite: 1,
+      demi: true,
+      composition: [
+        { matiereId: poisson.id, quantite: 0.5, retenue: true },
+        { matiereId: attieke.id, quantite: 0.15, retenue: true },
+      ],
+    }],
+    paiement: { mode: 'especes', montantRecu: 1250 },
+    utilisateurId: patron.id,
+  });
+
+  assert.equal(vente.panier.totalTtc, 1250, "moitie de matiere, moitie des 2500 F");
+  // Un poisson ne se coupe pas en deux dans la reserve : il en sort un
+  // entier. L attieke, lui, se pese, donc la moitie suffit.
+  assert.equal(stock(base, poisson.id), avantPoisson - 1);
+  assert.equal(stock(base, attieke.id), avantAttieke - 0.15);
+  base.close();
+});
+
+test('une demi-assiette sans composition prend bien la moitie de la fiche', () => {
+  const { base, patron, poisson, attieke } = maquis();
+  const avantPoisson = stock(base, poisson.id);
+  const avantAttieke = stock(base, attieke.id);
+
+  const vente = ventes.enregistrer(base, {
+    lignes: [{ reference: 'ATT', quantite: 1, demi: true }],
+    paiement: { mode: 'especes', montantRecu: 1250 },
+    utilisateurId: patron.id,
+  });
+
+  assert.equal(vente.panier.totalTtc, 1250);
+  assert.equal(stock(base, poisson.id), avantPoisson - 1, 'un poisson entier sort quand meme');
+  assert.equal(stock(base, attieke.id), avantAttieke - 0.15);
+  base.close();
+});
+
+test('la fenetre de composition propose le geste demi-portion', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const racine = path.join(__dirname, '..');
+  const vente = fs.readFileSync(path.join(racine, 'src/rendu/vente.js'), 'utf8');
+  const css = fs.readFileSync(path.join(racine, 'src/rendu/style.css'), 'utf8');
+
+  assert.match(vente, /bouton-demi-portion/, 'le bouton existe dans la boite');
+  assert.match(vente, /estDemiPortion\(lignes\)/, 'la caisse reconnait la demi-assiette servie');
+  assert.match(css, /\.bouton-demi-portion/, 'le bouton est assez grand pour le tactile');
+});
+
+/* --- Toutes les matieres restent atteignables dans l onglet Cuisine -------- */
+
+test('les listes de la cuisine defilent au lieu de passer sous l ecran', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const racine = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(racine, 'src/rendu/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(racine, 'src/rendu/style.css'), 'utf8');
+
+  const enveloppes = html.match(/class="liste-cuisine"/g) ?? [];
+  assert.equal(enveloppes.length, 2, 'les matieres ET les fiches defilent');
+
+  const regle = css.match(/\.liste-cuisine\s*\{[^}]*\}/);
+  assert.ok(regle, 'la regle .liste-cuisine existe');
+  assert.match(regle[0], /max-height/, 'la liste est bornee en hauteur');
+  assert.match(regle[0], /overflow:\s*auto/, 'et elle defile');
+  assert.match(css, /\.liste-cuisine thead th\s*\{[^}]*position:\s*sticky/,
+    'l en-tete reste visible pendant le defilement');
+});

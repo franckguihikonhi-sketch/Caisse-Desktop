@@ -572,13 +572,20 @@ function nomDeLaMatiere(base, matiereId) {
  * foi. Sans liste - commande passee par une douchette, ancienne ligne
  * enregistree avant cette possibilite - on retombe sur la fiche du plat.
  */
-function besoinsDeLaCommande(base, { articleId, quantite, matiereId = null, composition = null }) {
+function besoinsDeLaCommande(base, {
+  articleId, quantite, matiereId = null, composition = null, demi = false,
+}) {
   const retenue = metier.nettoyerComposition(composition);
+  /* La liste composee dit deja, matiere par matiere, ce qui part pour UNE
+     assiette telle qu'elle a ete servie : une demi-assiette y figure avec
+     ses demi-quantites. On ne divise donc pas une seconde fois, sinon le
+     client paierait la moitie et la cuisine ne sortirait qu'un quart. */
   if (retenue.length > 0) return metier.consommationChoisie(retenue, quantite);
   if (Array.isArray(composition)) return []; // liste vide assumee : rien ne sort
   const fiche = lireFiche(base, articleId);
   if (fiche.length === 0) return [];
-  return metier.consommationDUneCommande(fiche, quantite, matiereId);
+  const portions = demi ? Number(quantite) / 2 : quantite;
+  return metier.consommationDUneCommande(fiche, portions, matiereId);
 }
 
 /**
@@ -590,9 +597,10 @@ function besoinsDeLaCommande(base, { articleId, quantite, matiereId = null, comp
  * bloque jamais une commande.
  */
 function consommerCommande(base, {
-  articleId, quantite, matiereId = null, composition = null, motif = '', utilisateurId = null,
+  articleId, quantite, matiereId = null, composition = null, demi = false,
+  motif = '', utilisateurId = null,
 } = {}) {
-  const besoins = besoinsDeLaCommande(base, { articleId, quantite, matiereId, composition });
+  const besoins = besoinsDeLaCommande(base, { articleId, quantite, matiereId, composition, demi });
   return besoins.map((b) => mouvement(base, {
     matiereId: b.matiereId,
     type: 'sortie',
@@ -608,9 +616,10 @@ function consommerCommande(base, {
  * toujours la, elle doit revenir au compteur.
  */
 function rendreCommande(base, {
-  articleId, quantite, matiereId = null, composition = null, motif = '', utilisateurId = null,
+  articleId, quantite, matiereId = null, composition = null, demi = false,
+  motif = '', utilisateurId = null,
 } = {}) {
-  const besoins = besoinsDeLaCommande(base, { articleId, quantite, matiereId, composition });
+  const besoins = besoinsDeLaCommande(base, { articleId, quantite, matiereId, composition, demi });
   return besoins.map((b) => mouvement(base, {
     matiereId: b.matiereId,
     type: 'entree',
@@ -643,6 +652,7 @@ function consommerPourVente(base, { lignes = [], venteId = null, numero = '', ut
       quantite: ligne.quantite,
       matiereId: ligne.matiereId ?? null,
       composition: ligne.composition ?? null,
+      demi: Boolean(ligne.demi),
     })) {
       parMatiere.set(b.matiereId, (parMatiere.get(b.matiereId) ?? 0) + b.quantite);
     }
@@ -669,6 +679,7 @@ function rendrePourVente(base, { lignes = [], venteId = null, numero = '', utili
       quantite: ligne.quantite,
       matiereId: ligne.matiereId ?? null,
       composition: ligne.composition ?? null,
+      demi: Boolean(ligne.demi),
     })) {
       parMatiere.set(b.matiereId, (parMatiere.get(b.matiereId) ?? 0) + b.quantite);
     }

@@ -594,6 +594,17 @@ label.case input { width: auto; margin: 0; }
 
 .resume-preparation { margin: 4px 0 0; color: var(--texte-doux); font-size: 13px; }
 
+/* La demi-portion se prend d'un geste : moitie de matiere, moitie de prix. */
+.actions-preparation { display: flex; gap: 8px; margin-top: 10px; }
+
+.bouton-demi-portion { min-height: 42px; font-size: 15px; font-weight: 700; }
+
+.bouton-demi-portion.actif {
+  border-color: var(--accent);
+  background: rgba(18, 165, 148, 0.18);
+  color: var(--texte);
+}
+
 .avertissement-preparation:empty { display: none; }
 .avertissement-preparation { color: var(--alerte); font-weight: 700; }
 
@@ -7240,6 +7251,28 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 .etat-bientot { background: #fff2d6; color: #8a5d00; }
 .etat-epuise { background: #ffe2e6; color: #b4232d; }
 .etat-non-suivi { background: #eef1f0; color: #66756f; }
+
+/* La liste des matieres doit rester atteignable : le bandeau, les cartes de
+   resume et les avertissements poussaient le tableau sous le bas de l'ecran,
+   et les dernieres matieres ne se voyaient plus. Le tableau defile donc
+   chez lui, en-tete colle en haut, et le reste de la page ne bouge pas. */
+.liste-cuisine {
+  max-height: 54vh;
+  overflow: auto;
+}
+
+.liste-cuisine thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panneau, #fff);
+}
+
+/* Sur un petit ecran de caisse, on rend sa place au tableau. */
+@media (max-height: 820px) {
+  .liste-cuisine { max-height: 46vh; }
+  .appro-entete .aide { display: none; }
+}
 
 .tableau-appro .actions-ligne { white-space: nowrap; }
 /* Trois boutons par ligne : sans taille reduite, la colonne pousse le
