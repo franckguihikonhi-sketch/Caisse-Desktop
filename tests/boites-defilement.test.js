@@ -64,7 +64,10 @@ test('une boite trop haute defile au lieu d etre coupee', () => {
   assert.equal(valeurFinale('.boite', 'overflow'), null,
     'aucune regle ne doit reposer « overflow » en bloc sur .boite');
   assert.equal(valeurFinale('.boite', 'overflow-y'), 'auto');
-  assert.equal(valeurFinale('.boite', 'overflow-x'), 'hidden');
+  // Horizontalement aussi : « hidden » a coupe la liste des matieres a la
+  // commande et la derniere colonne de l'historique de cuisine, sans rien
+  // laisser au caissier pour aller les chercher.
+  assert.equal(valeurFinale('.boite', 'overflow-x'), 'auto');
 });
 
 test('la boite garde une hauteur maximale, sinon rien ne defile', () => {

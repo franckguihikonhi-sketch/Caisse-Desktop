@@ -374,7 +374,13 @@ tr.stock-bas td.nombre { color: var(--avertissement); font-weight: 700; }
 .voile.visible { display: flex; }
 
 .boite {
-  width: min(520px, calc(100vw - 32px)); max-height: 88vh; overflow-y: auto;
+  width: min(520px, calc(100vw - 32px)); max-height: 88vh;
+  /* Filet de securite : un contenu plus large que prevu defile au lieu de
+     passer sous le bord sans que personne ne puisse l'atteindre. Deux
+     proprietes separees, jamais le raccourci « overflow » : une regle de
+     finition posee plus bas l'avait deja emporte et bloque le defilement. */
+  overflow-x: auto;
+  overflow-y: auto;
   padding: 22px;
   background: var(--fond-panneau);
   border: 1px solid var(--bord);
@@ -524,7 +530,12 @@ label.case input { width: auto; margin: 0; }
    La fiche s'affiche a chaque commande : le serveur decoche ce que la
    cuisine ne met pas et corrige une quantite au besoin. Tout est dimensionne
    pour le doigt, pas pour la souris. */
-.boite-preparation { min-width: min(560px, 92vw); }
+/* Une boite ne doit jamais couper son contenu. Elargir l'enfant ne sert a
+   rien : c'est le cadre qui impose la largeur, et ce qui depasse disparait
+   sous le bord. On elargit donc le cadre lui-meme, et l'enfant se contente
+   de remplir la place. */
+.boite:has(.boite-preparation) { width: min(680px, calc(100vw - 32px)); }
+.boite-preparation { width: 100%; }
 
 .liste-preparation {
   display: flex;
@@ -3167,10 +3178,13 @@ body, .zone, .vue {
 }
 /* La boite, elle, doit defiler : masquer son debordement cachait le bas des
    formulaires longs (Nouvelle boisson, Nouvel achat...) et le bouton
-   Enregistrer devenait inatteignable sur un ecran court. */
+   Enregistrer devenait inatteignable sur un ecran court.
+   Horizontalement, meme regle : « hidden » coupait la liste des matieres a
+   la commande et la derniere colonne de l'historique de cuisine, sans rien
+   laisser pour aller les chercher. */
 .boite {
   min-width: 0;
-  overflow-x: hidden;
+  overflow-x: auto;
   overflow-y: auto;
 }
 .table-scroll,
@@ -4695,9 +4709,8 @@ table strong {
 }
 
 /* Inventaire physique */
-.inventaire-boite {
-  min-width: min(920px, 88vw);
-}
+.boite:has(.inventaire-boite) { width: min(960px, calc(100vw - 32px)); }
+.inventaire-boite { width: 100%; }
 
 .liste-inventaire {
   display: grid;
@@ -7517,11 +7530,14 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--bord); }
 
 /* L'historique de cuisine tient cent lignes : la boite s'elargit et defile
    plutot que de forcer a fermer pour chercher. */
-.boite-large { width: min(860px, calc(100vw - 32px)); }
+.boite:has(.boite-large) { width: min(880px, calc(100vw - 32px)); }
+.boite-large { width: 100%; }
 
 .tableau-defilant {
   max-height: 52vh;
-  overflow-y: auto;
+  /* Six colonnes dans une boite : on defile des deux cotes plutot que de
+     perdre la colonne « Motif » et le bouton d'annulation. */
+  overflow: auto;
   border: 1px solid var(--bordure, #e5eee8);
   border-radius: 10px;
 }

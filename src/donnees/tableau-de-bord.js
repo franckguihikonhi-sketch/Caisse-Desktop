@@ -2,6 +2,7 @@
 
 const { jour } = require('../metier/horodatage');
 const caisse = require('./caisse');
+const metierCuisine = require('../metier/cuisine');
 const clients = require('./clients');
 const fournisseurs = require('./fournisseurs');
 const achats = require('./achats');
@@ -51,6 +52,32 @@ function ventesDuJour(base, date = jour()) {
  * Serie des ventes des derniers jours, trous compris : un jour sans vente doit
  * apparaitre a zero, sinon la courbe ment sur l'activite.
  */
+/**
+ * Ce que l'onglet Cuisine raconte, resume en trois nombres.
+ *
+ * Une cuisine vide - maquis qui ne s'en sert pas - rend des zeros : la carte
+ * ne s'affichera pas, inutile d'encombrer l'ecran.
+ */
+function cuisineResume(base) {
+  try {
+    const cuisine = require('./cuisine');
+    const matieres = cuisine.listerMatieres(base);
+    const { sansFiche } = cuisine.listerPlats(base);
+    const r = metierCuisine.resume(matieres);
+    return {
+      matieres: r.total,
+      epuisees: r.epuisees,
+      bientot: r.bientot,
+      valeurStock: r.valeurStock,
+      platsSansFiche: sansFiche,
+    };
+  } catch (_erreur) {
+    // Base ancienne sans tables de cuisine : le reste du tableau de bord
+    // doit s'afficher quand meme.
+    return { matieres: 0, epuisees: 0, bientot: 0, valeurStock: 0, platsSansFiche: 0 };
+  }
+}
+
 function ventesParJour(base, { date = jour(), jours = 14 } = {}) {
   const nombre = Math.min(60, Math.max(2, Number(jours) || 14));
   const fin = new Date(String(date).slice(0, 10) + 'T12:00:00Z');
@@ -319,6 +346,10 @@ function lire(base, { date = jour() } = {}) {
     fournisseurs: fournisseursResume,
     achats: achats.synthese(base, { date }),
     stock: { alertes: stockBas, rupture, valorisation: stockValorise },
+    // L'onglet Cuisine tient la reserve de matieres : le tableau de bord doit
+    // la refleter, sinon le patron croit son magasin plein alors que le
+    // cuisinier n'a plus de poisson.
+    cuisine: cuisineResume(base),
     proprietaire: {
       mois: {
         debut: mois.debut,

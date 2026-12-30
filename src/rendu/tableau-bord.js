@@ -1,6 +1,18 @@
 'use strict';
 
+/* Le tableau de bord lit tout le reste : les ventes, la caisse, le stock, la
+   cuisine, les credits. Il doit donc se remettre a jour tout seul - une
+   caissiere qui encaisse dans l'onglet d'a cote, une fermeture de caisse, un
+   marche saisi en cuisine : rien de cela ne doit le laisser sur de vieux
+   chiffres. On le rafraichit a l'ouverture, puis regulierement tant qu'il est
+   a l'ecran, et des que la fenetre revient au premier plan. */
+const RAFRAICHISSEMENT_MS = 15000;
+
 const TableauBord = {
+  minuterie: null,
+  surRetour: null,
+  chargementEnCours: false,
+
   async activer() {
     const actions = $('#actions-vue');
     vider(actions);
@@ -9,11 +21,54 @@ const TableauBord = {
       creer('button', { classe: 'bouton espace-gauche', texte: 'Aller a la vente', sur: { click: () => ouvrirVue('vente') } })
     );
     await this.charger();
+    this.suivreLesAutresEcrans();
+  },
+
+  /** Reste a l'ecoute tant que le tableau de bord est affiche. */
+  suivreLesAutresEcrans() {
+    this.arreterLeSuivi();
+
+    this.minuterie = setInterval(() => {
+      if (!this.estAffiche()) return this.arreterLeSuivi();
+      // Inutile de travailler quand la fenetre est en arriere-plan.
+      if (document.hidden) return;
+      this.charger().catch(() => {});
+    }, RAFRAICHISSEMENT_MS);
+
+    this.surRetour = () => {
+      if (!this.estAffiche() || document.hidden) return;
+      this.charger().catch(() => {});
+    };
+    window.addEventListener('focus', this.surRetour);
+    document.addEventListener('visibilitychange', this.surRetour);
+  },
+
+  arreterLeSuivi() {
+    if (this.minuterie) { clearInterval(this.minuterie); this.minuterie = null; }
+    if (this.surRetour) {
+      window.removeEventListener('focus', this.surRetour);
+      document.removeEventListener('visibilitychange', this.surRetour);
+      this.surRetour = null;
+    }
+  },
+
+  /** Le tableau de bord est-il l'ecran visible ? */
+  estAffiche() {
+    const vue = document.getElementById('vue-tableauBord');
+    return Boolean(vue && vue.classList.contains('actif'));
   },
 
   async charger() {
-    const donnees = await appeler(window.caisse.tableauDeBord.lire());
-    this.afficher(donnees);
+    // Deux rafraichissements qui se chevauchent redessineraient l'ecran sous
+    // les doigts du patron : un seul a la fois.
+    if (this.chargementEnCours) return;
+    this.chargementEnCours = true;
+    try {
+      const donnees = await appeler(window.caisse.tableauDeBord.lire());
+      this.afficher(donnees);
+    } finally {
+      this.chargementEnCours = false;
+    }
   },
 
   /** Petit atelier SVG : on construit les noeuds, jamais de HTML injecte. */
@@ -231,6 +286,7 @@ const TableauBord = {
     // Caisse fermee : plus de service, donc tout est a zero de ce cote-la.
     const service = d.ventes.service
       ?? { ouverte: false, nombre: 0, total: 0, encaisse: 0, credit: 0 };
+    const cuisine = d.cuisine ?? { matieres: 0, epuisees: 0, bientot: 0, valeurStock: 0 };
     const resultatJour = d.resultat ?? null;
     const resultatMois = proprietaire.resultatMois ?? null;
 
@@ -274,6 +330,14 @@ const TableauBord = {
       carte('Credit clients', formater(d.clients.solde), d.clients.nombre + ' creance(s)', 'carte-credit', 'C'),
       carte('A payer fournisseurs', formater(d.fournisseurs.solde), d.fournisseurs.nombre + ' dette(s)', 'carte-dettes', 'F'),
       carte('Stock en alerte', String(d.stock.alertes.length), d.stock.rupture + ' rupture(s)', d.stock.alertes.length ? 'warning carte-stock' : 'carte-stock', 'S'),
+      // La reserve de la cuisine : elle ne s'affiche que si la maison s'en
+      // sert, pour ne pas encombrer l'ecran d'une boutique.
+      cuisine.matieres > 0
+        ? carte('Reserve cuisine', formater(cuisine.valeurStock),
+          cuisine.matieres + ' matiere(s)  -  ' + cuisine.epuisees + ' finie(s), '
+            + cuisine.bientot + ' bientot',
+          cuisine.epuisees > 0 ? 'warning carte-stock' : 'carte-stock', 'K')
+        : creer('span'),
     ]));
 
     const panneaux = creer('div', { classe: 'deux-colonnes tableau-bord-panneaux panneaux-tableau-bord' });

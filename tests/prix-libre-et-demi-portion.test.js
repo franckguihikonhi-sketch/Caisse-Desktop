@@ -302,3 +302,37 @@ test('sans service precise, on relit bien toute la journee', () => {
   assert.equal(ventes.journal(base, jour()).length, 2);
   base.close();
 });
+
+test('le tableau de bord reflete la reserve de la cuisine', () => {
+  // « Le tableau de bord doit etre a jour en fonction des onglets » : ce que
+  // l'onglet Cuisine montre doit se retrouver ici, sinon le patron croit son
+  // magasin plein alors que le cuisinier n'a plus de poisson.
+  const cuisine = require('../src/donnees/cuisine');
+  const { base, patron } = maquis();
+
+  const avant = tableauBord.lire(base).cuisine;
+  assert.equal(avant.matieres, 2, 'les deux matieres du maquis');
+  assert.equal(avant.epuisees, 0);
+
+  const poisson = cuisine.listerMatieres(base).find((m) => m.nom === 'Poisson');
+  cuisine.declarerPerte(base, {
+    matiereId: poisson.id, quantite: poisson.stock,
+    motif: 'Panne de congelateur', utilisateurId: patron.id,
+  });
+
+  const apres = tableauBord.lire(base).cuisine;
+  assert.equal(apres.epuisees, 1, 'la perte se voit tout de suite au tableau de bord');
+  assert.ok(apres.valeurStock < avant.valeurStock, 'et la reserve vaut moins');
+  base.close();
+});
+
+test('une base sans cuisine affiche quand meme son tableau de bord', () => {
+  const { base } = maquis();
+  base.exec('DROP TABLE matieres_cuisine');
+  const d = tableauBord.lire(base);
+  assert.deepEqual(d.cuisine, {
+    matieres: 0, epuisees: 0, bientot: 0, valeurStock: 0, platsSansFiche: 0,
+  });
+  assert.ok(d.ventes, 'le reste du tableau de bord tient debout');
+  base.close();
+});
