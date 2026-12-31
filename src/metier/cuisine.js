@@ -18,8 +18,10 @@
 /**
  * Les unites d'achat du maquis.
  *
- * `entiere` dit si l'unite accepte les virgules : on achete 12 poissons, pas
- * 12,5 ; mais on achete bien 2,5 kg de cabri.
+ * `entiere` dit si l'unite se compte au lieu de se peser. On compte les
+ * poissons, on pese le cabri. Une unite qui se compte accepte quand meme la
+ * demie - un demi-poisson, une demi-bouteille - parce que le maquis sert
+ * vraiment des demi-portions ; elle n'accepte simplement pas 0,27 poisson.
  */
 const UNITES = Object.freeze([
   Object.freeze({ code: 'piece', libelle: 'Piece', court: '', entiere: true, pluriel: 'pieces' }),
@@ -51,12 +53,17 @@ function nombre(valeur) {
 /**
  * Arrondit une quantite selon son unite.
  *
- * Les pieces sont entieres ; les poids et volumes gardent trois decimales,
- * de quoi ecrire 0,250 kg sans trainer d'erreur de virgule flottante.
+ * Ce qui se compte va par demies : un poisson, un demi-poisson, mais jamais
+ * 0,27 poisson. Ce qui se pese garde trois decimales, de quoi ecrire
+ * 0,250 kg sans trainer d'erreur de virgule flottante.
+ *
+ * C'est ce qui fait que vendre une demi-portion sur 15 poissons en laisse
+ * 14,5 en reserve, et non 14 : la caisse ne doit jamais prendre plus que ce
+ * qui est sorti de la cuisine.
  */
 function arrondirQuantite(valeur, codeUnite) {
   const n = nombre(valeur);
-  if (unite(codeUnite).entiere) return Math.round(n);
+  if (unite(codeUnite).entiere) return Math.round(n * 2) / 2;
   return Math.round(n * 1000) / 1000;
 }
 

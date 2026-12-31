@@ -415,9 +415,9 @@ test('une demi-assiette composee a la main se paie moitie prix sans sortir trop 
   });
 
   assert.equal(vente.panier.totalTtc, 1250, "moitie de matiere, moitie des 2500 F");
-  // Un poisson ne se coupe pas en deux dans la reserve : il en sort un
-  // entier. L attieke, lui, se pese, donc la moitie suffit.
-  assert.equal(stock(base, poisson.id), avantPoisson - 1);
+  // Une demi-assiette ne prend qu un demi-poisson : sur 10 poissons il en
+  // reste 9,5, pas 9.
+  assert.equal(stock(base, poisson.id), avantPoisson - 0.5);
   assert.equal(stock(base, attieke.id), avantAttieke - 0.15);
   base.close();
 });
@@ -434,7 +434,7 @@ test('une demi-assiette sans composition prend bien la moitie de la fiche', () =
   });
 
   assert.equal(vente.panier.totalTtc, 1250);
-  assert.equal(stock(base, poisson.id), avantPoisson - 1, 'un poisson entier sort quand meme');
+  assert.equal(stock(base, poisson.id), avantPoisson - 0.5, 'un demi-poisson, pas un entier');
   assert.equal(stock(base, attieke.id), avantAttieke - 0.15);
   base.close();
 });
@@ -469,4 +469,44 @@ test('les listes de la cuisine defilent au lieu de passer sous l ecran', () => {
   assert.match(regle[0], /overflow:\s*auto/, 'et elle defile');
   assert.match(css, /\.liste-cuisine thead th\s*\{[^}]*position:\s*sticky/,
     'l en-tete reste visible pendant le defilement');
+});
+
+test('sur 15 poissons, vendre une demi-part en laisse 14,5 - jamais 14', () => {
+  // Le cas signale au comptoir : la reserve ne doit jamais perdre plus que
+  // ce qui est reellement parti en cuisine, dans l onglet Cuisine comme
+  // dans l onglet Commande.
+  const { base, patron, plat, poisson, attieke } = maquis();
+  cuisine.corrigerStock(base, {
+    matiereId: poisson.id, stockReel: 15, motif: 'Comptage', utilisateurId: patron.id,
+  });
+  assert.equal(stock(base, poisson.id), 15);
+
+  // 1) Par la composition servie : un demi-poisson retenu.
+  ventes.enregistrer(base, {
+    lignes: [{
+      reference: 'ATT', quantite: 1, demi: true,
+      composition: [
+        { matiereId: poisson.id, quantite: 0.5, retenue: true },
+        { matiereId: attieke.id, quantite: 0.15, retenue: true },
+      ],
+    }],
+    paiement: { mode: 'especes', montantRecu: 1250 },
+    utilisateurId: patron.id,
+  });
+  assert.equal(stock(base, poisson.id), 14.5, 'la demi-part ne prend qu un demi-poisson');
+
+  // 2) Et l onglet Cuisine affiche bien la demie, pas un entier arrondi.
+  const vue = cuisine.listerMatieres(base).find((m) => m.id === poisson.id);
+  assert.equal(vue.stock, 14.5);
+  assert.match(String(vue.stockLibelle), /14,5/, 'la reserve se lit « 14,5 »');
+
+  // 3) Une demi-part supplementaire ramene a 14 : les demies se cumulent.
+  ventes.enregistrer(base, {
+    lignes: [{ reference: 'ATT', quantite: 1, demi: true }],
+    paiement: { mode: 'especes', montantRecu: 1250 },
+    utilisateurId: patron.id,
+  });
+  assert.equal(stock(base, poisson.id), 14);
+  assert.equal(cuisine.choixPourPlat(base, plat.id).composition.length, 2, 'la fiche n a pas bouge');
+  base.close();
 });

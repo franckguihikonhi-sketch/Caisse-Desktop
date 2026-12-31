@@ -59,8 +59,12 @@ function avecFiche(m) {
 test('on achete les poissons a la piece et le cabri au kilo', () => {
   assert.equal(metier.unite('piece').entiere, true);
   assert.equal(metier.unite('kg').entiere, false);
-  // Une piece est toujours entiere : un demi-poisson ne s'achete pas.
-  assert.equal(metier.arrondirQuantite(12.6, 'piece'), 13);
+  // Ce qui se compte va par demies : le maquis sert un demi-poisson, mais
+  // jamais 0,27 poisson. Sur 15 poissons, vendre une demi-part en laisse 14,5.
+  assert.equal(metier.arrondirQuantite(0.5, 'piece'), 0.5);
+  assert.equal(metier.arrondirQuantite(14.5, 'piece'), 14.5);
+  assert.equal(metier.arrondirQuantite(12.6, 'piece'), 12.5);
+  assert.equal(metier.decrireQuantite(14.5, 'piece'), '14,5');
   assert.equal(metier.arrondirQuantite(4.5, 'kg'), 4.5);
   // Trois decimales : de quoi ecrire 250 grammes sans trainer de virgule.
   assert.equal(metier.arrondirQuantite(0.2501, 'kg'), 0.25);

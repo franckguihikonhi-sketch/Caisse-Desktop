@@ -122,23 +122,24 @@ test('la demi-part ne prend que la moitie de la matiere pesee', () => {
   base.close();
 });
 
-test('une matiere comptee a la piece ne se coupe pas en deux au magasin', () => {
-  // Le cuisinier partage bien le poisson dans l'assiette, mais le compteur du
-  // magasin reste entier : on ne remet pas une moitie de poisson au frigo.
+test('une demi-part ne prend qu un demi-poisson au magasin', () => {
+  // Le cuisinier partage le poisson entre deux assiettes : le compteur doit
+  // le dire. Sur 15 poissons, vendre une demi-part en laisse 14,5, pas 14,
+  // sinon la caisse mange une demi-matiere a chaque demi-assiette.
   const { base, patron, poisson } = maquis();
   const avant = stockPoisson(base, poisson.id);
   const table = notes.ouvrir(base, { libelle: 'Table 2 ter', utilisateurId: patron.id });
   notes.ajouterLigne(base, table.id, {
     reference: 'ATT', quantite: 1, demi: true, utilisateurId: patron.id,
   });
-  assert.equal(stockPoisson(base, poisson.id), avant - 1);
+  assert.equal(stockPoisson(base, poisson.id), avant - 0.5);
 
-  // En revanche deux demi-assiettes ne prennent bien qu un seul poisson.
+  // Et deux demi-assiettes prennent un poisson : la demie se cumule juste.
   const autre = notes.ouvrir(base, { libelle: 'Table 2 quater', utilisateurId: patron.id });
   notes.ajouterLigne(base, autre.id, {
     reference: 'ATT', quantite: 2, demi: true, utilisateurId: patron.id,
   });
-  assert.equal(stockPoisson(base, poisson.id), avant - 2);
+  assert.equal(stockPoisson(base, poisson.id), avant - 1.5);
   base.close();
 });
 

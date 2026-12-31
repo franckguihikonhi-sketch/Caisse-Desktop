@@ -295,10 +295,13 @@ const Cuisine = {
     return liste;
   },
 
-  /** Le pas de saisie suit l'unite : entier pour les pieces, virgule au kilo. */
+  /**
+   * Le pas de saisie suit l'unite : la demie pour ce qui se compte - on sert
+   * bien un demi-poisson -, le gramme pour ce qui se pese.
+   */
   pasDe(codeUnite) {
     const u = this.unites.find((x) => x.code === codeUnite);
-    return u && u.entiere === false ? '0.001' : '1';
+    return u && u.entiere === false ? '0.001' : '0.5';
   },
 
   async nouvelleMatiere() {
