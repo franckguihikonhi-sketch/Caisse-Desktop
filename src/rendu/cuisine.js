@@ -27,6 +27,19 @@ const Cuisine = {
   volet: 'matieres',
   filtre: '',
 
+  /**
+   * Qui peut rectifier un compteur de reserve ?
+   *
+   * La caissiere entre le marche et declare une matiere nouvelle : elle ne
+   * fait qu'AJOUTER, rien ne peut disparaitre par ses mains. Compter,
+   * declarer une perte, modifier ou retirer une matiere, regler une fiche :
+   * ces gestes-la font baisser la reserve sans vente, ils restent au patron
+   * et au gestionnaire de stock.
+   */
+  peutRectifier() {
+    return App.peut('cuisine:corriger');
+  },
+
   async activer() {
     const actions = $('#actions-vue');
     vider(actions);
@@ -188,20 +201,26 @@ const Cuisine = {
         attributs: { title: 'Entree de marchandise' },
         sur: { click: () => this.approvisionner(matiere) },
       }),
-      creer('button', {
-        classe: 'bouton petit discret', texte: 'Compter',
-        attributs: { title: 'Remettre le compteur sur ce qui est reellement la' },
-        sur: { click: () => this.compter(matiere) },
-      }),
-      creer('button', {
-        classe: 'bouton petit discret', texte: 'Perte',
-        sur: { click: () => this.declarerPerte(matiere) },
-      }),
-      creer('button', {
-        classe: 'bouton petit discret', texte: 'Modifier',
-        sur: { click: () => this.modifierMatiere(matiere) },
-      }),
     ]);
+    // Les gestes qui font baisser un compteur sans vente ne s'affichent meme
+    // pas au comptoir : moins de boutons, moins d'erreurs.
+    if (this.peutRectifier()) {
+      actions.append(
+        creer('button', {
+          classe: 'bouton petit discret', texte: 'Compter',
+          attributs: { title: 'Remettre le compteur sur ce qui est reellement la' },
+          sur: { click: () => this.compter(matiere) },
+        }),
+        creer('button', {
+          classe: 'bouton petit discret', texte: 'Perte',
+          sur: { click: () => this.declarerPerte(matiere) },
+        }),
+        creer('button', {
+          classe: 'bouton petit discret', texte: 'Modifier',
+          sur: { click: () => this.modifierMatiere(matiere) },
+        })
+      );
+    }
 
     return creer('tr', {}, [
       creer('td', {}, [
@@ -275,10 +294,12 @@ const Cuisine = {
       creer('td', { classe: 'nombre', texte: formater(plat.prixVente) }),
       creer('td', { classe: 'nombre' }, [possible]),
       creer('td', {}, [
-        creer('button', {
-          classe: 'bouton petit', texte: plat.sansFiche ? 'Creer la fiche' : 'Modifier la fiche',
-          sur: { click: () => this.modifierFiche(plat) },
-        }),
+        this.peutRectifier()
+          ? creer('button', {
+            classe: 'bouton petit', texte: plat.sansFiche ? 'Creer la fiche' : 'Modifier la fiche',
+            sur: { click: () => this.modifierFiche(plat) },
+          })
+          : creer('span', { classe: 'libelle-doux', texte: 'Reserve au patron' }),
       ]),
     ]);
   },

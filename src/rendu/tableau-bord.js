@@ -258,9 +258,81 @@ const TableauBord = {
     return panneau;
   },
 
+  /**
+   * Ce que voit une caissiere : ses ventes du jour.
+   *
+   * Pas de benefice, pas de resultat, pas de chiffre du mois, pas de valeur
+   * de magasin - ces montants ne lui sont d'ailleurs pas envoyes. Elle garde
+   * ce dont elle a besoin a son poste : l'etat de sa caisse, ce qu'elle a
+   * encaisse, comment les clients ont paye, et ce qui part le plus.
+   */
+  afficherVentesDuJour(d, zone) {
+    const service = d.ventes.service
+      ?? { ouverte: false, nombre: 0, total: 0, encaisse: 0, credit: 0 };
+
+    const carte = (titre, valeur, detail, classe = '', icone = '•') =>
+      creer('div', { classe: 'carte-indicateur carte-tableau ' + classe }, [
+        creer('div', { classe: 'carte-tableau-entete' }, [
+          creer('span', { classe: 'libelle-doux', texte: titre }),
+          creer('span', { classe: 'icone-carte', texte: icone }),
+        ]),
+        creer('strong', { texte: valeur }),
+        creer('small', { texte: detail ?? '' }),
+      ]);
+
+    zone.append(creer('div', { classe: 'grille-indicateurs grille-tableau-bord' }, [
+      carte('Caisse', d.caisse.ouverte ? 'Ouverte' : 'Fermee',
+        d.caisse.ouverte
+          ? 'Fond ' + formater(d.caisse.session.fondOuverture)
+          : 'Ouvrir avant les encaissements',
+        d.caisse.ouverte ? 'succes carte-caisse' : 'alerte carte-caisse', '₣'),
+      carte(service.ouverte ? 'Ventes du service' : 'Ventes du service (caisse fermee)',
+        formater(service.total), service.nombre + ' ticket(s)', 'carte-ventes', 'V'),
+      carte('Encaisse', formater(service.encaisse), 'Hors ventes a credit', 'carte-encaisse', 'E'),
+      carte('Ventes du jour', formater(d.ventes.total),
+        d.ventes.nombre + ' ticket(s) depuis ce matin', 'carte-mois', 'J'),
+    ]));
+
+    const panneaux = creer('div', { classe: 'deux-colonnes tableau-bord-panneaux panneaux-tableau-bord' });
+
+    const modes = creer('div', { classe: 'panneau panneau-dashboard' }, [
+      creer('h3', { texte: 'Ventes par moyen de paiement' }),
+    ]);
+    const parMode = globalThis.Paiements?.classer
+      ? globalThis.Paiements.classer(d.ventes.parMode)
+      : d.ventes.parMode.map((p) => ({ ...p, libelle: LIBELLES_PAIEMENT[p.mode] }));
+    if (parMode.length === 0) {
+      modes.append(creer('p', { classe: 'vide compacte', texte: 'Aucune vente aujourd hui.' }));
+    }
+    for (const p of parMode) {
+      modes.append(creer('div', { classe: 'ligne-cloture' }, [
+        creer('span', { texte: p.libelle + ' (' + p.nombre + ')' }),
+        creer('span', { classe: 'montant', texte: formater(p.total) }),
+      ]));
+    }
+
+    const top = creer('div', { classe: 'panneau panneau-dashboard' }, [
+      creer('h3', { texte: 'Meilleures sorties du jour' }),
+    ]);
+    if (d.topArticles.length === 0) {
+      top.append(creer('p', { classe: 'vide compacte', texte: 'Pas encore de ventes.' }));
+    }
+    for (const a of d.topArticles) {
+      top.append(creer('div', { classe: 'ligne-cloture' }, [
+        creer('span', { texte: a.designation + ' x ' + a.quantite }),
+        creer('span', { classe: 'montant', texte: formater(a.total) }),
+      ]));
+    }
+
+    panneaux.append(modes, top);
+    zone.append(panneaux);
+  },
+
   afficher(d) {
     const zone = $('#contenu-tableau-bord');
     vider(zone);
+    // Tableau de bord de la caissiere : les ventes du jour, rien d'autre.
+    if (d.complet === false) return this.afficherVentesDuJour(d, zone);
     const pourcentage = (valeur) =>
       new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Number(valeur) || 0) + ' %';
 

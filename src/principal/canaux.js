@@ -146,7 +146,14 @@ function enregistrerCanaux(bd, session) {
   }, libre);
 
   // --- Tableau de bord et caisse --------------------------------------------
-  repondre('tableauDeBord:lire', (options) => tableauDeBord.lire(bd, options ?? {}), droit(P.DASHBOARD_LIRE));
+  /* Le tableau de bord de la caissiere s'arrete aux ventes du jour. Les
+     chiffres du proprietaire - benefice, resultat, mois, valeur du stock -
+     ne sont meme pas envoyes a son ecran : ils ne peuvent donc pas fuir par
+     une fenetre restee ouverte. */
+  repondre('tableauDeBord:lire', (options) => tableauDeBord.lire(bd, {
+    ...(options ?? {}),
+    complet: Boolean(session.utilisateur?.permissions?.includes(P.RAPPORTS_BENEFICES)),
+  }), droit(P.DASHBOARD_LIRE));
   repondre('benefices:lister', (options) => benefices.lister(bd, options ?? {}), droit(P.RAPPORTS_BENEFICES));
   repondre('audit:lister', (options) => ({
     resume: audit.resume(bd),
@@ -187,29 +194,35 @@ function enregistrerCanaux(bd, session) {
   repondre('cuisine:plats', () => cuisine.listerPlats(bd), droit(P.STOCK_LIRE));
   repondre('cuisine:mouvements', (options) => cuisine.listerMouvements(bd, options ?? {}), droit(P.STOCK_LIRE));
 
+  // Declarer une matiere nouvelle fait partie du travail du comptoir : la
+  // caissiere qui revient du marche avec du gombo doit pouvoir l'inscrire.
   repondre('cuisine:creerMatiere', (demande) => cuisine.creerMatiere(bd, demande ?? {}),
-    droit(P.ARTICLES_GERER,
+    droit(P.CUISINE_ENTREE,
       (_a, r) => ({ action: 'creation', entite: 'matiere', entiteId: r.id, resume: 'Matiere ' + r.nom + ' (' + r.uniteLibelle + ')', details: r })));
+  // Changer le nom, l'unite ou le seuil d'une matiere, c'est toucher a la
+  // definition de la reserve : patron et gestionnaire de stock seulement.
   repondre('cuisine:modifierMatiere', (demande) => cuisine.modifierMatiere(bd, demande ?? {}),
-    droit(P.ARTICLES_GERER,
+    droit(P.CUISINE_CORRIGER,
       (_a, r) => ({ action: 'modification', entite: 'matiere', entiteId: r.id, resume: r.nom + ' : seuil ' + r.seuilLibelle + ', prix ' + r.prixUnitaire, details: r })));
   repondre('cuisine:archiverMatiere', (demande) => cuisine.archiverMatiere(bd, demande ?? {}),
-    droit(P.ARTICLES_GERER,
+    droit(P.CUISINE_CORRIGER,
       (_a, r) => ({ action: 'archivage', entite: 'matiere', entiteId: r.id, resume: r.nom + (r.actif ? ' : remise en service' : ' : retiree de la cuisine'), details: r })));
 
+  // Le marche du jour : la caissiere AJOUTE de la marchandise. Rien ne peut
+  // disparaitre par ce chemin, donc rien a cacher au comptoir.
   repondre('cuisine:approvisionner', (demande) =>
     cuisine.approvisionner(bd, { ...demande, utilisateurId: session.utilisateur.id }),
-  droit(P.STOCK_MOUVEMENT,
+  droit(P.CUISINE_ENTREE,
     (_a, r) => ({ action: 'appro', entite: 'matiere', entiteId: r.matiere.id, resume: 'Marche : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
   repondre('cuisine:perte', (demande) => {
     const motif = exigerMotif(demande?.motif, 'La perte de matiere');
     return cuisine.declarerPerte(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
-  }, droit(P.STOCK_MOUVEMENT,
+  }, droit(P.CUISINE_CORRIGER,
     (_a, r) => ({ action: 'perte', entite: 'matiere', entiteId: r.matiere.id, resume: 'Perte : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
   repondre('cuisine:corriger', (demande) => {
     const motif = exigerMotif(demande?.motif, 'La correction du compteur');
     return cuisine.corrigerStock(bd, { ...demande, motif, utilisateurId: session.utilisateur.id });
-  }, droit(P.STOCK_MOUVEMENT,
+  }, droit(P.CUISINE_CORRIGER,
     (_a, r) => ({ action: 'comptage', entite: 'matiere', entiteId: r.matiere.id, resume: 'Comptage : ' + r.matiere.nom + ' -> ' + r.matiere.stockLibelle, details: r })));
 
   repondre('cuisine:fiche', (demande) => cuisine.lireFiche(bd, demande?.articleId), droit(P.STOCK_LIRE));
@@ -217,8 +230,10 @@ function enregistrerCanaux(bd, session) {
   // poisson. C'est un acte de vente, pas de gestion : droit de vendre.
   repondre('cuisine:choixPourPlat', (demande) => cuisine.choixPourPlat(bd, demande?.articleId),
     droit(P.VENTE_ENCAISSER));
+  // La fiche dit ce qu'une portion consomme : c'est le reglage de la
+  // reserve, pas un geste de comptoir.
   repondre('cuisine:enregistrerFiche', (demande) => cuisine.enregistrerFiche(bd, demande ?? {}),
-    droit(P.ARTICLES_GERER,
+    droit(P.CUISINE_CORRIGER,
       (a, r) => ({ action: 'fiche', entite: 'plat', entiteId: a.articleId, resume: 'Fiche du plat : ' + r.length + ' matiere(s)', details: r })));
 
   // Annuler une saisie refait le mouvement a l'envers : droit reserve au patron.

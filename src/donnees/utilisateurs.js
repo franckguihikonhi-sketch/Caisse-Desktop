@@ -27,6 +27,13 @@ const PERMISSIONS = Object.freeze({
   // Annuler un appro de cuisine refait le stock a l'envers : reserve au
   // patron, meme un gerant ne l'a pas.
   APPRO_ANNULER: 'appro:annuler',
+  // Entrer la marchandise du marche en cuisine, et declarer une matiere
+  // nouvelle : la caissiere le fait, c'est le travail du comptoir.
+  CUISINE_ENTREE: 'cuisine:entree',
+  // Rectifier un compteur de reserve - comptage, perte, correction. C'est
+  // la seule ecriture qui peut faire DISPARAITRE de la marchandise sans
+  // vente : le patron et le gestionnaire de stock, personne d'autre.
+  CUISINE_CORRIGER: 'cuisine:corriger',
   CLIENTS_LIRE: 'clients:lire',
   CLIENTS_GERER: 'clients:gerer',
   CLIENTS_REGLER: 'clients:regler',
@@ -68,6 +75,9 @@ const DEFINITIONS_ROLES = Object.freeze({
       PERMISSIONS.ARTICLES_GERER,
       PERMISSIONS.STOCK_LIRE,
       PERMISSIONS.STOCK_MOUVEMENT,
+      // Le gerant entre le marche, mais rectifier un compteur de reserve
+      // reste au patron et au gestionnaire de stock, comme demande.
+      PERMISSIONS.CUISINE_ENTREE,
       PERMISSIONS.INVENTAIRE_GERER,
       PERMISSIONS.CLIENTS_LIRE,
       PERMISSIONS.CLIENTS_GERER,
@@ -94,6 +104,9 @@ const DEFINITIONS_ROLES = Object.freeze({
       PERMISSIONS.CAISSE_JOURNAL,
       PERMISSIONS.ARTICLES_LIRE,
       PERMISSIONS.STOCK_LIRE,
+      // Elle entre le marche du jour en cuisine et declare une matiere
+      // nouvelle, mais elle ne rectifie jamais un compteur de reserve.
+      PERMISSIONS.CUISINE_ENTREE,
       PERMISSIONS.CLIENTS_LIRE,
       PERMISSIONS.CLIENTS_GERER,
       PERMISSIONS.CLIENTS_REGLER,
@@ -109,6 +122,8 @@ const DEFINITIONS_ROLES = Object.freeze({
       PERMISSIONS.ARTICLES_GERER,
       PERMISSIONS.STOCK_LIRE,
       PERMISSIONS.STOCK_MOUVEMENT,
+      PERMISSIONS.CUISINE_ENTREE,
+      PERMISSIONS.CUISINE_CORRIGER,
       PERMISSIONS.INVENTAIRE_GERER,
       PERMISSIONS.FOURNISSEURS_LIRE,
       PERMISSIONS.FOURNISSEURS_GERER,

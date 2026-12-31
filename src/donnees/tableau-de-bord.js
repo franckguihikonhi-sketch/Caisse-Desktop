@@ -317,7 +317,35 @@ function resultatPeriode(base, { du = jour(), au = null } = {}) {
   };
 }
 
-function lire(base, { date = jour() } = {}) {
+/**
+ * Le tableau de bord.
+ *
+ * `complet` dit si celui qui regarde a le droit de voir l'argent du
+ * proprietaire. Une caissiere ne voit que les ventes du jour : son service,
+ * la journee, les modes de paiement, les meilleures sorties. Le benefice, le
+ * resultat, le mois et la valeur du magasin ne lui sont pas envoyes du tout -
+ * on ne se contente pas de les cacher a l'ecran.
+ */
+function lire(base, { date = jour(), complet = true } = {}) {
+  const ventesJour = ventesDuJour(base, date);
+  const topArticles = base.prepare(
+    'SELECT lignes_vente.designation, SUM(lignes_vente.quantite) AS quantite, SUM(lignes_vente.total_ttc) AS total ' +
+      'FROM lignes_vente JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
+      'WHERE date(ventes.date_vente) = ? AND ventes.annulee = 0 ' +
+      'GROUP BY lignes_vente.reference, lignes_vente.designation ORDER BY quantite DESC, total DESC LIMIT 5'
+  ).all(date);
+
+  if (!complet) {
+    return {
+      date,
+      complet: false,
+      // Elle doit pouvoir ouvrir et fermer sa caisse : cet etat-la reste.
+      caisse: caisse.etat(base),
+      ventes: ventesJour,
+      topArticles,
+    };
+  }
+
   const stockBas = articles.sousLeSeuil(base).slice(0, 8);
   const rupture = base.prepare(
     'SELECT COUNT(*) AS n FROM articles WHERE actif = 1 AND stock <= 0 ' +
@@ -329,17 +357,12 @@ function lire(base, { date = jour() } = {}) {
   const ventesMois = ventesPeriode(base, mois.debut, mois.fin);
   const rentabiliteMois = rentabilitePeriode(base, mois.debut, mois.fin);
   const stockValorise = valorisationStock(base);
-  const topArticles = base.prepare(
-    'SELECT lignes_vente.designation, SUM(lignes_vente.quantite) AS quantite, SUM(lignes_vente.total_ttc) AS total ' +
-      'FROM lignes_vente JOIN ventes ON ventes.id = lignes_vente.vente_id ' +
-      'WHERE date(ventes.date_vente) = ? AND ventes.annulee = 0 ' +
-      'GROUP BY lignes_vente.reference, lignes_vente.designation ORDER BY quantite DESC, total DESC LIMIT 5'
-  ).all(date);
 
   return {
     date,
+    complet: true,
     caisse: caisse.etat(base),
-    ventes: ventesDuJour(base, date),
+    ventes: ventesJour,
     rentabilite: rentabiliteDuJour(base, date),
     resultat: resultatPeriode(base, { du: date }),
     clients: clientsResume,
