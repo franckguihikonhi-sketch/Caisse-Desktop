@@ -594,6 +594,60 @@ label.case input { width: auto; margin: 0; }
 
 .resume-preparation { margin: 4px 0 0; color: var(--texte-doux); font-size: 13px; }
 
+/* Onglet Carte : la barre de recherche des plats. Une carte de maquis fait
+   trente lignes et plus : on ne doit pas avoir a la parcourir des yeux. */
+.recherche-carte {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.recherche-carte input {
+  flex: 1;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.compteur-carte { color: var(--texte-doux); font-size: 13px; white-space: nowrap; }
+
+/* Onglet Caisse : un compteur par moyen de paiement, tactile, qui filtre la
+   liste des tickets quand on le touche. */
+.detail-paiements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.carte-paiement {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 130px;
+  min-height: 62px;
+  padding: 8px 12px;
+  border: 1px solid var(--bordure, #d8dee9);
+  border-radius: 10px;
+  background: var(--panneau, #fff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.carte-paiement .moyen { font-size: 13px; color: var(--texte-doux); }
+.carte-paiement .montant { font-size: 17px; font-weight: 700; }
+.carte-paiement .compte { font-size: 12px; color: var(--texte-doux); }
+
+.carte-paiement:hover { border-color: var(--accent); }
+
+.carte-paiement.actif {
+  border-color: var(--accent);
+  background: rgba(18, 165, 148, 0.16);
+}
+
+.ligne-cloture.detail-cloture { font-size: 13px; color: var(--texte-doux); }
+
 /* La demi-portion se prend d'un geste : moitie de matiere, moitie de prix. */
 .actions-preparation { display: flex; gap: 8px; margin-top: 10px; }
 

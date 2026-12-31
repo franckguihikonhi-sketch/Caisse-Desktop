@@ -6,6 +6,7 @@ const { arrondirEspeces, rendreMonnaie, formater } = require('../metier/monnaie'
 const { exigerMotif } = require('../metier/motif-obligatoire');
 const conditionnement = require('../metier/conditionnement');
 const { prixApplique } = require('../metier/prix-ligne');
+const paiements = require('../metier/paiements');
 const metierCuisine = require('../metier/cuisine');
 const articles = require('./articles');
 const clients = require('./clients');
@@ -70,8 +71,9 @@ function enregistrer(base, {
   if (!Array.isArray(lignes) || lignes.length === 0) {
     throw new RangeError('Le panier est vide.');
   }
-  const modes = ['especes', 'mobile', 'carte', 'credit'];
-  if (!paiement || !modes.includes(paiement.mode)) {
+  // Especes, Wave, MTN, Orange, carte bancaire, credit client. Les anciens
+  // tickets « mobile money » restent lisibles, mais on ne les cree plus.
+  if (!paiement || !(paiements.estMoyenDeVente(paiement.mode) || paiement.mode === 'mobile')) {
     throw new RangeError('Mode de paiement inconnu.');
   }
   if (paiement.mode === 'credit' && !clientId) {
@@ -173,15 +175,17 @@ function enregistrer(base, {
     const date = horodater();
     const numero = numeroSuivant(base, date);
 
-    const modeStocke = paiement.mode === 'credit' ? 'carte' : paiement.mode;
+    // La famille va dans mode_paiement, le reseau exact a cote : c'est lui
+    // que la patronne rapproche de son compte Wave ou MTN le soir.
+    const modeStocke = paiements.familleStockee(paiement.mode);
     const vente = base
       .prepare(
         'INSERT INTO ventes (numero, date_vente, utilisateur_id, total_brut, remise, ' +
-          'total_ttc, total_ht, total_tva, mode_paiement, montant_recu, monnaie_rendue, ' +
-          'caisse_id, client_id, paiement_credit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          'total_ttc, total_ht, total_tva, mode_paiement, canal_paiement, montant_recu, monnaie_rendue, ' +
+          'caisse_id, client_id, paiement_credit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
       .run(numero, date, utilisateurId, panier.totalBrut, panier.remise, panier.totalTtc,
-        panier.totalHt, panier.totalTva, modeStocke, montantRecu, monnaieRendue,
+        panier.totalHt, panier.totalTva, modeStocke, paiement.mode, montantRecu, monnaieRendue,
         sessionCaisse?.id ?? null, client?.id ?? null, paiement.mode === 'credit' ? 1 : 0);
 
     const poserLigne = base.prepare(
@@ -550,7 +554,7 @@ function lire(base, id) {
       : null,
     caisseId: v.session_id,
     paiement: {
-      mode: v.paiement_credit ? 'credit' : v.mode_paiement,
+      mode: v.paiement_credit ? 'credit' : (v.canal_paiement || v.mode_paiement),
       montantRecu: v.montant_recu,
       rendu: v.monnaie_rendue,
     },
@@ -708,7 +712,7 @@ function journal(base, jour, { sessionId = null } = {}) {
     .prepare(
       'SELECT ventes.id, numero, date_vente, total_ttc, ' +
         "COALESCE((SELECT SUM(total_ttc) FROM retours_clients WHERE vente_id = ventes.id AND statut = 'valide'), 0) AS total_retours, " +
-        'CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE mode_paiement END AS mode_paiement, ' +
+        'CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE COALESCE(canal_paiement, mode_paiement) END AS mode_paiement, ' +
         'annulee, utilisateurs.nom AS caissier, clients.nom AS client_nom FROM ventes ' +
         'JOIN utilisateurs ON utilisateurs.id = ventes.utilisateur_id ' +
         'LEFT JOIN clients ON clients.id = ventes.client_id ' +
@@ -769,8 +773,11 @@ function cloture(base, jour, { sessionId = null, depuis = null } = {}) {
 
   const parPaiement = base
     .prepare(
-      'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE mode_paiement END AS mode, ' +
-        'COUNT(*) AS nombre, SUM(total_ttc) AS ttc FROM ventes ' +
+      'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE COALESCE(canal_paiement, mode_paiement) END AS mode, ' +
+        'COUNT(*) AS nombre, SUM(total_ttc) AS ttc, ' +
+        'COALESCE(SUM(CASE WHEN montant_recu IS NOT NULL THEN montant_recu ELSE 0 END), 0) AS recu, ' +
+        'COALESCE(SUM(CASE WHEN monnaie_rendue IS NOT NULL THEN monnaie_rendue ELSE 0 END), 0) AS rendu, ' +
+        'MIN(time(date_vente)) AS premier, MAX(time(date_vente)) AS dernier FROM ventes ' +
         'WHERE date(date_vente) = ? AND annulee = 0 AND (? IS NULL OR caisse_id = ?) GROUP BY mode'
     )
     .all(jour, service, service);

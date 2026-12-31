@@ -5,6 +5,9 @@
 
 const Articles = {
   liste: [],
+  // Ce que le patron cherche dans la carte : un plat, une boisson, une
+  // reference. Vide = toute la carte.
+  recherche: '',
   // Articles coches pour l'impression d'etiquettes, par identifiant.
   selection: new Set(),
 
@@ -27,7 +30,50 @@ const Articles = {
         sur: { click: () => this.editer(null) },
       }));
     }
+
+    this.brancherRecherche();
     await this.charger();
+  },
+
+  /**
+   * La barre de recherche de la carte.
+   *
+   * Trente plats et plus : retrouver « cabri braise » a l'oeil fait perdre
+   * du temps au comptoir. On cherche sur le nom, la reference, la famille et
+   * le code-barres, et on le fait a la frappe, sans bouton a valider.
+   */
+  brancherRecherche() {
+    const champ = $('#recherche-articles');
+    if (!champ || champ.dataset.branche === 'oui') return;
+    champ.dataset.branche = 'oui';
+    champ.value = this.recherche;
+    champ.placeholder = document.body.dataset.activite === 'restaurant'
+      ? 'Chercher un plat, une boisson, une famille...'
+      : 'Chercher un article, une reference, un code-barres...';
+    champ.addEventListener('input', () => {
+      this.recherche = champ.value;
+      this.afficher();
+    });
+    // Echap efface : le geste attendu sur une barre de recherche.
+    champ.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Escape') return;
+      champ.value = '';
+      this.recherche = '';
+      this.afficher();
+    });
+  },
+
+  /** La carte reduite a ce qui est cherche. */
+  listeAffichee() {
+    const cherche = String(this.recherche ?? '').trim().toLowerCase();
+    if (!cherche) return this.liste;
+    // Plusieurs mots : tous doivent se retrouver, dans n'importe quel ordre.
+    const mots = cherche.split(/\s+/).filter(Boolean);
+    return this.liste.filter((a) => {
+      const foin = [a.designation, a.reference, a.categorie, a.codeBarres]
+        .filter(Boolean).join(' ').toLowerCase();
+      return mots.every((mot) => foin.includes(mot));
+    });
   },
 
   rafraichirBouton() {
@@ -61,9 +107,25 @@ const Articles = {
     const corps = $('#corps-articles');
     vider(corps);
 
-    if (this.liste.length === 0) {
+    const affiches = this.listeAffichee();
+    const compteur = $('#compteur-articles');
+    if (compteur) {
+      const restaurant = document.body.dataset.activite === 'restaurant';
+      const nom = restaurant ? 'plat' : 'article';
+      compteur.textContent = this.recherche.trim()
+        ? affiches.length + ' ' + nom + (affiches.length > 1 ? 's' : '') + ' sur ' + this.liste.length
+        : this.liste.length + ' ' + nom + (this.liste.length > 1 ? 's' : '');
+    }
+
+    if (affiches.length === 0) {
       corps.append(creer('tr', {}, [
-        creer('td', { classe: 'vide', texte: 'Aucun article. Commencez par en creer un.', attributs: { colspan: '12' } }),
+        creer('td', {
+          classe: 'vide',
+          texte: this.liste.length === 0
+            ? 'Aucun article. Commencez par en creer un.'
+            : 'Rien ne correspond a « ' + this.recherche.trim() +' ».',
+          attributs: { colspan: '12' },
+        }),
       ]));
       return;
     }
@@ -71,7 +133,7 @@ const Articles = {
     const peutGerer = App.peut('articles:gerer');
     const peutStock = App.peut('stock:mouvement');
 
-    for (const article of this.liste) {
+    for (const article of affiches) {
       const bas = article.seuilAlerte > 0 && article.stock <= article.seuilAlerte;
       const dessinable = article.codeBarres
         ? window.caisse.calcul.codeBarresDessinable(article.codeBarres)

@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS ventes (
   total_ht       INTEGER NOT NULL,
   total_tva      INTEGER NOT NULL,
   mode_paiement  TEXT    NOT NULL CHECK (mode_paiement IN ('especes', 'mobile', 'carte')),
+  -- Le reseau exact : wave, mtn, orange... « mobile » tout seul ne permet
+  -- pas de rapprocher les comptes un par un le soir.
+  canal_paiement TEXT,
   montant_recu   INTEGER,
   monnaie_rendue INTEGER,
   annulee        INTEGER NOT NULL DEFAULT 0,

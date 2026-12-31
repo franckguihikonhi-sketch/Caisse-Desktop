@@ -995,6 +995,24 @@ const MIGRATIONS = [
       base.exec('UPDATE matieres_cuisine SET stock = 0 WHERE stock < 0');
     },
   },
+  {
+    version: 33,
+    intitule: 'Wave, MTN et Orange comptes separement',
+    appliquer(base) {
+      // « Mobile money » en bloc ne sert a rien au moment de rapprocher les
+      // comptes : il faut savoir ce qui est tombe sur Wave, sur MTN et sur
+      // Orange. La famille reste dans mode_paiement, telle que la base l'a
+      // toujours controlee ; le reseau exact se range a cote. Les tickets
+      // deja encaisses prennent leur famille comme canal : on n'invente pas
+      // un reseau qu'ils n'ont jamais porte.
+      // Une base neuve nait deja avec la colonne : on ne la rajoute que
+      // lorsqu'elle manque vraiment.
+      if (!colonneExiste(base, 'ventes', 'canal_paiement')) {
+        base.exec('ALTER TABLE ventes ADD COLUMN canal_paiement TEXT');
+      }
+      base.exec('UPDATE ventes SET canal_paiement = mode_paiement WHERE canal_paiement IS NULL');
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -1006,6 +1024,7 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'lignes_note', colonne: 'envoyee_le', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'composition', definition: 'TEXT' },
   { table: 'lignes_vente', colonne: 'composition', definition: 'TEXT' },
+  { table: 'ventes', colonne: 'canal_paiement', definition: 'TEXT' },
   { table: 'lignes_note', colonne: 'quantite_envoyee', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'table_libelle', definition: 'TEXT' },

@@ -61,7 +61,7 @@ articles.push(
 
 const dash = { date:'2026-09-21',
  caisse:{ouverte:true,session:{fondOuverture:50000},resume:{totalTheorique:185000}},
- ventes:{total:135000,nombre:18,credit:25000,encaisse:110000,parMode:[{mode:'especes',nombre:9,total:65000},{mode:'mobile',nombre:5,total:33000},{mode:'carte',nombre:2,total:12000},{mode:'credit',nombre:2,total:25000}]},
+ ventes:{total:135000,nombre:18,credit:25000,encaisse:110000,parMode:[{mode:'especes',nombre:9,total:65000},{mode:'wave',nombre:3,total:21000},{mode:'mtn',nombre:1,total:7000},{mode:'orange',nombre:1,total:5000},{mode:'carte',nombre:2,total:12000},{mode:'credit',nombre:2,total:25000}]},
  rentabilite:{margeNette:36500,tauxMarge:27},
  resultat:{du:'2026-09-21',au:'2026-09-21',chiffreAffaires:135000,coutMarchandises:38500,ventesSansCoutAchat:62000,
   depenses:{total:52000,matiere:39000,fonctionnement:13000,lignes:[]},resultat:44500,taux:33}, clients:{solde:25000,nombre:1}, fournisseurs:{solde:80000,nombre:1}, achats:{total:92000,nombre:2},

@@ -17,6 +17,10 @@ const Journal = {
   // tient la caisse maintenant. Vrai : toute la journee, toutes caissieres
   // confondues, pour la patronne.
   toutLeJour: false,
+  // Moyen de paiement mis en avant : '' = tous. La patronne touche « Wave »
+  // et ne voit plus que les tickets Wave, de quoi rapprocher son compte.
+  moyenFiltre: '',
+  dernieresVentes: [],
 
   async activer() {
     if (!this.jour) this.jour = new Date().toISOString().slice(0, 10);
@@ -50,6 +54,8 @@ const Journal = {
       appeler(window.caisse.ventes.parServeur({ jour: this.jour, toutLeJour: this.toutLeJour })).catch(() => []),
     ]);
     this.afficherSession(etatCaisse);
+    this.dernieresVentes = ventes;
+    this.afficherDetailPaiements(ventes);
     this.afficherVentes(ventes);
     this.afficherCloture(cloture, parServeur ?? []);
   },
@@ -152,18 +158,86 @@ const Journal = {
     return fermee;
   },
 
+  /**
+   * Le detail de chaque moyen de paiement.
+   *
+   * « Combien est tombe sur Wave ce soir ? » doit se lire d'un coup d'oeil,
+   * sans compter les tickets a la main : un compteur par moyen, avec le
+   * nombre de tickets et le montant. Toucher un compteur n'affiche plus que
+   * ses tickets, c'est ce qu'on rapproche du telephone ou du tiroir.
+   */
+  afficherDetailPaiements(ventes) {
+    const zone = $('#detail-paiements');
+    if (!zone) return;
+    vider(zone);
+
+    const vivantes = ventes.filter((v) => !v.annulee);
+    const parMoyen = new Map();
+    for (const v of vivantes) {
+      const code = String(v.modePaiement ?? '').toLowerCase() || 'especes';
+      const compteur = parMoyen.get(code) ?? { mode: code, nombre: 0, total: 0 };
+      compteur.nombre += 1;
+      compteur.total += v.montantNet ?? v.totalTtc;
+      parMoyen.set(code, compteur);
+    }
+
+    if (parMoyen.size === 0) {
+      this.moyenFiltre = '';
+      return;
+    }
+
+    // Un moyen qui n'a plus aucun ticket ne doit pas garder le filtre actif,
+    // sinon la liste resterait vide sans qu'on comprenne pourquoi.
+    if (this.moyenFiltre && !parMoyen.has(this.moyenFiltre)) this.moyenFiltre = '';
+
+    const total = vivantes.reduce((s, v) => s + (v.montantNet ?? v.totalTtc), 0);
+    const carte = (code, titre, nombre, montant) => creer('button', {
+      classe: 'carte-paiement' + (this.moyenFiltre === code ? ' actif' : ''),
+      attributs: { type: 'button' },
+      sur: {
+        click: () => {
+          this.moyenFiltre = this.moyenFiltre === code ? '' : code;
+          this.afficherDetailPaiements(this.dernieresVentes);
+          this.afficherVentes(this.dernieresVentes);
+        },
+      },
+    }, [
+      creer('span', { classe: 'moyen', texte: titre }),
+      creer('strong', { classe: 'montant', texte: formater(montant) }),
+      creer('span', { classe: 'compte', texte: nombre + ' ticket' + (nombre > 1 ? 's' : '') }),
+    ]);
+
+    zone.append(carte('', 'Tous les moyens', vivantes.length, total));
+    const classes = globalThis.Paiements?.classer
+      ? globalThis.Paiements.classer([...parMoyen.values()])
+      : [...parMoyen.values()].map((c) => ({ ...c, libelle: c.mode }));
+    for (const c of classes) {
+      zone.append(carte(c.mode, c.libelle, c.nombre, c.total));
+    }
+  },
+
   afficherVentes(ventes) {
     const corps = $('#corps-journal');
     vider(corps);
 
-    if (ventes.length === 0) {
+    const filtrees = this.moyenFiltre
+      ? ventes.filter((v) => String(v.modePaiement ?? '').toLowerCase() === this.moyenFiltre)
+      : ventes;
+
+    if (filtrees.length === 0) {
       corps.append(creer('tr', {}, [
-        creer('td', { classe: 'vide', texte: 'Aucune vente ce jour-la.', attributs: { colspan: '7' } }),
+        creer('td', {
+          classe: 'vide',
+          texte: this.moyenFiltre
+            ? 'Aucun ticket paye par ' + (globalThis.Paiements?.libelle(this.moyenFiltre) ?? this.moyenFiltre) + ' ce jour-la.'
+            : 'Aucune vente ce jour-la.',
+          attributs: { colspan: '7' },
+        }),
       ]));
       return;
     }
 
-    for (const vente of ventes) {
+    for (const vente of filtrees) {
       const actions = creer('td', { classe: 'nombre' }, [
         creer('button', {
           classe: 'bouton discret', texte: 'Ticket',
@@ -260,9 +334,16 @@ const Journal = {
     if (z.ventesAnnulees > 0) panneau.append(ligne('Ventes annulees', String(z.ventesAnnulees)));
 
     if (z.parPaiement.length > 0) {
-      panneau.append(creer('h3', { classe: 'espace-haut', texte: 'Par mode de paiement' }));
-      for (const p of z.parPaiement) {
-        panneau.append(ligne(LIBELLES_PAIEMENT[p.mode] + ' (' + p.nombre + ')', formater(p.ttc)));
+      panneau.append(creer('h3', { classe: 'espace-haut', texte: 'Par moyen de paiement' }));
+      const ranges = globalThis.Paiements?.classer
+        ? globalThis.Paiements.classer(z.parPaiement)
+        : z.parPaiement.map((p) => ({ ...p, libelle: LIBELLES_PAIEMENT[p.mode] }));
+      for (const p of ranges) {
+        panneau.append(ligne(p.libelle + ' (' + p.nombre + ')', formater(p.ttc)));
+        // Pour les especes, le tiroir se verifie aussi a la monnaie rendue.
+        if (p.mode === 'especes' && p.rendu > 0) {
+          panneau.append(ligne('   dont monnaie rendue', '-' + formater(p.rendu), 'detail-cloture'));
+        }
       }
     }
 

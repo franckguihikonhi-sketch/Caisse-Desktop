@@ -94,7 +94,7 @@ function fermer(base, { fondFermeture = 0, note = '', utilisateurId }) {
 
 function ventesParMode(base, sessionId) {
   return base.prepare(
-    'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE mode_paiement END AS mode, ' +
+    'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE COALESCE(canal_paiement, mode_paiement) END AS mode, ' +
       'COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS total FROM ventes ' +
       'WHERE caisse_id = ? AND annulee = 0 GROUP BY mode'
   ).all(sessionId);

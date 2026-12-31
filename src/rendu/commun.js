@@ -255,4 +255,11 @@ function heureDe(horodatage) {
   return String(horodatage).slice(11, 16);
 }
 
-const LIBELLES_PAIEMENT = { especes: 'Especes', mobile: 'Mobile money', carte: 'Carte', credit: 'Credit client' };
+/* Les libelles viennent du module metier : la caisse, le ticket et le
+   journal doivent nommer Wave « Wave » exactement pareil. */
+const LIBELLES_PAIEMENT = new Proxy({}, {
+  get: (_, code) => (typeof code === 'string'
+    ? (globalThis.Paiements?.libelle(code) ?? code)
+    : undefined),
+  has: () => true,
+});

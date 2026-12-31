@@ -19,7 +19,7 @@ function ventesDuJour(base, date = jour()) {
       'WHERE date(date_vente) = ? AND annulee = 0'
   ).get(date);
   const parMode = base.prepare(
-    'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE mode_paiement END AS mode, ' +
+    'SELECT CASE WHEN paiement_credit = 1 THEN \'credit\' ELSE COALESCE(canal_paiement, mode_paiement) END AS mode, ' +
       'COUNT(*) AS nombre, COALESCE(SUM(total_ttc), 0) AS total FROM ventes ' +
       'WHERE date(date_vente) = ? AND annulee = 0 GROUP BY mode'
   ).all(date);

@@ -42,6 +42,9 @@ function dateLisible(iso) {
 /** Le mode de paiement, ecrit comme le client le comprend. */
 const LIBELLES_PAIEMENT = {
   especes: 'Especes',
+  wave: 'Wave',
+  mtn: 'MTN Money',
+  orange: 'Orange Money',
   mobile: 'Mobile money',
   carte: 'Carte bancaire',
   credit: 'A credit',

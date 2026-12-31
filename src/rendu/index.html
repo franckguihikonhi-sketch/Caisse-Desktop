@@ -140,8 +140,10 @@
 
           <div class="modes" id="modes-paiement">
             <button data-mode="especes" class="actif">Especes</button>
-            <button data-mode="mobile">Mobile money</button>
-            <button data-mode="carte">Carte</button>
+            <button data-mode="wave">Wave</button>
+            <button data-mode="mtn">MTN</button>
+            <button data-mode="orange">Orange</button>
+            <button data-mode="carte">Carte bancaire</button>
             <button data-mode="credit">Credit client</button>
           </div>
 
@@ -298,6 +300,11 @@
 
     <!-- Articles -->
     <div id="vue-articles" class="vue">
+      <div class="recherche-carte">
+        <input type="search" id="recherche-articles" autocomplete="off" spellcheck="false"
+               placeholder="Chercher un plat, une boisson, une reference...">
+        <span class="compteur-carte" id="compteur-articles"></span>
+      </div>
       <div class="tableau-zone">
         <table>
           <thead>
@@ -400,6 +407,8 @@
           <div class="panneau" id="panneau-session-caisse"></div>
           <div class="panneau">
             <h3>Ventes de la journee</h3>
+            <p class="aide">Chaque moyen de paiement a son compteur : touchez-en un pour ne voir que ses tickets.</p>
+            <div class="detail-paiements" id="detail-paiements"></div>
             <table>
               <thead>
                 <tr><th>Numero</th><th>Heure</th><th>Caissier</th><th>Mode</th><th class="nombre">Total</th><th class="nombre">Retours</th><th></th></tr>
@@ -605,6 +614,7 @@
 <script src="journal.js"></script>
 <script src="audit.js"></script>
 <script src="../metier/composition-commande.js"></script>
+<script src="../metier/paiements.js"></script>
 <script src="../metier/plan-salle.js"></script>
 <script src="../metier/declinaisons.js"></script>
 <script src="../metier/clavier-ecran.js"></script>
