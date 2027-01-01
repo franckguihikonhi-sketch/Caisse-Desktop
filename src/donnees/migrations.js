@@ -1091,6 +1091,8 @@ function schemaAttendu() {
   if (schemaDeReference) return schemaDeReference;
   const { BaseSqlite } = require('./sqlite');
   const temoin = new BaseSqlite(':memory:');
+  const precedent = constructionReference;
+  constructionReference = true;
   try {
     migrer(temoin);
     schemaDeReference = temoin
@@ -1102,6 +1104,7 @@ function schemaAttendu() {
       .all()
       .map((objet) => ({ type: objet.type, nom: objet.name, sql: objet.sql }));
   } finally {
+    constructionReference = precedent;
     temoin.close();
   }
   return schemaDeReference;
@@ -1141,7 +1144,8 @@ function reparerObjetsManquants(base) {
   return recrees;
 }
 
-function reparerSchema(base) {
+/** Remet les colonnes que le code d'aujourd'hui attend, sans toucher aux donnees. */
+function reparerColonnesAttendues(base) {
   const reparees = [];
   for (const attendue of COLONNES_ATTENDUES) {
     if (ajouterColonneSiAbsente(base, attendue.table, attendue.colonne, attendue.definition)) {
@@ -1149,6 +1153,11 @@ function reparerSchema(base) {
       if (attendue.colonne === 'doit_changer_mot_de_passe') marquerAccesStandardAChanger(base);
     }
   }
+  return reparees;
+}
+
+function reparerSchema(base) {
+  const reparees = reparerColonnesAttendues(base);
   for (const nom of reparerObjetsManquants(base)) reparees.push(nom);
   return reparees;
 }
@@ -1163,24 +1172,74 @@ function reparerSchema(base) {
  */
 const DEJA_EN_PLACE = /duplicate column name|already exists|existe deja/i;
 
+/**
+ * L'inverse : il MANQUE quelque chose.
+ *
+ * Une base peut arriver avec un palier avance et une table absente -
+ * migration interrompue par une coupure de courant, fichier restaure a
+ * moitie, copie prise pendant une ecriture. Le palier suivant tombe alors
+ * sur « no such table: fiches_plat » et la caisse refuse de s'ouvrir, un
+ * matin de service, avec toutes les donnees pourtant intactes a cote.
+ *
+ * Ce n'est pas acceptable : on remet l'objet manquant et on recommence.
+ */
+const OBJET_ABSENT = /no such table|no such column|no such index/i;
+
+/* On ne repare pas pendant la construction du schema de reference : celle-ci
+   migre deja une base neuve en memoire, et s'appeler soi-meme tournerait en
+   rond jusqu'a epuiser la pile. */
+let constructionReference = false;
+
 /** Amene la base au dernier palier et rend le nombre d'etapes appliquees. */
 function migrer(base) {
   const depart = base.pragma('user_version', { simple: true });
   let appliquees = 0;
   const rejoues = [];
 
+  const reparees = [];
+
+  const poser = (migration) => base.transaction(() => {
+    migration.appliquer(base);
+    // pragma n'accepte pas de parametre lie : la valeur vient de ce fichier,
+    // jamais d'une saisie.
+    base.pragma('user_version = ' + migration.version);
+  })();
+
   for (const migration of MIGRATIONS) {
     if (migration.version <= depart) continue;
     try {
-      base.transaction(() => {
-        migration.appliquer(base);
-        // pragma n'accepte pas de parametre lie : la valeur vient de ce fichier,
-        // jamais d'une saisie.
-        base.pragma('user_version = ' + migration.version);
-      })();
+      poser(migration);
       appliquees += 1;
+      continue;
     } catch (erreur) {
-      if (!DEJA_EN_PLACE.test(String(erreur.message))) throw erreur;
+      const message = String(erreur.message);
+
+      /* Il manque une table ou une colonne que ce palier attendait. On la
+         remet en place, puis on rejoue le palier : la caisse doit ouvrir. */
+      if (OBJET_ABSENT.test(message) && !constructionReference) {
+        reparerObjetsManquants(base);
+        reparerColonnesAttendues(base);
+        reparees.push(migration.version);
+        try {
+          poser(migration);
+          appliquees += 1;
+          continue;
+        } catch (secondEssai) {
+          if (!DEJA_EN_PLACE.test(String(secondEssai.message))
+            && !OBJET_ABSENT.test(String(secondEssai.message))) {
+            throw secondEssai;
+          }
+          /* Le schema est maintenant complet ; seul le travail de reprise de
+             donnees de ce palier n'a pas pu se faire. Mieux vaut une caisse
+             qui ouvre qu'un ecran d'erreur : on avance le palier et on le
+             note, la reparation finale passera derriere. */
+          base.pragma('user_version = ' + migration.version);
+          rejoues.push(migration.version);
+          continue;
+        }
+      }
+
+      if (!DEJA_EN_PLACE.test(message)) throw erreur;
       // SQLite a annule le palier en entier, y compris la partie qui manquait
       // vraiment. Avancer le numero sans rien d'autre laisserait une base
       // incomplete qui se croit a jour : on remet donc les objets absents.
@@ -1194,7 +1253,8 @@ function migrer(base) {
     arrivee: base.pragma('user_version', { simple: true }),
     appliquees,
     rejoues,
+    reparees,
   };
 }
 
-module.exports = { MIGRATIONS, migrer, reparerSchema, reparerObjetsManquants, schemaAttendu, colonneExiste, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };
+module.exports = { MIGRATIONS, migrer, reparerSchema, reparerObjetsManquants, reparerColonnesAttendues, schemaAttendu, colonneExiste, DERNIERE_VERSION: MIGRATIONS[MIGRATIONS.length - 1].version };

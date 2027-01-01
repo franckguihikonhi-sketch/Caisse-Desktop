@@ -123,3 +123,101 @@ test('les ecrans des depenses fonctionnent apres reparation', () => {
   assert.doesNotThrow(() => depenses.parPoste(base, {}));
   base.close();
 });
+
+/* --- Une table manquante ET un palier en retard ---------------------------- */
+
+test('une table perdue ne ferme plus la caisse, meme si des paliers restent a poser', () => {
+  /* Le cas rencontre en salle : « Base de donnees inaccessible - no such
+     table: fiches_plat ». Le fichier portait un palier de l'epoque de la
+     cuisine, mais la table n'y etait plus - migration coupee, fichier
+     restaure a moitie. Le palier suivant cherchait la table, ne la trouvait
+     pas, et la caisse refusait de s'ouvrir avec toutes les ventes dedans. */
+  const utilisateurs = require('../src/donnees/utilisateurs');
+  const articles = require('../src/donnees/articles');
+  const caisse = require('../src/donnees/caisse');
+  const ventes = require('../src/donnees/ventes');
+  const { ecrireParametres } = require('../src/donnees/base');
+
+  const chemin = fichierTemporaire('toit-rouge.db');
+  let base = ouvrir(chemin);
+  ecrireParametres(base, { 'activite.mode': 'restaurant', 'boutique.nom': 'Toit Rouge' });
+  const patron = utilisateurs.creer(base, {
+    identifiant: 'patron', nom: 'Patron', role: 'administrateur', motDePasse: 'secret123',
+  });
+  articles.creer(base, {
+    reference: 'FLAG', designation: 'Flag 60cl', categorie: 'Bieres', prixUnitaire: 1000, stock: 50,
+  });
+  caisse.ouvrir(base, { fondOuverture: 0, utilisateurId: patron.id });
+  ventes.enregistrer(base, {
+    lignes: [{ reference: 'FLAG', quantite: 2 }],
+    paiement: { mode: 'especes', montantRecu: 5000 },
+    utilisateurId: patron.id,
+  });
+  base.close();
+
+  // La base telle qu'elle arrive chez le patron : table disparue, palier
+  // revenu en arriere, donc des migrations encore a poser par-dessus.
+  const abimee = new BaseSqlite(chemin);
+  abimee.exec('PRAGMA foreign_keys=OFF');
+  abimee.exec('DROP TABLE fiches_plat');
+  abimee.pragma('user_version = 26');
+  abimee.close();
+
+  base = ouvrir(chemin);
+  assert.equal(base.pragma('user_version', { simple: true }), DERNIERE_VERSION,
+    'la base est bien remontee au dernier palier');
+  assert.doesNotThrow(() => base.prepare('SELECT * FROM fiches_plat LIMIT 1').all(),
+    'la table perdue est revenue');
+
+  // Et surtout : rien n'a ete perdu au passage.
+  assert.equal(base.prepare('SELECT COUNT(*) AS n FROM ventes').get().n, 1);
+  assert.equal(
+    base.prepare("SELECT valeur FROM parametres WHERE cle = 'boutique.nom'").get().valeur,
+    'Toit Rouge'
+  );
+  assert.equal(base.prepare('SELECT COUNT(*) AS n FROM articles').get().n, 1);
+  base.close();
+});
+
+test('chaque table peut manquer a un palier ancien sans bloquer l ouverture', () => {
+  // Le meme accident, teste sur toutes les tables du logiciel : aucune ne
+  // doit pouvoir empecher la caisse d'ouvrir un matin de service.
+  const tables = schemaAttendu().filter((objet) => objet.type === 'table').map((o) => o.nom);
+
+  for (const table of tables) {
+    const chemin = fichierTemporaire('vieille-sans-' + table + '.db');
+    ouvrir(chemin).close();
+
+    const abimee = new BaseSqlite(chemin);
+    abimee.exec('PRAGMA foreign_keys=OFF');
+    abimee.exec('DROP TABLE ' + table);
+    abimee.pragma('user_version = 20');
+    abimee.close();
+
+    let base;
+    assert.doesNotThrow(() => { base = ouvrir(chemin); },
+      'la caisse refuse d ouvrir quand il manque ' + table);
+    assert.equal(base.pragma('user_version', { simple: true }), DERNIERE_VERSION);
+    assert.doesNotThrow(() => base.prepare('SELECT * FROM ' + table + ' LIMIT 1').all(),
+      'table non reparee : ' + table);
+    base.close();
+  }
+});
+
+test('la migration dit ce qu elle a du reparer en chemin', () => {
+  const chemin = fichierTemporaire('tracee.db');
+  ouvrir(chemin).close();
+
+  const abimee = new BaseSqlite(chemin);
+  abimee.exec('PRAGMA foreign_keys=OFF');
+  abimee.exec('DROP TABLE fiches_plat');
+  abimee.pragma('user_version = 26');
+  abimee.close();
+
+  const base = new BaseSqlite(chemin);
+  const bilan = migrer(base);
+  assert.ok(Array.isArray(bilan.reparees), 'le bilan porte la liste des paliers repares');
+  assert.ok(bilan.reparees.length > 0, 'et elle n est pas vide apres un accident pareil');
+  assert.equal(bilan.arrivee, DERNIERE_VERSION);
+  base.close();
+});

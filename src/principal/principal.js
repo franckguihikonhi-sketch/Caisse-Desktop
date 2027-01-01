@@ -5,6 +5,7 @@ const path = require('node:path');
 const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
 
 const { ouvrir, boutique, lireParametres } = require('../donnees/base');
+const { reparerSchema } = require('../donnees/migrations');
 const utilisateurs = require('../donnees/utilisateurs');
 const audit = require('../donnees/audit');
 const ventes = require('../donnees/ventes');
@@ -867,12 +868,39 @@ app.whenReady().then(() => {
     bd = ouvrir(info.chemin, { reseau: info.mode === 'reseau' });
     sauvegarderBaseAutomatiquement();
   } catch (erreur) {
-    dialog.showErrorBox(
-      'Base de donnees inaccessible',
-      "La caisse n'a pas pu ouvrir ses donnees :\n\n" + erreur.message
-    );
-    app.quit();
-    return;
+    /* La base n'a pas pu s'ouvrir. Avant d'abandonner le patron devant un
+       ecran d'erreur un matin de service, on tente la reparation du schema
+       sur place : il manque presque toujours une table ou une colonne que
+       le logiciel sait recreer sans toucher aux donnees. */
+    noterDemarrage('Ouverture refusee : ' + erreur.message + ' - tentative de reparation');
+    let repare = false;
+    try {
+      const info = baseActive ?? informationsBase();
+      const { BaseSqlite } = require('../donnees/sqlite');
+      const brute = new BaseSqlite(info.chemin);
+      try {
+        reparerSchema(brute);
+      } finally {
+        brute.close();
+      }
+      bd = ouvrir(info.chemin, { reseau: info.mode === 'reseau' });
+      repare = true;
+      noterDemarrage('Base reparee et ouverte : ' + info.chemin);
+      sauvegarderBaseAutomatiquement();
+    } catch (echec) {
+      noterDemarrage('Reparation impossible : ' + (echec?.message ?? echec));
+    }
+
+    if (!repare) {
+      dialog.showErrorBox(
+        'Base de donnees inaccessible',
+        "La caisse n'a pas pu ouvrir ses donnees :\n\n" + erreur.message
+        + "\n\nVos donnees ne sont pas perdues. Detail ecrit dans :\n"
+        + cheminJournalDemarrage()
+      );
+      app.quit();
+      return;
+    }
   }
 
   enregistrerCanaux(bd, session);
