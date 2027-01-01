@@ -1,0 +1,36 @@
+# Analyse statique de securite du code JavaScript : injections, chemins non
+# verifies, comparaisons de secrets non sures. Tourne a chaque poussee et
+# chaque semaine, car une regle nouvelle peut reveler un defaut ancien.
+name: Analyse securite
+
+on:
+  push:
+    branches: [arena/01a0c660-caisse-desktop]
+  pull_request:
+    branches: [arena/01a0c660-caisse-desktop]
+  schedule:
+    - cron: '23 4 * * 1'
+
+jobs:
+  codeql:
+    name: CodeQL JavaScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Initialiser CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          queries: security-and-quality
+
+      - name: Analyser
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript

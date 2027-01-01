@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.application'
+}
+
+android {
+  namespace 'ci.ivoiregestion.salle'
+  compileSdk 34
+
+  defaultConfig {
+    applicationId 'ci.ivoiregestion.salle'
+    // Android 7 et plus : on couvre les telephones encore en service au maquis.
+    minSdk 24
+    targetSdk 34
+    versionCode 1
+    versionName '0.1.0'
+  }
+
+  buildTypes {
+    // Volontairement signe avec la cle de debogage : l'application ne passe pas
+    // par le Play Store, elle s'installe a la main sur les telephones du
+    // service. Aucun secret de signature n'est donc stocke dans le depot.
+    debug {
+      minifyEnabled false
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}

@@ -1,0 +1,21 @@
+// Application Android « Ivoire-Gestion Salle ».
+// Elle ne contient aucune base de donnees : c'est l'ecran de prise de commande
+// du poste de caisse, porte sur le telephone du serveur de salle.
+
+pluginManagement {
+  repositories {
+    google()
+    mavenCentral()
+    gradlePluginPortal()
+  }
+}
+
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
+  }
+}
+
+rootProject.name = 'Ivoire-Gestion-Salle'
+include ':app'

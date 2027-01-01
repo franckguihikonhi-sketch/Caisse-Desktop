@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>Ivoire-Gestion — Salle</title>
+<link rel="stylesheet" href="salle.css">
+</head>
+<body>
+
+<!-- Connexion : le serveur de salle tape son code, comme au comptoir. -->
+<section id="ecran-connexion" class="ecran actif">
+  <div class="carte-centrale">
+    <h1>Ivoire-Gestion</h1>
+    <p class="sous-titre">Prise de commande en salle</p>
+    <p class="message erreur" id="erreur-connexion" hidden></p>
+    <label>Poste de caisse
+      <input type="text" id="champ-serveur" inputmode="url" placeholder="192.168.1.10:8787" autocomplete="off">
+    </label>
+    <label>Identifiant
+      <input type="text" id="champ-identifiant" autocomplete="username" autocapitalize="none">
+    </label>
+    <label>Mot de passe
+      <input type="password" id="champ-motdepasse" autocomplete="current-password">
+    </label>
+    <button type="button" class="bouton large" id="bouton-connexion">Entrer en salle</button>
+    <p class="aide">L'adresse du poste est affichee dans Reglages &gt; Prise de commande en salle.</p>
+  </div>
+</section>
+
+<!-- Les tables -->
+<section id="ecran-tables" class="ecran">
+  <header class="barre">
+    <span class="titre" id="titre-tables">Tables</span>
+    <button type="button" class="bouton-plat" id="bouton-rafraichir">Actualiser</button>
+  </header>
+  <div class="grille" id="grille-tables"></div>
+  <footer class="barre-bas">
+    <input type="text" id="champ-table-libre" placeholder="Autre table (terrasse, a emporter)" autocomplete="off">
+    <button type="button" class="bouton" id="bouton-table-libre">Ouvrir</button>
+  </footer>
+</section>
+
+<!-- La commande d'une table -->
+<section id="ecran-commande" class="ecran">
+  <header class="barre">
+    <button type="button" class="bouton-plat" id="bouton-retour">&larr; Tables</button>
+    <span class="titre" id="titre-commande">Table</span>
+    <span class="total" id="total-commande">0 F</span>
+  </header>
+
+  <div class="lignes" id="lignes-commande"></div>
+
+  <div class="recherche">
+    <input type="search" id="champ-recherche" placeholder="Chercher un plat, une boisson" autocomplete="off">
+  </div>
+  <div class="grille carte" id="grille-carte"></div>
+
+  <footer class="barre-bas">
+    <button type="button" class="bouton large" id="bouton-envoyer">Envoyer au bar</button>
+  </footer>
+</section>
+
+<p class="annonce" id="annonce" hidden></p>
+
+<script src="salle.js"></script>
+</body>
+</html>

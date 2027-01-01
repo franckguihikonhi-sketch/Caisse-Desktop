@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const Database = require('better-sqlite3');
+const { BaseSqlite } = require('../src/donnees/sqlite');
 
 const { ouvrir } = require('../src/donnees/base');
 const { migrer, MIGRATIONS, DERNIERE_VERSION } = require('../src/donnees/migrations');
@@ -33,7 +33,7 @@ test('une caisse deja installee rattrape ce qui lui manque, sans perdre ses vent
   const chemin = path.join(dossier, 'caisse.db');
 
   // Une base restee a l'etape 1 : les tables d'origine, sans code-barres.
-  const ancienne = new Database(chemin);
+  const ancienne = new BaseSqlite(chemin);
   MIGRATIONS[0].appliquer(ancienne);
   ancienne.pragma('user_version = 1');
   ancienne
@@ -52,6 +52,11 @@ test('une caisse deja installee rattrape ce qui lui manque, sans perdre ses vent
 
   const colonnesApres = base.pragma('table_info(articles)').map((c) => c.name);
   assert.ok(colonnesApres.includes('code_barres'));
+  assert.ok(colonnesApres.includes('prix_achat_piece'));
+  assert.ok(colonnesApres.includes('prix_achat_carton'));
+  const colonnesVente = base.pragma('table_info(lignes_vente)').map((c) => c.name);
+  assert.ok(colonnesVente.includes('prix_achat_unitaire'));
+  assert.ok(colonnesVente.includes('marge_totale'));
 
   const savon = articles.lireParReference(base, 'SAV-01');
   assert.equal(savon.designation, 'Savon');
@@ -59,6 +64,20 @@ test('une caisse deja installee rattrape ce qui lui manque, sans perdre ses vent
   assert.equal(savon.codeBarres, null);
 
   base.close();
+
+  const dossierSauvegardes = path.join(dossier, 'sauvegardes-auto');
+  const sauvegardes = fs.readdirSync(dossierSauvegardes).filter((nom) => nom.endsWith('.db'));
+  assert.equal(sauvegardes.length, 1, 'une sauvegarde automatique doit preceder la migration');
+  const sauvegarde = new BaseSqlite(path.join(dossierSauvegardes, sauvegardes[0]));
+  assert.equal(sauvegarde.pragma('user_version', { simple: true }), 1);
+  assert.ok(!sauvegarde.pragma('table_info(articles)').map((c) => c.name).includes('code_barres'));
+  assert.equal(sauvegarde.prepare('SELECT stock FROM articles WHERE reference = ?').get('SAV-01').stock, 40);
+  sauvegarde.close();
+
+  const dejaAJour = ouvrir(chemin);
+  dejaAJour.close();
+  assert.equal(fs.readdirSync(dossierSauvegardes).filter((nom) => nom.endsWith('.db')).length, 1);
+
   fs.rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -133,4 +152,74 @@ test('plusieurs articles peuvent n en porter aucun', () => {
   articles.creer(base, { reference: 'a', designation: 'Sans code 1', prixUnitaire: 100 });
   articles.creer(base, { reference: 'b', designation: 'Sans code 2', prixUnitaire: 100 });
   assert.equal(articles.lister(base).length, 2);
+});
+
+/* --- Photo de l'article ---------------------------------------------------
+   Une photo rend le poste de caisse lisible d'un coup d'oeil. Elle est rangee
+   dans la base pour qu'une sauvegarde suffise a tout emporter. */
+
+const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
+
+function articleDeBase(extra = {}) {
+  return {
+    reference: 'PH-1', designation: 'Article avec photo', prixUnitaire: 500,
+    prixAchatPiece: 300, stock: 0, seuilAlerte: 0, tauxTva: 18, ...extra,
+  };
+}
+
+test('un article peut porter une photo et la rend telle quelle', () => {
+  const base = ouvrir(':memory:');
+  const cree = articles.creer(base, articleDeBase({ image: PHOTO }));
+  assert.equal(cree.image, PHOTO);
+  assert.equal(articles.lireParId(base, cree.id).image, PHOTO);
+});
+
+test('un article sans photo vaut null, jamais une chaine vide', () => {
+  const base = ouvrir(':memory:');
+  const cree = articles.creer(base, articleDeBase({ reference: 'PH-2' }));
+  assert.equal(cree.image, null);
+});
+
+test('une modification sans champ image conserve la photo existante', () => {
+  const base = ouvrir(':memory:');
+  const cree = articles.creer(base, articleDeBase({ reference: 'PH-3', image: PHOTO }));
+  const modifie = articles.modifier(base, cree.id, articleDeBase({ reference: 'PH-3', designation: 'Nouveau nom' }));
+  assert.equal(modifie.image, PHOTO);
+  assert.equal(modifie.designation, 'Nouveau nom');
+});
+
+test('une photo peut etre retiree en envoyant null', () => {
+  const base = ouvrir(':memory:');
+  const cree = articles.creer(base, articleDeBase({ reference: 'PH-4', image: PHOTO }));
+  const modifie = articles.modifier(base, cree.id, articleDeBase({ reference: 'PH-4', image: null }));
+  assert.equal(modifie.image, null);
+});
+
+test('un contenu qui n est pas une image est refuse', () => {
+  const base = ouvrir(':memory:');
+  assert.throws(
+    () => articles.creer(base, articleDeBase({ reference: 'PH-5', image: 'data:text/html,<script>' })),
+    /Image invalide/
+  );
+});
+
+test('une photo trop lourde est refusee pour garder la base legere', () => {
+  const base = ouvrir(':memory:');
+  const enorme = 'data:image/jpeg;base64,' + 'A'.repeat(400001);
+  assert.throws(() => articles.creer(base, articleDeBase({ reference: 'PH-6', image: enorme })), /trop lourde/);
+});
+
+test('une base ancienne retrouve la colonne image a l ouverture', () => {
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-'));
+  const chemin = path.join(dossier, 'caisse.db');
+  let base = ouvrir(chemin);
+  const cree = articles.creer(base, articleDeBase({ reference: 'PH-7' }));
+  base.exec('ALTER TABLE articles DROP COLUMN image');
+  base.pragma('user_version = 99');
+  base.close();
+
+  base = ouvrir(chemin);
+  assert.equal(articles.lireParId(base, cree.id).image, null);
+  assert.equal(articles.modifier(base, cree.id, articleDeBase({ reference: 'PH-7', image: PHOTO })).image, PHOTO);
+  base.close();
 });
