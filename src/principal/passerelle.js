@@ -184,6 +184,8 @@ contextBridge.exposeInMainWorld('caisse', {
     ouvrir: appeler('bases:ouvrir'),
     basculer: appeler('bases:basculer'),
     oublier: appeler('bases:oublier'),
+    rechercher: appeler('bases:rechercher'),
+    rattacher: appeler('bases:rattacher'),
   },
   salle: {
     infos: appeler('salle:infos'),

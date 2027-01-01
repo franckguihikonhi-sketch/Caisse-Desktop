@@ -22,6 +22,10 @@ const ticketMetier = require('../metier/ticket');
 const notes = require('../donnees/notes');
 const serviceSalle = require('../metier/service-salle');
 const catalogueBases = require('./catalogue-bases');
+const rechercheBases = require('./recherche-bases');
+
+/** Le fichier de base attendu manquait-il au demarrage ? */
+let baseManquanteAuDemarrage = false;
 
 // L'utilisateur connecte est tenu ici, dans le processus principal. Le rendu ne
 // fait que l'afficher : il ne peut ni le fabriquer ni s'attribuer un role.
@@ -763,6 +767,10 @@ function canauxCatalogueBases() {
   repondreIpc('bases:lister', () => ({
     active: configurationBase.decrireBase(baseActive),
     dossier: dossierBases(),
+    // Vrai quand le fichier attendu n'etait pas la au demarrage : l'ecran
+    // doit alors proposer de retrouver la vraie base plutot que de laisser
+    // le patron devant une caisse vide.
+    baseManquanteAuDemarrage,
     bases: catalogueBases.lister(cheminCatalogue(), { cheminActif: baseActive.chemin }),
   }), { permission: P.BASE_GERER });
 
@@ -772,8 +780,57 @@ function canauxCatalogueBases() {
   repondreIpc('bases:basculer', ({ chemin, nom } = {}) => {
     const base = catalogueBases.lister(cheminCatalogue())
       .find((candidate) => catalogueBases.memeFichier(candidate.chemin, chemin));
-    if (!base) throw new Error('Base inconnue du catalogue.');
-    return actionBaseRecente({ ...base, nom: nom ?? base.nom });
+    if (base) return actionBaseRecente({ ...base, nom: nom ?? base.nom });
+
+    /* Une base retrouvee sur le disque n'est pas encore dans la liste : on
+       ne va pas demander au patron de la rattacher d'abord pour pouvoir
+       l'ouvrir ensuite. Si le fichier est la, on l'inscrit et on y va. */
+    const cible = String(chemin ?? '').trim();
+    if (!cible || !fs.existsSync(cible)) throw new Error('Base inconnue du catalogue.');
+    const inscrit = {
+      chemin: cible,
+      nom: String(nom ?? '').trim() || catalogueBases.nomParDefaut(cible),
+    };
+    catalogueBases.inscrire(cheminCatalogue(), inscrit);
+    return actionBaseRecente(inscrit);
+  }, { permission: P.BASE_GERER });
+
+  /**
+   * « Ma base a disparu apres la mise a jour. »
+   *
+   * Elle est presque toujours encore sur le disque : dans le dossier de
+   * l'ancienne version, dans Documents, sur le Bureau, ou dans OneDrive. On
+   * va la chercher et on rend une liste ou le patron reconnait son enseigne,
+   * avec ce qu'elle contient, pour qu'il choisisse en connaissance de cause.
+   * Rien n'est ouvert ni modifie a ce stade.
+   */
+  repondreIpc('bases:rechercher', () => {
+    const trouvees = rechercheBases.chercher(app);
+    const connues = new Set(
+      catalogueBases.lister(cheminCatalogue()).map((b) => String(b.chemin).toLowerCase())
+    );
+    return {
+      active: configurationBase.decrireBase(baseActive),
+      dossiers: rechercheBases.dossiersACouvrir(app),
+      bases: trouvees.map((fiche) => ({
+        ...fiche,
+        libelle: rechercheBases.libelle(fiche),
+        connue: connues.has(String(fiche.chemin).toLowerCase()),
+        active: configurationBase.memeChemin(fiche.chemin, baseActive.chemin),
+      })),
+    };
+  }, { permission: P.BASE_GERER });
+
+  /** Remet une base trouvee dans la liste des bases connues, sans l'ouvrir. */
+  repondreIpc('bases:rattacher', ({ chemin, nom } = {}) => {
+    const cible = String(chemin ?? '').trim();
+    if (!cible || !fs.existsSync(cible)) throw new Error('Ce fichier de base n existe plus.');
+    catalogueBases.inscrire(cheminCatalogue(), {
+      chemin: cible,
+      nom: String(nom ?? '').trim() || catalogueBases.nomParDefaut(cible),
+    });
+    construireMenu();
+    return { bases: catalogueBases.lister(cheminCatalogue(), { cheminActif: baseActive.chemin }) };
   }, { permission: P.BASE_GERER });
 
   /** Retirer de la liste ne supprime jamais le fichier de donnees. */
@@ -798,6 +855,15 @@ app.whenReady().then(() => {
 
   try {
     const info = informationsBase();
+    /* Le fichier attendu a disparu : dossier deplace, lecteur reseau absent,
+       session Windows differente. SQLite en recreerait un vide sans rien
+       dire, et le patron croirait ses ventes perdues. On ouvre quand meme -
+       la caisse doit pouvoir servir - mais on le note, et l'ecran Fichier
+       proposera de retrouver la vraie base sur le poste. */
+    baseManquanteAuDemarrage = !fs.existsSync(info.chemin);
+    if (baseManquanteAuDemarrage) {
+      noterDemarrage('Base attendue absente : ' + info.chemin + ' (source ' + info.source + ')');
+    }
     bd = ouvrir(info.chemin, { reseau: info.mode === 'reseau' });
     sauvegarderBaseAutomatiquement();
   } catch (erreur) {
