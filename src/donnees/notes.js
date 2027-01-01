@@ -199,6 +199,11 @@ function lire(base, id) {
     ouverteParNom: l.ouverte_par_nom,
     fermeeLe: l.fermee_le,
     libereeLe: l.liberee_le ?? null,
+    // L'addition a-t-elle deja ete posee sur la table ? Tant qu'elle n'est
+    // pas payee, la note reste ouverte, mais le serveur sait qu'elle attend
+    // son argent et non une commande de plus.
+    additionLe: l.addition_le ?? null,
+    additionImprimee: Boolean(l.addition_le),
     venteId: l.vente_id,
     venteNumero: l.vente_numero,
     motifAnnulation: l.motif_annulation,
@@ -434,6 +439,23 @@ function changerPrix(base, id, ligneId, prixUnitaire) {
     if (!ligne) throw new RangeError('Ligne introuvable sur cette note.');
     const prix = prixApplique(ligne.prix_catalogue ?? ligne.prix_unitaire, { prixUnitaire });
     base.prepare('UPDATE lignes_note SET prix_unitaire = ? WHERE id = ?').run(prix, ligneId);
+    return lire(base, id);
+  })();
+}
+
+/**
+ * Note que l'addition a ete remise au client.
+ *
+ * Rien n'est encaisse : le papier est sur la table, l'argent n'est pas
+ * encore en caisse. Ce repere sert a la salle - une table qui a son
+ * addition attend sa monnaie, pas une tournee de plus - et il ne ferme
+ * surtout pas la note : le client peut toujours recommander, l'addition
+ * repartira a jour.
+ */
+function marquerAdditionRemise(base, id) {
+  return base.transaction(() => {
+    exigerNoteOuverte(base, id);
+    base.prepare('UPDATE notes_table SET addition_le = ? WHERE id = ?').run(horodater(), id);
     return lire(base, id);
   })();
 }
@@ -687,5 +709,5 @@ module.exports = {
   ouvrir, ouvrirSurTable, notesDeTable, nomGroupeLibre, lister, lire, ajouterLigne,
   changerQuantite, changerPrix, changerDemi, retirerLigne,
   renommer, scinder, encaisser, annuler, enCours,
-  lignesAEnvoyer, marquerEnvoyees, STATUTS,
+  lignesAEnvoyer, marquerEnvoyees, marquerAdditionRemise, STATUTS,
 };

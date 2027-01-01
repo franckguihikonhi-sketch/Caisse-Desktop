@@ -1013,6 +1013,20 @@ const MIGRATIONS = [
       base.exec('UPDATE ventes SET canal_paiement = mode_paiement WHERE canal_paiement IS NULL');
     },
   },
+  {
+    version: 34,
+    intitule: 'Addition remise au client, ticket mis en attente',
+    appliquer(base) {
+      /* Le serveur pose l'addition sur la table, puis va servir ailleurs :
+         la caisse doit se liberer sans rien encaisser, et garder la trace
+         que le papier est parti. Une table dont l'addition est remise
+         attend son argent - le patron veut la reconnaitre d'un coup d'oeil
+         sur le plan de salle. */
+      if (!colonneExiste(base, 'notes_table', 'addition_le')) {
+        base.exec('ALTER TABLE notes_table ADD COLUMN addition_le TEXT');
+      }
+    },
+  },
 ];
 
 /** Colonnes attendues par le code actuel, quelle que soit l'histoire de la base. */
@@ -1029,6 +1043,7 @@ const COLONNES_ATTENDUES = Object.freeze([
   { table: 'utilisateurs', colonne: 'avatar', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'table_libelle', definition: 'TEXT' },
   { table: 'notes_table', colonne: 'liberee_le', definition: 'TEXT' },
+  { table: 'notes_table', colonne: 'addition_le', definition: 'TEXT' },
   { table: 'fiches_plat', colonne: 'choix', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'lignes_note', colonne: 'matiere_id', definition: 'INTEGER' },
   { table: 'lignes_vente', colonne: 'matiere_id', definition: 'INTEGER' },

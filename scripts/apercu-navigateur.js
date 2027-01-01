@@ -153,15 +153,19 @@ window.caisse = {
   ouvrir:({libelle,table})=>repondre(()=>Salle.ouvrir(libelle,table)),
   ouvrirSurTable:({table,libelle})=>repondre(()=>Salle.ouvrirSurTable(table,libelle)),
   renommer:({id,libelle})=>repondre(()=>{const n=Salle.trouver(id);n.libelle=Salle.libelleLibre(libelle,n.id);return Salle.totaux(n);}),
-  ajouterLigne:({id,reference,quantite,uniteVente,composition=null})=>repondre(()=>{
+  ajouterLigne:({id,reference,quantite,uniteVente,composition=null,prixUnitaire=null,demi=false})=>repondre(()=>{
     const n=Salle.trouver(id); const a=Salle.article(reference);
     if(!a) throw new Error('Article introuvable.');
-    const prix = uniteVente==='carton' ? (a.prixCarton||a.prixUnitaire*(a.piecesParCarton||1)) : a.prixUnitaire;
-    const existante = n.lignes.find(l=>l.reference===a.reference && (l.uniteVente||'piece')===(uniteVente||'piece'));
+    // Le prix de la part servie, quand la composition en porte deux ou trois.
+    const prix = prixUnitaire != null && Number(prixUnitaire) >= 0 ? Math.round(Number(prixUnitaire))
+      : (uniteVente==='carton' ? (a.prixCarton||a.prixUnitaire*(a.piecesParCarton||1)) : a.prixUnitaire);
+    const existante = n.lignes.find(l=>l.reference===a.reference
+      && (l.uniteVente||'piece')===(uniteVente||'piece') && l.prixUnitaire===prix);
     if(existante) existante.quantite += Number(quantite)||1;
     else n.lignes.push({id:Date.now()+n.lignes.length,articleId:a.id,reference:a.reference,designation:a.designation,
       prixUnitaire:prix,quantite:Number(quantite)||1,uniteVente:uniteVente||'piece',facteurStock:uniteVente==='carton'?(a.piecesParCarton||1):1,
-      tauxTva:a.tauxTva,remisePourcent:0,categorie:a.categorie,quantiteEnvoyee:0,
+      prixCatalogue:uniteVente==='carton'?(a.prixCarton||a.prixUnitaire*(a.piecesParCarton||1)):a.prixUnitaire,
+      demi:Boolean(demi),tauxTva:a.tauxTva,remisePourcent:0,categorie:a.categorie,quantiteEnvoyee:0,
       composition:Array.isArray(composition)?composition.filter(l=>l.retenue!==false):null});
     return Salle.totaux(n);}),
   changerQuantite:({id,ligneId,quantite})=>repondre(()=>{const n=Salle.trouver(id);
@@ -187,7 +191,12 @@ window.caisse = {
       l.quantite-=q; cible.lignes.push({...l,id:Date.now()+cible.lignes.length,quantite:q}); }
     source.lignes=source.lignes.filter(l=>l.quantite>0);
     Salle.totaux(source); return Salle.totaux(cible);}),
-  addition:({id})=>repondre(()=>{Salle.trouver(id);return {imprime:true,mode:'texte'};}),
+  // L'addition part, le ticket reste ouvert et attend son reglement.
+  addition:({id})=>repondre(()=>{const n=Salle.trouver(id);
+    const deja=Boolean(n.additionLe); n.additionLe=new Date().toISOString(); n.additionImprimee=true;
+    Salle.totaux(n);
+    return {numero:n.numero,libelle:n.libelle,total:n.totalTtc,lignes:n.lignes.length,
+      additionLe:n.additionLe,reimpression:deja};}),
   envoyer:({id})=>repondre(()=>{const n=Salle.trouver(id);
     const postes=[]; let bar=0,cuisine=0;
     for(const l of n.lignes){ const reste=l.quantite-(l.quantiteEnvoyee||0); if(reste<=0) continue;

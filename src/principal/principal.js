@@ -210,7 +210,20 @@ function canauxImpression() {
     if (note.lignes.length === 0) throw new Error('Cette note est vide.');
     const lignes = serviceSalle.construireAddition({ boutique: boutique(bd), note });
     await impression.imprimerLignes(lignes, lireParametres(bd));
-    return { numero: note.numero, libelle: note.libelle, total: note.totalTtc, lignes: lignes.length };
+    /* Le papier est parti : on le note sur la note. Elle reste ouverte - rien
+       n'est encaisse - mais la salle voit desormais qu'elle attend sa monnaie.
+       On ne marque qu'apres une impression reussie : une addition perdue dans
+       l'imprimante doit pouvoir repartir. */
+    const aJour = notes.marquerAdditionRemise(bd, id);
+    return {
+      numero: note.numero,
+      libelle: note.libelle,
+      total: note.totalTtc,
+      lignes: lignes.length,
+      additionLe: aJour.additionLe,
+      // Une addition deja remise qu'on reimprime : le serveur doit le savoir.
+      reimpression: Boolean(note.additionImprimee),
+    };
   }, P.VENTE_ENCAISSER);
 
   repondre('notes:envoyer', async ({ id }) => {

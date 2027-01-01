@@ -134,12 +134,22 @@ const Vente = {
     if (places.length === 0) {
       for (const note of this.notesOuvertes) {
         onglets.append(creer('button', {
-          classe: 'onglet-note' + (this.noteActive?.id === note.id ? ' actif' : ''),
-          attributs: { type: 'button' },
+          classe: 'onglet-note' + (this.noteActive?.id === note.id ? ' actif' : '')
+            + (note.additionImprimee ? ' addition-remise' : ''),
+          attributs: {
+            type: 'button',
+            title: note.additionImprimee
+              ? 'Addition deja remise : ce ticket attend son reglement'
+              : 'Rappeler ce ticket',
+          },
           sur: { click: () => this.ouvrirNote(note.id) },
         }, [
           creer('span', { classe: 'nom-note', texte: note.libelle }),
           creer('span', { classe: 'total-note', texte: formater(note.totalTtc) }),
+          // Le papier est parti : la table attend sa monnaie, pas une tournee.
+          ...(note.additionImprimee
+            ? [creer('span', { classe: 'pastille-addition', texte: 'Addition remise' })]
+            : []),
         ]));
       }
     }
@@ -172,9 +182,14 @@ const Vente = {
       }
       actions.push(
         creer('button', {
-          classe: 'mini-action',
-          texte: this.modeRestaurant() ? 'Imprimer l addition' : 'Imprimer le detail',
-          attributs: { type: 'button' },
+          classe: 'mini-action' + (this.noteActive.additionImprimee ? ' addition-remise' : ''),
+          texte: this.noteActive.additionImprimee
+            ? 'Reimprimer l addition'
+            : (this.modeRestaurant() ? 'Imprimer l addition' : 'Imprimer le detail'),
+          attributs: {
+            type: 'button',
+            title: 'Imprimer l addition et mettre ce ticket en attente de reglement',
+          },
           sur: { click: () => this.imprimerAddition() },
         }),
         creer('button', { classe: 'mini-action', texte: this.motNote('renommer'), attributs: { type: 'button' }, sur: { click: () => this.deplacerNote() } }),
@@ -202,6 +217,17 @@ const Vente = {
         texte: this.modeRestaurant() ? 'Envoyer sur une table' : 'Mettre ce ticket en attente',
         attributs: { type: 'button' },
         sur: { click: () => (this.modeRestaurant() ? this.choisirTable() : this.nouvelleNote()) },
+      }),
+      /* Le client demande son addition avant meme d'etre installe quelque
+         part : un seul bouton imprime le papier et range le ticket. */
+      creer('button', {
+        classe: 'mini-action',
+        texte: this.modeRestaurant() ? 'Imprimer l addition' : 'Imprimer le detail',
+        attributs: {
+          type: 'button',
+          title: 'Imprimer l addition et mettre ce ticket en attente de reglement',
+        },
+        sur: { click: () => this.imprimerAddition() },
       }),
     ]));
   },
@@ -334,6 +360,9 @@ const Vente = {
     }
     if (place.aEnvoyer > 0) classes.push('en-attente');
     if (place.partagee) classes.push('partagee');
+    // Addition deja remise : cette table attend sa monnaie, on ne lui
+    // repasse pas une commande sans s'en rendre compte.
+    if (place.additionRemise) classes.push('addition-remise');
 
     const tuile = creer('button', {
       classe: classes.join(' '),
@@ -353,6 +382,9 @@ const Vente = {
         : []),
       ...(place.aEnvoyer > 0
         ? [creer('span', { classe: 'pastille-table', texte: String(place.aEnvoyer) })]
+        : []),
+      ...(place.additionRemise
+        ? [creer('span', { classe: 'pastille-addition', texte: 'Addition remise' })]
         : []),
     ]);
 
@@ -673,12 +705,65 @@ const Vente = {
     }
   },
 
-  /** Addition provisoire posee sur la table. Ce n'est pas un recu. */
+  /**
+   * Un nom de mise en attente encore libre : « Attente 1 », « Attente 2 »...
+   *
+   * Le client demande son addition au comptoir, la caissiere n'a pas le
+   * temps de taper un nom : la caisse en trouve un, et le numero imprime
+   * en haut du papier suffit a retrouver le ticket.
+   */
+  nomAttenteLibre() {
+    const pris = new Set((this.notesOuvertes ?? [])
+      .map((n) => String(n.libelle ?? '').trim().toLowerCase()));
+    for (let rang = 1; rang <= 99; rang += 1) {
+      const nom = 'Attente ' + rang;
+      if (!pris.has(nom.toLowerCase())) return nom;
+    }
+    return 'Attente ' + Date.now();
+  },
+
+  /**
+   * L'addition du client, imprimee quand on le veut - et le ticket se range.
+   *
+   * C'est le geste de tous les soirs : le client demande l'addition, on la
+   * lui pose sur la table, et la caisse doit redevenir libre tout de suite
+   * pour le client suivant. Rien n'est encaisse : l'argent n'est pas encore
+   * la, la note reste ouverte et se rappelle d'un clic sur son onglet ou sur
+   * sa table.
+   *
+   * Une commande tapee au comptoir, qui ne vit encore qu'a l'ecran, est
+   * d'abord rangee sur une note : sans cela il n'y aurait rien a rappeler
+   * apres l'impression, et l'addition partirait dans le vide.
+   */
   async imprimerAddition() {
-    if (!this.noteActive) return;
+    if (!this.noteActive) {
+      const enAttente = this.lignesHorsNote();
+      if (enAttente.length === 0) {
+        return annoncer('Rien a imprimer : commencez par saisir la commande.', 'avertissement');
+      }
+      try {
+        const note = await appeler(window.caisse.notes.ouvrir({ libelle: this.nomAttenteLibre() }));
+        this.noteActive = await this.reporterPanierSur(note, enAttente);
+        this.clientCredit = null;
+        await this.chargerNotes();
+        this.chargerPanierDepuisNote();
+      } catch (erreur) {
+        return annoncer(erreur.message, 'erreur');
+      }
+    }
+
+    const range = this.noteActive;
     try {
-      const resultat = await appeler(window.caisse.notes.addition({ id: this.noteActive.id }));
-      annoncer('Addition de ' + resultat.libelle + ' imprimee : ' + formater(resultat.total) + '.', 'succes');
+      const resultat = await appeler(window.caisse.notes.addition({ id: range.id }));
+      // Le papier est sur la table : le comptoir se libere pour le suivant.
+      this.quitterNote();
+      await this.chargerNotes();
+      annoncer(
+        (resultat.reimpression ? 'Addition reimprimee pour ' : 'Addition remise a ')
+          + resultat.libelle + ' : ' + formater(resultat.total)
+          + '. Le ticket attend son reglement - cliquez ' + resultat.libelle + ' pour l encaisser.',
+        'succes'
+      );
     } catch (erreur) {
       annoncer(erreur.message, 'erreur');
     }
@@ -1133,7 +1218,7 @@ const Vente = {
       .join(',');
   },
 
-  clePanier(reference, unite, matiereId = null, demi = false, composition = null) {
+  clePanier(reference, unite, matiereId = null, demi = false, composition = null, part = 1) {
     // La matiere fait partie de la cle : une brochette de cabri et une de
     // poulet sont deux lignes, sinon le cuisinier ne saurait pas quoi faire.
     // La demi-assiette aussi : elle n'a ni le meme prix ni la meme part.
@@ -1141,6 +1226,9 @@ const Vente = {
     // cuisinier doit lire laquelle est sans attieke.
     return reference + '|' + (unite ?? 'piece')
       + (matiereId ? '|m' + matiereId : '') + (demi ? '|demi' : '')
+      // Une assiette double n'est pas la meme ligne qu'une assiette simple :
+      // elles n'ont ni le meme prix ni la meme part.
+      + (Number(part) && Math.abs(Number(part) - 1) >= 0.001 ? '|p' + part : '')
       + this.empreinteComposition(composition);
   },
 
@@ -1410,9 +1498,11 @@ const Vente = {
           matiereId: lignes.find((l) => l.choix && l.retenue)?.matiereId
             ?? lignes.find((l) => l.retenue && !l.deLaFiche)?.matiereId
             ?? null,
-          // Moitie de matiere, moitie de prix : la caisse le deduit de ce que
-          // le caissier a servi, sans qu'il ait a le redire ailleurs.
+          // Moitie de matiere, moitie de prix - et double matiere, double
+          // prix : la caisse le deduit de ce que le caissier a servi, sans
+          // qu'il ait a le redire ailleurs.
           demi: Boolean(regle?.estDemiPortion(lignes)),
+          part: Number(regle?.partServie(lignes) ?? 1) || 1,
           composition: lignes.map((l) => ({
             matiereId: l.matiereId, quantite: l.quantite, retenue: l.retenue,
           })),
@@ -1421,6 +1511,7 @@ const Vente = {
 
       const majResume = () => {
         const prises = lignes.filter((l) => l.retenue);
+        const part = Number(regle?.partServie(lignes) ?? 1) || 1;
         const demi = Boolean(regle?.estDemiPortion(lignes));
         boutonDemi.classList.toggle('actif', demi);
         boutonDemi.textContent = demi ? 'Portion entiere' : 'Demi-portion';
@@ -1429,11 +1520,19 @@ const Vente = {
           resume.textContent = 'Aucune matiere retenue : rien ne sortira de la reserve.';
           return;
         }
+
+        /* Le prix annonce suit la part servie, quelle qu'elle soit : une
+           demi-assiette, mais aussi une assiette double ou triple. Le
+           caissier lit tout de suite ce que le client va payer. */
+        const carte = prixUnite(article, 'piece');
+        const part1 = regle?.memePart ? regle.memePart(part, 1) : Math.abs(part - 1) < 0.001;
+        const annonce = part1
+          ? ''
+          : '  ' + (demi ? 'Demi-portion' : 'Portion ' + (regle?.libellePart(part) ?? ''))
+            + ' : ' + formater(regle?.prixDeLaPart(carte, part) ?? carte)
+            + ' au lieu de ' + formater(carte) + '.';
         resume.textContent = 'Entrent dans le plat : ' + prises.map((l) => l.matiere).join(', ')
-          + '.' + (demi
-            ? '  Demi-portion : ' + formater(Math.ceil(prixUnite(article, 'piece') / 2))
-              + ' au lieu de ' + formater(prixUnite(article, 'piece')) + '.'
-            : '');
+          + '.' + annonce;
       };
 
       /* La moitie de la preparation, c'est la moitie du prix. Le bouton fait
@@ -1591,38 +1690,59 @@ const Vente = {
     if (choisi.annule) return;
     const matiereId = choisi.matiereId ?? null;
     const composition = choisi.composition ?? null;
-    // Servir la moitie de la preparation, c'est servir une demi-assiette :
-    // le prix suit sans que le caissier ait a le redire.
+    const regleCompo = globalThis.CompositionCommande;
+    /* La part servie commande le prix.
+
+       Servir la moitie de la preparation, c'est servir une demi-assiette -
+       c'etait deja le cas. Mais le caissier peut aussi taper 2 ou 3 : deux
+       poissons, trois parts d'attieke dans le meme plat. Le prix doit suivre
+       la meme proportion, sinon le patron vend trois poissons au prix d'un.
+       Le logiciel ne posait la question que pour la moitie. */
+    const part = Number(choisi.part) || 1;
     const demi = Boolean(options.demi) || Boolean(choisi.demi);
+    const entiere = Math.abs(part - 1) < 0.001;
+    const catalogue = prixUnite(article, uniteVente);
+    // La demi-portion garde son chemin a elle : elle rend aussi la moitie de
+    // la matiere a la reserve. Les autres parts passent par le prix de ligne,
+    // la composition portant deja les quantites exactes.
+    const prixDeLaPart = !demi && !entiere && regleCompo
+      ? regleCompo.prixDeLaPart(catalogue, part)
+      : null;
+    const marquePart = !demi && !entiere && regleCompo ? regleCompo.libellePart(part) : '';
 
     // Table ouverte : la commande part en base tout de suite, et la matiere
     // sort de la reserve dans le meme geste.
     if (this.noteActive) {
       await this.ajouterSurNote(article, uniteVente, qte, {
         ...options, matiereId, composition, demi,
+        prixUnitaire: prixDeLaPart ?? options.prixUnitaire ?? null,
       });
       return;
     }
 
-    const cle = this.clePanier(article.reference, uniteVente, matiereId, demi, composition);
+    const cle = this.clePanier(article.reference, uniteVente, matiereId, demi, composition, part);
     const ligne = this.panier.find((l) => l.cle === cle);
     if (ligne) {
       ligne.quantite += qte;
       if (!options.silencieux) annoncer(article.designation + ' ' + ligne.quantite + ' ' + libelleUnite(uniteVente, ligne.quantite));
     } else {
-      const catalogue = prixUnite(article, uniteVente);
       this.panier.push({
         cle,
         reference: article.reference,
-        designation: demi ? '1/2 ' + article.designation : article.designation,
+        designation: demi
+          ? '1/2 ' + article.designation
+          : (marquePart ? marquePart + ' ' + article.designation : article.designation),
         // La viande retenue voyage avec la ligne jusqu'a l'encaissement.
         matiereId,
         // Et la composition exacte de l'assiette avec elle.
         composition,
         // Demi-assiette : moitie du prix, moitie de la matiere.
         demi,
+        // La part servie, quand elle n'est ni entiere ni une moitie : une
+        // assiette double se lit « x2 » et coute deux fois le prix carte.
+        part: demi ? 0.5 : part,
         prixCatalogue: catalogue,
-        prixUnitaire: demi ? Math.ceil(catalogue / 2) : catalogue,
+        prixUnitaire: demi ? Math.ceil(catalogue / 2) : (prixDeLaPart ?? catalogue),
         tauxTva: article.tauxTva,
         quantite: qte,
         uniteVente,
@@ -1652,6 +1772,8 @@ const Vente = {
         matiereId: options.matiereId ?? null,
         composition: options.composition ?? null,
         demi: Boolean(options.demi),
+        // Le prix de la part servie, quand elle n'est pas une assiette entiere.
+        prixUnitaire: options.prixUnitaire ?? null,
       }));
       this.chargerPanierDepuisNote();
       await this.chargerNotes();
@@ -1834,8 +1956,14 @@ const Vente = {
         ? ' ' + libelleUnite('carton', ligne.quantite) + ' (' + ligne.facteurStock + ' pieces/carton)'
         : ' ' + libelleUnite('piece', ligne.quantite);
       const catalogue = ligne.prixCatalogue ?? ligne.prixUnitaire;
+      /* « (carte : 3 000) » signale un prix touche a la main. Une part
+         servie - demi-assiette, assiette double - n'est pas une retouche :
+         le prix y est deja celui de la carte, a la bonne proportion. */
+      const partLigne = Number(ligne.part) || 1;
+      const prixDeLaPart = globalThis.CompositionCommande?.prixDeLaPart(catalogue, partLigne)
+        ?? catalogue;
       const prixRetouche = Boolean(ligne.prixModifie)
-        || (!ligne.demi && catalogue !== ligne.prixUnitaire);
+        || (!ligne.demi && prixDeLaPart !== ligne.prixUnitaire);
       const detail = ligne.quantite + unite + ' x ' + formater(ligne.prixUnitaire) +
         (prixRetouche ? ' (carte : ' + formater(catalogue) + ')' : '') +
         (ligne.remisePourcent > 0 ? '  -' + ligne.remisePourcent + ' %' : '');

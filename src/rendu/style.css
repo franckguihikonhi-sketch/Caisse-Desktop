@@ -5542,6 +5542,38 @@ body[data-activite="restaurant"] .code-barres { display: none; }
   text-align: center;
 }
 
+/* Addition remise, reglement attendu --------------------------------------
+   Le papier est sur la table : la note reste ouverte, mais elle n'attend
+   plus une commande, elle attend sa monnaie. Un bleu calme, distinct de
+   l'orange du bar a servir et du rouge des alertes. */
+.table-salle.addition-remise {
+  border-color: #1d6fa5;
+  box-shadow: inset 0 0 0 2px rgba(29, 111, 165, 0.35);
+}
+
+.pastille-addition {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: #1d6fa5;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.onglet-note.addition-remise {
+  border-color: #1d6fa5;
+}
+
+.mini-action.addition-remise {
+  border-color: #1d6fa5;
+  color: #1d6fa5;
+  font-weight: 700;
+}
+
 /* Produit vendu en plusieurs formats : une seule carte, le prix se fixe au
    clic. Le lisere pointille dit qu'un choix reste a faire. */
 .article.fiche.declinee { border-style: dashed; }

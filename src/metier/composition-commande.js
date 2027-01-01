@@ -89,10 +89,48 @@ function estDemiPortion(lignes) {
   return Math.abs(partServie(lignes) - 0.5) < 0.001;
 }
 
+/** Deux parts sont-elles la meme ? On compare au millieme, pas au franc. */
+function memePart(a, b) {
+  return Math.abs(Number(a) - Number(b)) < 0.001;
+}
+
+/**
+ * Le prix a porter sur la ligne pour la part servie.
+ *
+ * La demi-assiette n'etait que le premier cas. Au maquis on sert aussi une
+ * assiette double, ou trois parts d'attieke dans le meme plat : le caissier
+ * tape 2 ou 3 dans la composition, et le prix doit suivre aussitot. Sans
+ * cela le patron vend trois poissons au prix d'un.
+ *
+ * On arrondit au franc superieur, comme la demi-portion : personne ne rend
+ * la monnaie a 0,5 F, et arrondir vers le bas ferait perdre un franc a
+ * chaque assiette.
+ */
+function prixDeLaPart(catalogue, part) {
+  const prix = Number(catalogue) || 0;
+  const p = Number(part);
+  if (!Number.isFinite(p) || p <= 0 || memePart(p, 1)) return Math.round(prix);
+  return Math.ceil(prix * p);
+}
+
+/**
+ * Comment nommer la part sur la ligne : « 1/2 », « x2 », « x1,5 ».
+ * Vide pour une assiette entiere - on n'ecrit pas « x1 » sur un ticket.
+ */
+function libellePart(part) {
+  const p = Number(part);
+  if (!Number.isFinite(p) || p <= 0 || memePart(p, 1)) return '';
+  if (memePart(p, 0.5)) return '1/2';
+  return 'x' + String(Math.round(p * 100) / 100).replace('.', ',');
+}
+
 // Charge comme un simple script dans la fenetre, « module » n'existe pas :
 // sans cette garde, le rendu s'arrete sur une erreur de console.
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { fautDemanderLaComposition, aUneFiche, partServie, estDemiPortion };
+  module.exports = {
+    fautDemanderLaComposition, aUneFiche, partServie, estDemiPortion,
+    prixDeLaPart, libellePart, memePart,
+  };
 }
 
 /* L'ecran de vente charge ce fichier comme un simple script : il y trouve la
@@ -100,5 +138,6 @@ if (typeof module !== 'undefined' && module.exports) {
 if (typeof globalThis !== 'undefined') {
   globalThis.CompositionCommande = {
     fautDemanderLaComposition, aUneFiche, partServie, estDemiPortion,
+    prixDeLaPart, libellePart, memePart,
   };
 }

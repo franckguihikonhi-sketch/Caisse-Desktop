@@ -88,6 +88,8 @@ function enGroupe(note) {
     total: note.totalTtc ?? 0,
     nombreArticles: note.nombreArticles ?? 0,
     aEnvoyer: note.aEnvoyer ?? 0,
+    // L'addition est deja posee sur la table : elle attend sa monnaie.
+    additionImprimee: Boolean(note.additionImprimee),
   };
 }
 
@@ -109,6 +111,10 @@ function place(libelle, auPlan, groupes) {
     total: groupes.reduce((s, g) => s + g.total, 0),
     nombreArticles: groupes.reduce((s, g) => s + g.nombreArticles, 0),
     aEnvoyer: groupes.reduce((s, g) => s + g.aEnvoyer, 0),
+    // Une table dont au moins une addition est partie : le patron la
+    // reconnait sans ouvrir la note.
+    additionRemise: groupes.some((g) => g.additionImprimee),
+    additionsRemises: groupes.filter((g) => g.additionImprimee).length,
   };
 }
 
